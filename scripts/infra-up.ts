@@ -7,6 +7,7 @@ import {
 } from "./infisical-bootstrap.ts";
 import * as Redacted from "effect/Redacted";
 
+import { readConfiguration } from "./configuration.ts";
 import {
   readEnvironmentFile,
   root,
@@ -62,6 +63,19 @@ writeOnce("deploy/infisical.env", () => {
   ].join("\n");
 });
 
+// As in `bun run dev`: the shell wins over the configuration project's dev environment, and that
+// over the file.
+const configuration = readConfiguration("dev");
+const environment = readEnvironmentFile(SERVER_ENVIRONMENT);
+const valueOf = (name: string) =>
+  process.env[name] ?? configuration.get(name) ?? environment.get(name);
+const url =
+  valueOf("SBX_INFISICAL_URL") ?? `http://127.0.0.1:${valueOf("SBX_INFISICAL_PORT") ?? "8190"}`;
+// Another Infisical, such as Infisical Cloud, has its own admin and sbx's identity already.
+const localInfisical = ["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname);
+const services: Array<string> = [];
+if (!localInfisical) services.push("postgres", "controllers");
+
 const compose = ChildProcess.spawnSync(
   "docker",
   [
@@ -73,16 +87,18 @@ const compose = ChildProcess.spawnSync(
     "up",
     "-d",
     "--wait",
+    ...services,
   ],
-  { stdio: "inherit" },
+  // The controllers get the SBX_CONTROLLERS_KEY the server runs with.
+  { stdio: "inherit", env: { ...Object.fromEntries(configuration), ...process.env } },
 );
 if (compose.status !== 0) process.exit(compose.status ?? 1);
+if (!localInfisical) {
+  console.log(`sbx uses the Infisical at ${url}, so the local one isn't started or set up`);
+  process.exit(0);
+}
 
 const ADMIN_FILE = "deploy/infisical-admin.env";
-const environment = readEnvironmentFile(SERVER_ENVIRONMENT);
-const url =
-  environment.get("SBX_INFISICAL_URL") ??
-  `http://127.0.0.1:${environment.get("SBX_INFISICAL_PORT") ?? "8190"}`;
 const serverAccessOptions = {
   projectName: "sbx",
   projectSlug: "sbx-secrets",

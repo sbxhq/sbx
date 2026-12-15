@@ -96,11 +96,37 @@ Worker of its own, `alchemy-state-store`, with its token and encryption key in S
 
 ## Variables and secrets
 
+Every variable lives in Infisical Cloud, in two projects with the environments `dev`, `staging` and
+`prod`, so no deployment, CI job or person keeps them in a `.env` file (locally,
+`apps/server/.env` holds only what `bun run infra:up` generates for the machine's own Postgres):
+
+| Project       | Holds                                                                                                                    | Read by                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| configuration | every name below, the Cloudflare account and token, `SBX_DATABASE_URL` and `BETTER_AUTH_URL`; `.infisical.json` names it | people (`infisical login`), the deploy job (OIDC, as `sbx-deploy-staging`), `bun run dev`    |
+| secret store  | the server's folder per organization (`SecretStore`)                                                                     | only the server, as `sbx-server-<stage>`, whose credentials are in the configuration project |
+
+The server's identity is in the secret store project alone, so a running Worker never reaches the
+Cloudflare token. To the server, Infisical Cloud is only another `SBX_INFISICAL_URL`
+(`https://app.infisical.com`) and project, environment and credentials.
+
+```
+configuration project (staging) ── OIDC: repo:sbxhq/sbx:environment:staging ──▶ deploy-staging job
+  CLOUDFLARE_*, SBX_DATABASE_URL, BETTER_AUTH_*, …                                    │ bindings
+  SBX_INFISICAL_* (sbx-server-staging) ──────────────────────────────────────▶ Worker sbx-staging
+                                                                                       │ Universal Auth
+secret store project (staging) ◀──────────────────────────────────────────────────────┘
+  /<organization id>/…
+```
+
+On Infisical's Free plan a project role reaches every environment of its project, so an identity
+of one stage could read another stage's values; environment-scoped roles need a paid plan.
+Production gets projects of its own, or such roles, before it holds real values.
+
 `alchemy.run.ts` binds every name of `ingress/bindings.ts` that the deployment's environment
 sets: `serverVariables` as plain text, `serverSecrets` as encrypted secrets. Alchemy reads them
-from the shell or from `deploy/cloudflare/.env` (gitignored), on each deployment; a name that is
-unset then is unbound, so keep the file complete. The server refuses to start without the ones
-it needs, which `/health` shows after a deployment.
+from the shell, which `infisical run --env=<stage>` fills from the configuration project; a name
+that is unset then is unbound, so keep the environment complete. The server refuses to start
+without the ones it needs, which `/health` shows after a deployment.
 
 | Service     | Variables                                                                    | Secrets                                                                                    |
 | ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -144,18 +170,16 @@ To check after a deployment:
 
 ## Deploying staging
 
-From the repository root, with Bun and Node 24, once `deploy/cloudflare/.env` holds the
-credentials and the names above:
+From the repository root, with Bun, Node 24 and Infisical's CLI logged in to the configuration
+project (`infisical login`):
 
 ```sh
 bun install --frozen-lockfile
 bun run --filter @sbx/cloudflare check          # typecheck and build; needs no credentials
-bun run --filter @sbx/cloudflare plan           # what would change, nothing applied
-# migrations, against the origin itself (they don't go through Hyperdrive); the server's
-# config also asks for BETTER_AUTH_URL, which the stage sets on the Worker
-(set -a && . deploy/cloudflare/.env && cd apps/server &&
-  BETTER_AUTH_URL=https://staging.getsbx.com bun --no-env-file src/database/initialize.ts)
-bun run --filter @sbx/cloudflare deploy          # shows the plan and asks before applying
+infisical run --env=staging -- bun run --filter @sbx/cloudflare plan   # nothing applied
+# migrations, against the origin itself (they don't go through Hyperdrive)
+(cd apps/server && infisical run --env=staging -- bun --no-env-file src/database/initialize.ts)
+infisical run --env=staging -- bun run --filter @sbx/cloudflare deploy  # asks before applying
 ```
 
 `plan` and `deploy` build the Worker and the web app first. Afterwards
@@ -167,7 +191,8 @@ follows `docs/design.md`, "Deploying while jobs are in flight".
 
 Each stage has a GitHub App of its own, since an App has one webhook URL and one callback URL.
 Register it from the repository root; GitHub asks you to confirm, and the App's credentials go into
-`deploy/cloudflare/.env`:
+`deploy/cloudflare/.env` (gitignored). Import that file into the stage's environment of the
+configuration project (the environment's Import .env), then delete it:
 
 ```sh
 bun run github:app --name sbx-staging --url https://staging.getsbx.com --environment-file deploy/cloudflare/.env
@@ -181,13 +206,11 @@ and checks `/health`, `/api/auth/ok` and `/sign-in`. It deploys only while its r
 `main`'s head, so a slow check on an older commit never deploys over a newer one, and one deployment
 runs at a time. To retry, re-run the workflow on the current head; to roll back, revert on `main`.
 
-The repository's environment `staging`, restricted to the `main` branch, holds the same names as
-`deploy/cloudflare/.env`: as environment variables `CLOUDFLARE_ACCOUNT_ID`, `BETTER_AUTH_URL`,
-`SBX_MAIL_FROM`, `SBX_INFISICAL_URL`, `SBX_INFISICAL_PROJECT_ID`, `SBX_INFISICAL_ENVIRONMENT`,
-`SBX_POLAR_ENVIRONMENT`, `SBX_GITHUB_APP_SLUG` and `SBX_GITHUB_CLIENT_ID`; as secrets the rest
-(`CLOUDFLARE_API_TOKEN`, `SBX_DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, the Infisical
-client id and secret, the Polar token and webhook secret, the GitHub App's client secret, private
-key and webhook secret, and `SBX_CONTROLLERS_KEY`).
+The job reads staging's variables with Infisical's action, as the machine identity
+`sbx-deploy-staging`, which trusts GitHub's OIDC token for `repo:sbxhq/sbx:environment:staging`
+only: the repository's environment `staging`, restricted to `main`, holds nothing, and a pull
+request's jobs can't log in. The identity is in the configuration project alone, as Viewer;
+`.infisical.json` names it (`stagingDeployIdentityId`) next to the project.
 
 ## Later
 

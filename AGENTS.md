@@ -10,7 +10,7 @@ folder is its rewrite: TypeScript, Effect 4 (HttpApi), Postgres, aimed at Cloudf
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Runtimes                     | workerd (Miniflare) runs the server; Bun runs scripts, migrations and the CLI and manages packages; Node 24 (`.nvmrc`) runs Vite+ (web app, lint, format, tests) and `deploy/cloudflare` |
 | Install                      | `bun install`                                                                                                                                                                            |
-| Start Postgres and Infisical | `bun run infra:up` (writes `apps/server/.env` and `apps/web/.env` once, starts Compose, sets up Infisical)                                                                               |
+| Start Postgres and Infisical | `bun run infra:up` (writes `apps/server/.env` and `apps/web/.env` once, starts Compose, sets up a local Infisical)                                                                       |
 | Run the server and web app   | `bun run dev` (migrates, then the Worker in Miniflare and the web app; web http://127.0.0.1:5173, API health http://localhost:8080/health)                                               |
 | Build the Worker             | `bun run --filter @sbx/cloudflare build` (`deploy/cloudflare/dist/worker.mjs`)                                                                                                           |
 | Run the CLI                  | `bun apps/cli/src/main.ts <command>` (`sbx login http://127.0.0.1:5173` first); `bun run --filter @sbx/cli build` (stamps the commit into `sbx --version`)                               |
@@ -422,8 +422,16 @@ mismatch its requests fail with a `SchemaMismatchError` that lists the differenc
 
 ## Secrets
 
-Secret values live in Infisical (`deploy/compose.yaml`), never in Postgres. `bun run infra:up`
-sets up a fresh Infisical without a person, through its bootstrap API
+sbx's own variables, for every stage, live in Infisical Cloud's **configuration project**
+(`dev`, `staging`, `prod`; `.infisical.json` names it), and the server's folders per organization
+in its **secret store project**, which only the server's identity reaches; the layout and the
+deploy job's OIDC trust are in `deploy/cloudflare/README.md`, "Variables and secrets".
+`bun run dev` and `bun run infra:up` read the `dev` environment with Infisical's CLI
+(`scripts/configuration.ts`), the shell winning over it and it over `apps/server/.env`. Without the
+CLI or a login to the project, they use `apps/server/.env` and the local Infisical alone.
+
+Secret values live in Infisical, never in Postgres. When `SBX_INFISICAL_URL` is local,
+`bun run infra:up` starts Infisical in Compose (`deploy/compose.yaml`) and sets up a fresh one without a person, through its bootstrap API
 (`scripts/infisical-bootstrap.ts`): the instance admin, an organization `sbx`, the project
 `sbx` (slug `sbx-secrets`) with one environment `production`, and the machine identity
 `sbx-server` (Universal Auth, role `member` in that project, no organization role). It

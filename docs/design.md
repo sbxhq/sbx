@@ -780,9 +780,29 @@ Staging deploys from GitHub Actions: every push to `main` runs the checks, and o
 `staging` environment migrates the database and runs Alchemy, if the revision is still `main`'s head
 (checks can finish out of order). One deployment runs at a time; a newer push waits behind it.
 
+Every variable a deployment, the Worker or local development reads lives in Infisical Cloud, so
+GitHub and laptops hold none (decided 2026-12-15). A **configuration project** has an environment
+per stage (`dev`, `staging`, `prod`) with every name the deployment and the server need, the
+Cloudflare token and the database URL included; a **secret store project**, with the same
+environments, holds the server's folder per organization, and the server's identity is a member of
+that project only, so a running Worker never reaches the Cloudflare token. The deploy job logs in
+to the configuration project through GitHub's OIDC token, which Infisical trusts for the
+repository's `staging` environment alone; `bun run dev` and `bun run infra:up` read its `dev`
+environment with Infisical's CLI and fall back to `apps/server/.env` and the local Infisical
+without a login. Infisical's Free plan has no environment-scoped roles, so production gets
+projects of its own, or a plan with such roles, before it holds real values.
+
+```
+ configuration project ─ staging ─▶ OIDC (repo:sbxhq/sbx:environment:staging) ─▶ deploy-staging
+                       └ dev ─────▶ infisical login ─▶ bun run dev, bun run infra:up
+ secret store project ◀─ Universal Auth, sbx-server-<stage>
+                         (its credentials are configuration variables) ─── Worker, local server
+```
+
 ```
 push to main ─▶ check ─▶ deploy-staging (environment staging, one at a time)
                            ├─ still main's head? no ─▶ skip
+                           ├─ staging's variables ─▶ Infisical's configuration project (OIDC)
                            ├─ migrate ─────────────▶ Postgres, directly (SBX_DATABASE_URL)
                            ├─ alchemy deploy ──────▶ Worker, Workflows, DNS; Hyperdrive looked up
                            └─ /health, /api/auth/ok, /sign-in

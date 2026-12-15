@@ -95,7 +95,7 @@
     "lint": "effect-tsgo vp lint --report-unused-disable-directives",
     "typecheck": "tsc -b",
     "test": "vp test run",
-    "dev": "bun run --filter '@sbx/cloudflare' --filter '@sbx/web' dev",
+    "dev": "bun scripts/configuration.ts dev -- bun run --filter '@sbx/cloudflare' --filter '@sbx/web' dev",
     "infra:up": "bun scripts/infra-up.ts",
     "github:app": "bun scripts/github-app.ts"
   },
