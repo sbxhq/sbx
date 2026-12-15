@@ -1,0 +1,98 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c8457367-9837-42a5-b1e5-74d181f885be",
+  "prevIds": [
+    "e70a5850-0e1a-4f8c-be85-eeb086628f5f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "runtime"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.runtime",
+        "n|col|public.sandboxes.runtime",
+        "e|col|public.sandboxes.runtime"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "branch"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.branch",
+        "n|col|public.sandboxes.branch",
+        "e|col|public.sandboxes.branch"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_runtime",
+        "n|ck|public.sandboxes.sandboxes_runtime",
+        "e|ck|public.sandboxes.sandboxes_runtime",
+        "n|con|public.sandboxes.sandboxes_runtime"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.runtime"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "runtime",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_runtime",
+        "value": "\"runtime\" in ('e2b', 'boat', 'memory')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"branch\"]"
+    }
+  ]
+}

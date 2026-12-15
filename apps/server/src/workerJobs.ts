@@ -1,0 +1,212 @@
+import { DeadLetterId, OrganizationId } from "@sbx/contract";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Record from "effect/Record";
+import * as Schema from "effect/Schema";
+
+import { AgentAccount } from "./agent/AgentAccount.ts";
+import { AgentControllers } from "./agent/AgentControllers.ts";
+import { AgentControllerSyncJob } from "./agent/messages.ts";
+import { BillingSyncJob } from "./billing/messages.ts";
+import { BillingPlan } from "./billing/BillingPlan.ts";
+import { BillingJobs } from "./billing/worker/BillingJobs.ts";
+import { Connection } from "./connection/Connection.ts";
+import { type ScheduledJobName, scheduledJobsAt } from "./cron.ts";
+import { DeadLetter } from "./dead-letter/DeadLetter.ts";
+import { DeadLetterRetryJob } from "./dead-letter/DeadLetterRetry.ts";
+import { runDeadLetterRetry } from "./dead-letter/runDeadLetterRetry.ts";
+import { GitHubApplyJob } from "./github/messages.ts";
+import { GitHubJobs } from "./github/worker/GitHubJobs.ts";
+import { ImageOperationJob } from "./image/ImageOperation.ts";
+import { ImageOperationSteps } from "./image/operation/ImageOperationSteps.ts";
+import { runImageOperation } from "./image/operation/runImageOperation.ts";
+import { type JobClaim, Outbox } from "./outbox/Outbox.ts";
+import type { OutboxJob } from "./outbox/OutboxJob.ts";
+import { Template } from "./repository/Template.ts";
+import { SandboxDestroyLeaksJob, SandboxObserveJob, SandboxRunJob } from "./sandbox/messages.ts";
+import { runSandboxOperation } from "./sandbox/operation/runSandboxOperation.ts";
+import { SandboxOperationSteps } from "./sandbox/operation/SandboxOperationSteps.ts";
+import { SandboxJobs } from "./sandbox/worker/SandboxJobs.ts";
+import { SandboxObserver } from "./sandbox/worker/SandboxObserver.ts";
+import { runServiceResourceOperation } from "./service/operation/runServiceResourceOperation.ts";
+import { ServiceResourceOperationSteps } from "./service/operation/ServiceResourceOperationSteps.ts";
+import { ServiceResourceOperationJob } from "./service/ServiceResourceOperation.ts";
+import { runWebhookOperation } from "./webhook/operation/runWebhookOperation.ts";
+import { WebhookOperationSteps } from "./webhook/operation/WebhookOperationSteps.ts";
+import { WebhookOperationJob } from "./webhook/WebhookOperation.ts";
+import type { WorkflowSignal } from "./workflow/signals.ts";
+import { failureMessageOf } from "./workflow/failureMessageOf.ts";
+import { asStep, dispatchStep, workflowCall, type WorkflowStep } from "./workflow/steps.ts";
+
+export const JobServices = Layer.mergeAll(
+  Outbox.layer,
+  DeadLetter.layer,
+  Connection.layer,
+  SandboxOperationSteps.layer,
+  ImageOperationSteps.layer,
+  WebhookOperationSteps.layer,
+  ServiceResourceOperationSteps.layer,
+  SandboxObserver.layer,
+  SandboxJobs.layer,
+  BillingPlan.layer,
+  BillingJobs.layer,
+  GitHubJobs.layer,
+  Template.layer,
+  AgentAccount.layer,
+);
+
+const bodyOf =
+  <Kind extends string, Payload, Encoded, A, R>(
+    outboxJob: OutboxJob<Kind, Payload, Encoded>,
+    run: (payload: Payload) => Effect.Effect<A, never, R>,
+  ) =>
+  (payload: Schema.Json) =>
+    Schema.decodeEffect(Schema.toCodecJson(outboxJob.payload))(payload).pipe(
+      Effect.orDie,
+      Effect.flatMap(run),
+      Effect.asVoid,
+    );
+
+/** A job whose whole body is one step, safe to run again: it reads before it writes. */
+const asOneStep =
+  (kind: string) =>
+  <A, E, R>(body: Effect.Effect<A, E, R>) =>
+    body.pipe(Effect.asVoid, Effect.orDie, asStep(kind, Schema.Void));
+
+const jobBodies = {
+  [SandboxRunJob.kind]: bodyOf(SandboxRunJob, runSandboxOperation),
+  [ImageOperationJob.kind]: bodyOf(ImageOperationJob, runImageOperation),
+  [WebhookOperationJob.kind]: bodyOf(WebhookOperationJob, runWebhookOperation),
+  [ServiceResourceOperationJob.kind]: bodyOf(
+    ServiceResourceOperationJob,
+    runServiceResourceOperation,
+  ),
+  [DeadLetterRetryJob.kind]: bodyOf(DeadLetterRetryJob, runDeadLetterRetry),
+  [SandboxObserveJob.kind]: bodyOf(SandboxObserveJob, (observation) =>
+    SandboxObserver.use((sandboxObserver) =>
+      sandboxObserver.observeProviderSandbox(observation),
+    ).pipe(asOneStep(SandboxObserveJob.kind)),
+  ),
+  [SandboxDestroyLeaksJob.kind]: bodyOf(SandboxDestroyLeaksJob, ({ sandboxId }) =>
+    SandboxJobs.use((sandboxJobs) => sandboxJobs.destroySandboxLeaks(sandboxId)).pipe(
+      asOneStep(SandboxDestroyLeaksJob.kind),
+    ),
+  ),
+  [BillingSyncJob.kind]: bodyOf(BillingSyncJob, ({ organizationId }) =>
+    BillingPlan.use((billingPlan) => billingPlan.syncSubscription(organizationId)).pipe(
+      asOneStep(BillingSyncJob.kind),
+    ),
+  ),
+  [GitHubApplyJob.kind]: bodyOf(GitHubApplyJob, ({ gitHubEvent }) =>
+    GitHubJobs.use((githubJobs) => githubJobs.applyEvent(gitHubEvent)).pipe(
+      asOneStep(GitHubApplyJob.kind),
+    ),
+  ),
+  [AgentControllerSyncJob.kind]: bodyOf(AgentControllerSyncJob, ({ agentAccountId }) =>
+    AgentControllers.use((agentControllers) =>
+      workflowCall(AgentControllerSyncJob.kind, () => agentControllers.sync(agentAccountId)),
+    ).pipe(asOneStep(AgentControllerSyncJob.kind)),
+  ),
+};
+
+const JobKind = Schema.Literals(Record.keys(jobBodies));
+const decodeJobKind = Schema.decodeUnknownEffect(JobKind);
+
+type JobRequirements =
+  | Layer.Success<typeof JobServices>
+  | WorkflowStep
+  | WorkflowSignal
+  | AgentControllers;
+
+const bodyFor = (
+  jobKind: typeof JobKind.Type,
+): ((payload: Schema.Json) => Effect.Effect<void, never, JobRequirements>) => jobBodies[jobKind];
+
+const StartedJob = Schema.Struct({
+  kind: Schema.String,
+  queue: Schema.String,
+  deduplicationKey: Schema.String,
+  instanceId: Schema.String,
+  organizationId: Schema.NullOr(OrganizationId),
+  payload: Schema.Json,
+  deadLetterId: Schema.NullOr(DeadLetterId),
+});
+
+/** One attempt at a job; `Start` answers none once a newer claim owns it, so a stale attempt ends there. */
+export const runJob = Effect.fn("runJob")(function* (jobClaim: JobClaim) {
+  const outbox = yield* Outbox;
+  const deadLetter = yield* DeadLetter;
+  const startedJob = yield* outbox.start(jobClaim).pipe(asStep("Start", Schema.Option(StartedJob)));
+  if (Option.isNone(startedJob)) return;
+  const { kind, payload, deadLetterId } = startedJob.value;
+  const bodyExit = yield* decodeJobKind(kind).pipe(
+    Effect.orDie,
+    Effect.flatMap((jobKind) => bodyFor(jobKind)(payload)),
+    Effect.exit,
+  );
+  if (Exit.isFailure(bodyExit) && Cause.hasInterruptsOnly(bodyExit.cause)) {
+    return yield* Effect.interrupt;
+  }
+  const finish = Effect.gen(function* () {
+    if (Exit.isSuccess(bodyExit)) {
+      const completed = yield* outbox.complete(jobClaim);
+      if (completed && deadLetterId !== null) yield* deadLetter.jobRetried(deadLetterId);
+      return;
+    }
+    const failure = failureMessageOf(bodyExit.cause);
+    const released = yield* outbox.fail(jobClaim);
+    if (released === "rescheduled") {
+      return yield* Effect.logWarning("A job's attempt failed; it runs again after its backoff", {
+        ...jobClaim,
+        kind,
+        failure,
+      });
+    }
+    if (yield* outbox.complete(jobClaim)) {
+      yield* deadLetter.parkJob({ id: jobClaim.jobId, ...startedJob.value }, failure);
+    }
+  });
+  yield* finish.pipe(outbox.withTransaction, asStep("Finish", Schema.Void));
+  yield* dispatchStep("Dispatch");
+});
+
+const scheduledJobs: Record<
+  ScheduledJobName,
+  Effect.Effect<void, never, Layer.Success<typeof JobServices>>
+> = {
+  SandboxIdlePause: SandboxJobs.use((sandboxJobs) => sandboxJobs.pauseUnusedSandboxes()),
+  SandboxReconcile: SandboxJobs.use((sandboxJobs) => sandboxJobs.reconcile),
+  OutboxRetention: Outbox.use((outbox) => outbox.prune()),
+  GitHubReconcile: GitHubJobs.use((githubJobs) => githubJobs.reconcile()).pipe(Effect.orDie),
+  BillingReconcile: BillingJobs.use((billingJobs) => billingJobs.reconcile()).pipe(Effect.orDie),
+  AgentControllerReconcile: AgentAccount.use((agentAccount) => agentAccount.reconcileControllers()),
+  BaseImageRebuild: Connection.use((connection) => connection.rebuildBehindBaseImages()),
+  TemplateRefresh: Template.use((template) => template.refreshBehindTemplates()).pipe(Effect.orDie),
+};
+
+/** A quiet minute starts no Workflow: the idle pause is due every minute but rarely has work. */
+export const maintenanceDue = Effect.fn("maintenanceDue")(function* (scheduledTime: number) {
+  const dueJobs = scheduledJobsAt(scheduledTime);
+  if (dueJobs.some((name) => name !== "SandboxIdlePause")) return true;
+  if (!dueJobs.includes("SandboxIdlePause")) return false;
+  return yield* SandboxJobs.use((sandboxJobs) => sandboxJobs.anyUnusedSandboxes());
+});
+
+/** One scheduled job failing every retry doesn't stop the others. */
+export const runMaintenance = Effect.fn("runMaintenance")(function* (scheduledTime: number) {
+  yield* Effect.forEach(
+    scheduledJobsAt(scheduledTime),
+    (name) =>
+      scheduledJobs[name].pipe(
+        asStep(name, Schema.Void),
+        Effect.catchCause((cause) =>
+          Effect.logError("A scheduled job failed after all its retries", { name, cause }),
+        ),
+      ),
+    { discard: true },
+  );
+  yield* dispatchStep("Dispatch");
+});

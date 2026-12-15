@@ -1,0 +1,22 @@
+{
+  "name": "@sbx/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "sbx": "./src/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "bun build --compile --minify --sourcemap --define SBX_CLI_COMMIT=\"\\\"$(git rev-parse HEAD)\\\"\" src/main.ts --outfile dist/sbx",
+    "start": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:",
+    "@sbx/contract": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

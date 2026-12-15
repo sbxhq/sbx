@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5caa6c08-3e07-485d-a3cf-0e12c98b653c",
+  "prevIds": [
+    "ab9ac5db-6c5a-42db-8392-1b40c39d77c6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "webhooks",
+        "last_refusal_cause"
+      ],
+      "writes": [
+        "s|col|public.webhooks.last_refusal_cause",
+        "n|col|public.webhooks.last_refusal_cause",
+        "e|col|public.webhooks.last_refusal_cause"
+      ],
+      "reads": [
+        "n|tbl|public.webhooks",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "webhooks"
+      ],
+      "writes": [
+        "s|ck|public.webhooks.webhooks_last_refusal_cause",
+        "n|ck|public.webhooks.webhooks_last_refusal_cause",
+        "e|ck|public.webhooks.webhooks_last_refusal_cause",
+        "n|con|public.webhooks.webhooks_last_refusal_cause"
+      ],
+      "reads": [
+        "n|tbl|public.webhooks",
+        "n|sch|public",
+        "n|col|public.webhooks.last_refusal_cause"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhooks",
+        "name": "last_refusal_cause",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhooks",
+        "name": "webhooks_last_refusal_cause",
+        "value": "\"last_refusal_cause\" in ('signing_secret', 'connection', 'delivery')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

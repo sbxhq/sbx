@@ -1,7 +1,0 @@
-kind: connection
-name: static
-title: Static values
-description: >
-  Fixed values, such as the address or keys of a service a sandbox only needs to
-  reach. A recipe gives them with uses: static and with:, and reads them as
-  ${services.<key>.<name>}, for example ${services.api.base_url}.

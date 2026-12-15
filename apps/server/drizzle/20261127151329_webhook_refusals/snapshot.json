@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ab9ac5db-6c5a-42db-8392-1b40c39d77c6",
+  "prevIds": [
+    "7b92ea53-b372-49b4-95f3-887a1ac8ecf1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "webhooks",
+        "last_refused_at"
+      ],
+      "writes": [
+        "s|col|public.webhooks.last_refused_at",
+        "n|col|public.webhooks.last_refused_at",
+        "e|col|public.webhooks.last_refused_at"
+      ],
+      "reads": [
+        "n|tbl|public.webhooks",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "webhooks",
+        "last_refusal"
+      ],
+      "writes": [
+        "s|col|public.webhooks.last_refusal",
+        "n|col|public.webhooks.last_refusal",
+        "e|col|public.webhooks.last_refusal"
+      ],
+      "reads": [
+        "n|tbl|public.webhooks",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhooks",
+        "name": "last_refused_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhooks",
+        "name": "last_refusal",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,23 +1,12 @@
-<!-- The title becomes this change's commit subject on main and its line in the
-release notes: say what sbx does now ("Keep a stale template ..."). Each PR is
-one change that can be reviewed, pass CI and be merged on its own. -->
+## What
 
-## Problem
+## Diagram
 
-What was wrong or missing, and who it affects.
+<!-- Architecture changes only: a plain-text diagram, also added to docs/design.md. Delete otherwise. -->
 
-## Change
+## Screenshots
 
-What sbx does now. Name the layer you changed (core, extension, recipe, docs).
+<!-- Web app changes only: each touched screen and state, light and dark, pushed to the
+pr-assets branch (pr-assets/<branch>/<name>.png) and linked here. Delete otherwise. -->
 
-## Verification
-
-The checks you ran and the app actions you tried through the CLI or API. For
-lifecycle or service changes, the acceptance checklist results. List anything
-you could not test.
-
-## Upgrading
-
-Delete this section unless an installation must do something when it upgrades
-past this change, or the API, CLI, settings or recipe format change
-incompatibly. Then say what, and label the PR `breaking`.
+## Verified

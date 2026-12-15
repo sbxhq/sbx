@@ -1,0 +1,2 @@
+ALTER TABLE "sandboxes" ADD COLUMN "repository_id" text NOT NULL;--> statement-breakpoint
+ALTER TABLE "sandboxes" ADD CONSTRAINT "sandboxes_repository_id_repositories_id_fkey" FOREIGN KEY ("repository_id") REFERENCES "repositories"("id");

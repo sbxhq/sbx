@@ -1,0 +1,596 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c9807d8d-ab29-462a-92af-359137a29338",
+  "prevIds": [
+    "8a1ab09c-9556-4eda-a9c8-7fca22bd6fb1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_resources"
+      ],
+      "writes": [
+        "s|tbl|public.service_resources",
+        "n|tbl|public.service_resources",
+        "e|tbl|public.service_resources",
+        "n|rel|public.service_resources",
+        "n|type|public.service_resources",
+        "n|rel|public.service_resources_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "service_resources",
+        "service_resources_one_attached_per_name"
+      ],
+      "writes": [
+        "s|idx|public.service_resources_one_attached_per_name",
+        "n|idx|public.service_resources_one_attached_per_name",
+        "e|idx|public.service_resources_one_attached_per_name",
+        "n|rel|public.service_resources_one_attached_per_name"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|col|public.service_resources.sandbox_id",
+        "n|col|public.service_resources.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "service_resources",
+        "service_resources_service_account_id_index"
+      ],
+      "writes": [
+        "s|idx|public.service_resources_service_account_id_index",
+        "n|idx|public.service_resources_service_account_id_index",
+        "e|idx|public.service_resources_service_account_id_index",
+        "n|rel|public.service_resources_service_account_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|col|public.service_resources.service_account_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_resources"
+      ],
+      "writes": [
+        "s|fk|public.service_resources.service_resources_organization_id_organizations_id_fkey",
+        "n|fk|public.service_resources.service_resources_organization_id_organizations_id_fkey",
+        "e|fk|public.service_resources.service_resources_organization_id_organizations_id_fkey",
+        "n|con|public.service_resources.service_resources_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.service_resources.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_resources"
+      ],
+      "writes": [
+        "s|fk|public.service_resources.service_resources_sandbox_id_sandboxes_id_fkey",
+        "n|fk|public.service_resources.service_resources_sandbox_id_sandboxes_id_fkey",
+        "e|fk|public.service_resources.service_resources_sandbox_id_sandboxes_id_fkey",
+        "n|con|public.service_resources.service_resources_sandbox_id_sandboxes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.service_resources.sandbox_id",
+        "n|col|public.sandboxes.id",
+        "e|uniqueness|public.sandboxes.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_resources"
+      ],
+      "writes": [
+        "s|fk|public.service_resources.service_resources_service_account_id_service_accounts_id_fkey",
+        "n|fk|public.service_resources.service_resources_service_account_id_service_accounts_id_fkey",
+        "e|fk|public.service_resources.service_resources_service_account_id_service_accounts_id_fkey",
+        "n|con|public.service_resources.service_resources_service_account_id_service_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.service_resources.service_account_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_resources"
+      ],
+      "writes": [
+        "s|fk|public.service_resources.service_resources_service_id_services_id_fkey",
+        "n|fk|public.service_resources.service_resources_service_id_services_id_fkey",
+        "e|fk|public.service_resources.service_resources_service_id_services_id_fkey",
+        "n|con|public.service_resources.service_resources_service_id_services_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_resources",
+        "n|sch|public",
+        "n|tbl|public.services",
+        "n|sch|public",
+        "n|col|public.service_resources.service_id",
+        "n|col|public.services.id",
+        "e|uniqueness|public.services.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "service_resources",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "sandbox_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "options",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "location",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "outputs",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "operation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_one_attached_per_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "sandbox_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "status not in ('detached', 'deleting')",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_service_account_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "service_account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_sandbox_id_sandboxes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "sandbox_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "sandboxes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_service_account_id_service_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "service_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "service_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_service_id_services_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "service_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "services",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_status",
+        "value": "\"status\" in ('creating', 'ready', 'failed', 'detached', 'deleting')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_ready_is_made",
+        "value": "not status in ('ready') or (\"location\" is not null and \"outputs\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_detached_is_located",
+        "value": "not status in ('detached') or \"location\" is not null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_failed_has_error",
+        "value": "not status in ('failed') or \"error\" is not null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resources",
+        "name": "service_resources_outputs_once_made",
+        "value": "\"outputs\" is null or status in ('ready', 'detached', 'deleting')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

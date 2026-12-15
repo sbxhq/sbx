@@ -1,0 +1,167 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bac56b33-a0c2-4f00-95db-c96cfe74e509",
+  "prevIds": [
+    "2135ae0d-effa-4de8-9055-dcd918416041"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "kind"
+      ],
+      "writes": [
+        "s|col|public.events.kind",
+        "n|col|public.events.kind",
+        "s|col|public.events.type",
+        "n|col|public.events.type"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|uq|public.sandboxes.sandboxes_slug_key",
+        "n|uq|public.sandboxes.sandboxes_slug_key",
+        "e|uq|public.sandboxes.sandboxes_slug_key",
+        "n|con|public.sandboxes.sandboxes_slug_key",
+        "n|rel|public.sandboxes_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.slug"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.sandboxes.slug"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sandboxes",
+        "sandboxes_organization_id_name_index"
+      ],
+      "writes": [
+        "s|idx|public.sandboxes_organization_id_name_index",
+        "n|idx|public.sandboxes_organization_id_name_index",
+        "e|idx|public.sandboxes_organization_id_name_index",
+        "n|rel|public.sandboxes_organization_id_name_index"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.organization_id",
+        "e|col|public.sandboxes.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.sandboxes.name.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.name",
+        "n|col|public.sandboxes.name",
+        "e|col|public.sandboxes.name"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "slug"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.slug",
+        "n|col|public.sandboxes.slug",
+        "e|col|public.sandboxes.slug"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_type",
+        "n|ck|public.events.events_type",
+        "e|ck|public.events.events_type",
+        "n|con|public.events.events_type"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.type"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"events\",\"kind\"]",
+      "set": {
+        "name": "type"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_type",
+        "value": "\"type\" in ('create', 'pause', 'resume', 'restart', 'delete', 'update_environment', 'provisioned', 'succeeded', 'failed', 'provider_missing', 'application_changed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"sandboxes_organization_id_name_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"sandboxes\",\"sandboxes_slug_key\"]"
+    }
+  ]
+}

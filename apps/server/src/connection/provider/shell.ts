@@ -1,0 +1,126 @@
+import * as Crypto from "node:crypto";
+
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+
+/** A value as one single-quoted shell word. */
+export const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * A script as one line that runs it in a login shell, as `exec` does, so it finds mise's tools. The
+ * script travels in base64, which no shell reads as syntax, since a Dockerfile's `RUN` ends at a
+ * line break.
+ */
+export const loginShellCommand = (script: string) =>
+  `bash -lc "$(echo ${Buffer.from(script).toString("base64")} | base64 -d)"`;
+
+/** An `exec` env value: a secret one is redacted from the command's output. */
+export type CommandEnvValue = string | Redacted.Redacted;
+
+const plainValueOf = (commandEnvValue: CommandEnvValue) => {
+  if (typeof commandEnvValue === "string") return commandEnvValue;
+  return Redacted.value(commandEnvValue);
+};
+
+/**
+ * The script a provider client runs for `exec`: stderr folded into stdout (so the output reads in
+ * the order it was written), the environment exported, then the command in `cwd`. Every provider
+ * runs the same script, so a command behaves the same on each. It holds every env value, secrets
+ * included, so it reaches the VM only on stdin or in a file, never in a command's arguments.
+ */
+export const commandScript = ({
+  command,
+  cwd,
+  env = {},
+}: {
+  readonly command: string;
+  readonly cwd?: string | undefined;
+  readonly env?: Readonly<Record<string, CommandEnvValue>> | undefined;
+}) => {
+  const lines = ["exec 2>&1"];
+  for (const [name, value] of Object.entries(env))
+    lines.push(`export ${name}=${shellQuote(plainValueOf(value))}`);
+  if (cwd !== undefined) lines.push(`cd ${shellQuote(cwd)} || exit 1`);
+  lines.push(command);
+  return lines.join("\n");
+};
+
+/** The caller's deadline normally ends a command first; the VM's ends one whose server went away. */
+const VM_DEADLINE_GRACE = Duration.seconds(30);
+
+/** A script cut short exits with this, having run nothing. */
+export const INCOMPLETE_SCRIPT_EXIT_CODE = 125;
+
+/**
+ * A login shell that reads exactly the script's bytes from stdin, so a script cut short runs
+ * nothing, under a deadline in the VM that also ends its process group. Only the script's length
+ * is an argument.
+ */
+export const commandArguments = (script: string, timeout: Duration.Duration) => [
+  "/usr/bin/timeout",
+  "--kill-after=5s",
+  `${Math.ceil(Duration.toSeconds(Duration.sum(timeout, VM_DEADLINE_GRACE)))}s`,
+  "/bin/bash",
+  "-lc",
+  `IFS= LC_ALL=C read -r -N ${Buffer.byteLength(script)} script || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}; eval "$script" </dev/null`,
+];
+
+const COMMAND_FILE_PREFIX = "/tmp/sbx-command-";
+
+/** A script this old is from a server that died between its upload and its command. */
+const STRAY_COMMAND_FILE_MINUTES = 10;
+
+/**
+ * For a provider with no stdin for a command: where to upload the script, and the command that
+ * opens, deletes and runs it, so the script is on disk only until the command starts. Only the path
+ * is an argument.
+ */
+export const commandFile = (script: string, timeout: Duration.Duration) => {
+  const path = `${COMMAND_FILE_PREFIX}${Crypto.randomUUID()}`;
+  const run = [
+    `find /tmp -maxdepth 1 -type f -name 'sbx-command-*' -mmin +${STRAY_COMMAND_FILE_MINUTES} -delete 2>/dev/null`,
+    // A provider's upload API sets no mode.
+    `chmod 600 "$1" && exec 3<"$1" && rm -f "$1" || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
+    `exec ${commandArguments(script, timeout).map(shellQuote).join(" ")} <&3 3<&-`,
+  ].join("\n");
+  return { path, command: `bash -c ${shellQuote(run)} sbx-command ${shellQuote(path)}` };
+};
+
+/** A remote cleanup after a failed or interrupted command, bounded so it can't hold the caller. */
+export const cleanupCommand = <A, E, R>(cleanup: Effect.Effect<A, E, R>) =>
+  cleanup.pipe(Effect.interruptible, Effect.timeout("5 seconds"), Effect.ignore);
+
+export const REDACTED_MARKER = "[redacted]";
+
+/** A shorter end of a secret that a cut-off output starts with still says too little to matter. */
+const SHORTEST_REDACTED_END = 4;
+
+/** An output tail can begin in the middle of a secret, so that end is replaced too. */
+export const redactOutput = (output: string, secrets: ReadonlyArray<string>) => {
+  let redacted = output;
+  const longestFirst = secrets
+    .filter((secret) => secret.length > 0)
+    .toSorted((first, second) => second.length - first.length);
+  for (const secret of longestFirst) {
+    redacted = redacted.replaceAll(secret, REDACTED_MARKER);
+    for (let length = secret.length - 1; length >= SHORTEST_REDACTED_END; length -= 1) {
+      if (redacted.startsWith(secret.slice(-length))) {
+        redacted = REDACTED_MARKER + redacted.slice(length);
+        break;
+      }
+    }
+  }
+  return redacted;
+};
+
+export const commandSecretsOf = (input: {
+  readonly env?: Readonly<Record<string, CommandEnvValue>> | undefined;
+  readonly secrets?: ReadonlyArray<Redacted.Redacted> | undefined;
+}) => [
+  ...Object.values(input.env ?? {}).flatMap((value) => {
+    if (typeof value === "string") return [];
+    return [Redacted.value(value)];
+  }),
+  ...(input.secrets ?? []).map(Redacted.value),
+];

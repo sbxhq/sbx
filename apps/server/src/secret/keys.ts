@@ -1,0 +1,123 @@
+import { type KeyStatus, KeyStatuses } from "@sbx/contract";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
+
+import { makeSettledCache } from "../cache/settledCache.ts";
+import type { CallFailure } from "../external/calls.ts";
+import type { SecretName, SecretPath } from "./fields.ts";
+import { SecretStore } from "./SecretStore.ts";
+
+/**
+ * One key lifecycle for a connection's key and a service account's: check before saving, the row
+ * before the key, a replacement marks the key unchecked first, and a cached client per record that
+ * marks the key rejected when the provider or service says unauthorized.
+ */
+
+interface CallError {
+  readonly failure: CallFailure;
+  readonly message: string;
+}
+
+export type KeySecret = readonly [SecretPath, SecretName];
+
+const KEY_CHECK_SKIPPED = "The key couldn't be checked";
+
+/**
+ * Asked before a key is stored, so a key that is refused never replaces one that works. `refusalOf`
+ * turns an answer that refuses the key (or a setting with it) into the caller's error; any other
+ * failure saves the key unchecked.
+ */
+export const keyStatusBeforeSaving = Effect.fnUntraced(function* <E extends CallError, Refusal>(
+  check: Effect.Effect<void, E>,
+  refusalOf: (callError: E) => Refusal | undefined,
+) {
+  const keyCheck = yield* check.pipe(Effect.result);
+  if (Result.isSuccess(keyCheck)) return KeyStatuses.Accepted;
+  const refusal = refusalOf(keyCheck.failure);
+  if (refusal !== undefined) return yield* Effect.fail(refusal);
+  yield* Effect.logWarning(KEY_CHECK_SKIPPED, keyCheck.failure);
+  return KeyStatuses.Unchecked;
+});
+
+/** Asks again whether the key is accepted; any answer but unauthorized fails as it is. */
+export const keyStatusOf = <E extends CallError>(check: Effect.Effect<void, E>) =>
+  check.pipe(
+    Effect.as<KeyStatus>(KeyStatuses.Accepted),
+    Effect.catchIf(
+      (callError) => callError.failure === "unauthorized",
+      () => Effect.succeed(KeyStatuses.Rejected),
+    ),
+  );
+
+/** How long a record's client, which holds its key, is reused before both are read again. */
+const CLIENT_CACHE_TTL = Duration.minutes(10);
+const CLIENT_CACHE_CAPACITY = 1000;
+
+/**
+ * Clients per record, each built with its stored key. A client keeps the key it was built with, so
+ * an unauthorized answer marks the key rejected only while that key is still the stored one.
+ * Replacing a key or removing the record must invalidate its entry.
+ */
+export const makeKeyedClients = Effect.fnUntraced(function* <Id, Record, Client, E>(keyed: {
+  readonly load: (id: Id) => Effect.Effect<Record, E>;
+  readonly keySecretOf: (record: Record) => KeySecret;
+  readonly missingKey: (record: Record) => E;
+  readonly makeClient: (
+    record: Record,
+    apiKey: Redacted.Redacted,
+    whenUnauthorized: Effect.Effect<void>,
+  ) => Client;
+  readonly recordRejectedKey: (record: Record) => Effect.Effect<void>;
+}) {
+  const secretStore = yield* SecretStore;
+  return yield* makeSettledCache<Id, Client, E, never>(
+    Effect.fnUntraced(function* (id: Id) {
+      const loaded = yield* keyed.load(id);
+      const keySecret = keyed.keySecretOf(loaded);
+      const apiKey = yield* secretStore.get(...keySecret).pipe(Effect.orDie);
+      if (Option.isNone(apiKey)) return yield* Effect.fail(keyed.missingKey(loaded));
+      const whenUnauthorized = Effect.gen(function* () {
+        const storedKey = yield* secretStore.get(...keySecret);
+        if (Option.isNone(storedKey)) return;
+        if (Redacted.value(storedKey.value) !== Redacted.value(apiKey.value)) return;
+        yield* keyed.recordRejectedKey(loaded);
+      }).pipe(
+        Effect.catchCause((cause) => Effect.logError("Recording a rejected key failed", cause)),
+      );
+      return keyed.makeClient(loaded, apiKey.value, whenUnauthorized);
+    }),
+    {
+      capacity: CLIENT_CACHE_CAPACITY,
+      timeToLive: (exit) => {
+        if (Exit.isSuccess(exit)) return CLIENT_CACHE_TTL;
+        return Duration.zero;
+      },
+    },
+  );
+});
+
+/**
+ * Replaces a checked key: unchecked before the key changes, so an interrupted save never leaves the
+ * old key's status, then the key, the cached client dropped, and the new status.
+ */
+export const saveReplacedKey = Effect.fnUntraced(function* (replacement: {
+  readonly secretStore: SecretStore["Service"];
+  readonly keySecret: KeySecret;
+  readonly apiKey: Redacted.Redacted;
+  readonly keyStatus: KeyStatus;
+  readonly recordKeyStatus: (keyStatus: KeyStatus) => Effect.Effect<void>;
+  readonly invalidateClient: Effect.Effect<void>;
+}) {
+  yield* replacement.recordKeyStatus(KeyStatuses.Unchecked);
+  yield* replacement.secretStore
+    .put(...replacement.keySecret, replacement.apiKey)
+    .pipe(Effect.orDie);
+  yield* replacement.invalidateClient;
+  if (replacement.keyStatus !== KeyStatuses.Unchecked) {
+    yield* replacement.recordKeyStatus(replacement.keyStatus);
+  }
+});

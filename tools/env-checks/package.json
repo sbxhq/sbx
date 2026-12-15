@@ -1,0 +1,9 @@
+{
+  "name": "@sbx/env-checks",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "61c3ea3b-4675-4d11-b934-1f5484ad1054",
+  "prevIds": [
+    "1e8b06eb-73e8-4011-a4f0-6a31a5e2831f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "idle_timeout_minutes"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.idle_timeout_minutes",
+        "n|col|public.sandboxes.idle_timeout_minutes",
+        "e|col|public.sandboxes.idle_timeout_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_idle_timeout_minutes",
+        "n|ck|public.sandboxes.sandboxes_idle_timeout_minutes",
+        "e|ck|public.sandboxes.sandboxes_idle_timeout_minutes",
+        "n|con|public.sandboxes.sandboxes_idle_timeout_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.idle_timeout_minutes"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "idle_timeout_minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "60",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_idle_timeout_minutes",
+        "value": "\"idle_timeout_minutes\" between 5 and 1440",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "webhooks" ADD COLUMN "last_refusal_cause" text;--> statement-breakpoint
+ALTER TABLE "webhooks" ADD CONSTRAINT "webhooks_last_refusal_cause" CHECK ("last_refusal_cause" in ('signing_secret', 'connection', 'delivery'));

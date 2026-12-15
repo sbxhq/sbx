@@ -1,0 +1,23 @@
+{
+  "name": "@sbx/cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "check": "tsc -b && node build.ts",
+    "deploy": "node build.ts && bun run --cwd ../../apps/web build && alchemy deploy --stage staging",
+    "dev": "node dev.ts",
+    "plan": "node build.ts && bun run --cwd ../../apps/web build && alchemy plan --stage staging"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@types/node": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "esbuild": "catalog:",
+    "miniflare": "catalog:",
+    "typescript": "catalog:"
+  }
+}

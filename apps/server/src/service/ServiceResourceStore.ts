@@ -1,0 +1,429 @@
+import {
+  newId,
+  newOperationId,
+  OperationId,
+  type OrganizationId,
+  type SandboxId,
+  type ServiceId,
+  ServiceRecipes,
+  ServiceResourceId,
+  ServiceResourceStatuses,
+} from "@sbx/contract";
+import { and, eq, inArray } from "drizzle-orm";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+
+import { Database } from "../database/Database.ts";
+import { organizationSecretPath, SecretName } from "../secret/fields.ts";
+import { SecretStore } from "../secret/SecretStore.ts";
+import { Outbox } from "../outbox/Outbox.ts";
+import { serviceAccounts, serviceResources, services } from "./schema.ts";
+import { ServiceResourceRecord } from "./ServiceResourceRecord.ts";
+import {
+  type ServiceResourceAction,
+  ServiceResourceActions,
+  ServiceResourceOperation,
+  ServiceResourceOperationJob,
+} from "./ServiceResourceOperation.ts";
+import { servicePlan, type WantedService } from "./servicePlan.ts";
+
+export const ResourceOperation = Schema.Struct({
+  serviceResourceId: ServiceResourceId,
+  operationId: OperationId,
+  /** The recipe's name for it, for what a refusal says. */
+  name: Schema.String,
+});
+export type ResourceOperation = typeof ResourceOperation.Type;
+
+/**
+ * What recording a sandbox's plan came to, journaled by the sandbox operation: the operations it
+ * started to await (none for a resource that is ready), and why a service the recipe names can't
+ * be made (no account).
+ */
+export const RecordedPlan = Schema.Struct({
+  await: Schema.Array(ResourceOperation),
+  refusals: Schema.Array(Schema.String),
+});
+export type RecordedPlan = typeof RecordedPlan.Type;
+
+/** A resource's secret outputs, as one secret named after its id. */
+export const outputsSecretOf = (
+  organizationId: OrganizationId,
+  serviceResourceId: ServiceResourceId,
+) => [organizationSecretPath(organizationId), SecretName.make(serviceResourceId)] as const;
+
+export const SecretOutputs = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+
+export const splitOutputs = (
+  serviceId: ServiceId,
+  outputs: Readonly<Record<string, Redacted.Redacted>>,
+) => {
+  const definitions: Readonly<Record<string, { readonly secret: boolean }>> =
+    ServiceRecipes[serviceId].outputs;
+  const plain: Record<string, string> = {};
+  const secret: Record<string, string> = {};
+  for (const [output, value] of Object.entries(outputs)) {
+    if (definitions[output]?.secret === true) {
+      secret[output] = Redacted.value(value);
+      continue;
+    }
+    plain[output] = Redacted.value(value);
+  }
+  return { plain, secret };
+};
+
+const decodeServiceResource = Schema.decodeUnknownSync(ServiceResourceRecord);
+
+/** How a resource's operation ended, as its row says: made, or refused with why. */
+export const AwaitedResource = Schema.Struct({
+  name: Schema.String,
+  refusal: Schema.NullOr(Schema.String),
+});
+export type AwaitedResource = typeof AwaitedResource.Type;
+
+/** How often, and how long, the sandbox operation reads its resources while they are made or deleted. */
+const AWAIT_POLLING = Schedule.spaced("2 seconds");
+const AWAIT_PATIENCE = "30 minutes";
+
+class StillRunning extends Schema.TaggedError<StillRunning>()("StillRunning", {}) {}
+
+/** How an operation's resource ended; none while the operation still owns its row. */
+const outcomeOf = (
+  { operationId, name }: ResourceOperation,
+  awaitedResource: typeof serviceResources.$inferSelect | undefined,
+): Option.Option<AwaitedResource> => {
+  if (awaitedResource === undefined) return Option.some({ name, refusal: null });
+  if (awaitedResource.operationId === operationId) return Option.none();
+  if (awaitedResource.status === ServiceResourceStatuses.Ready) {
+    return Option.some({ name, refusal: null });
+  }
+  if (awaitedResource.status === ServiceResourceStatuses.Failed && awaitedResource.error !== null) {
+    return Option.some({ name, refusal: awaitedResource.error });
+  }
+  return Option.some({ name, refusal: `it is ${awaitedResource.status}` });
+};
+
+/**
+ * What `${services.<name>.<output>}` can name: every output of every ready resource, by name, the
+ * secret ones `Redacted`.
+ */
+export type ServiceOutputs = Readonly<
+  Record<string, Readonly<Record<string, string | Redacted.Redacted>>>
+>;
+
+/** The read and write path of service resources that the sandbox operation and the API share. */
+export class ServiceResourceStore extends Context.Service<ServiceResourceStore>()(
+  "@sbx/server/service/ServiceResourceStore",
+  {
+    make: Effect.gen(function* () {
+      const database = yield* Database;
+      const secretStore = yield* SecretStore;
+      const outbox = yield* Outbox;
+
+      // The sandbox waits on the resource rows, so each operation can run independently.
+      const startOperation = (
+        {
+          organizationId,
+          operationId,
+          serviceResourceId,
+        }: Omit<ResourceOperation, "name"> & { readonly organizationId: OrganizationId },
+        serviceResourceAction: ServiceResourceAction,
+      ) =>
+        outbox.enqueue(ServiceResourceOperationJob, {
+          queue: `service-resource:${serviceResourceId}`,
+          deduplicationKey: operationId,
+          organizationId,
+          payload: ServiceResourceOperation.make({
+            operationId,
+            target: { _tag: "Resource", serviceResourceId, action: serviceResourceAction },
+          }),
+        });
+
+      const resourcesOf = (sandboxId: SandboxId) =>
+        database
+          .select()
+          .from(serviceResources)
+          .where(eq(serviceResources.sandboxId, sandboxId))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map((row) => decodeServiceResource(row))),
+          );
+
+      /**
+       * Brings the sandbox's resources in line with the recipe, as `servicePlan` says, and starts
+       * the operations that make them, in one transaction.
+       */
+      const recordPlan = Effect.fn("ServiceResourceStore.recordPlan")(function* (
+        organizationId: OrganizationId,
+        sandboxId: SandboxId,
+        wantedServices: ReadonlyArray<
+          WantedService<(typeof serviceResources.$inferInsert)["options"]>
+        >,
+      ) {
+        const transaction = database;
+        return yield* Effect.gen(function* () {
+          const recorded = (yield* transaction
+            .select()
+            .from(serviceResources)
+            .where(eq(serviceResources.sandboxId, sandboxId))).map((row) =>
+            decodeServiceResource(row),
+          );
+          const plan = servicePlan(
+            recorded.map((resource) => ({
+              id: resource.id,
+              name: resource.name,
+              serviceId: resource.serviceId,
+              status: resource.status,
+              located: resource.location !== null,
+            })),
+            wantedServices,
+          );
+          const toAwait: Array<ResourceOperation> = [];
+          const refusals: Array<string> = [];
+          const makeAgain = Effect.fnUntraced(function* (
+            serviceResourceId: ServiceResourceId,
+            name: string,
+          ) {
+            const operationId = newOperationId();
+            yield* transaction
+              .update(serviceResources)
+              .set({
+                status: ServiceResourceStatuses.Creating,
+                error: null,
+                outputs: null,
+                operationId,
+              })
+              .where(eq(serviceResources.id, serviceResourceId));
+            yield* startOperation(
+              { organizationId, serviceResourceId, operationId },
+              ServiceResourceActions.Make,
+            );
+            toAwait.push({ serviceResourceId, operationId, name });
+          });
+
+          for (const id of plan.keep) {
+            const kept = recorded.find((resource) => resource.id === id);
+            if (kept?.status === ServiceResourceStatuses.Creating && kept.operationId !== null) {
+              toAwait.push({
+                serviceResourceId: id,
+                operationId: kept.operationId,
+                name: kept.name,
+              });
+            }
+          }
+          for (const id of plan.retry) {
+            const retried = recorded.find((resource) => resource.id === id);
+            if (retried !== undefined) yield* makeAgain(id, retried.name);
+          }
+          for (const id of plan.reattach) {
+            const reattached = recorded.find((resource) => resource.id === id);
+            if (reattached === undefined) continue;
+            if (reattached.outputs === null) {
+              yield* makeAgain(id, reattached.name);
+              continue;
+            }
+            yield* transaction
+              .update(serviceResources)
+              .set({ status: ServiceResourceStatuses.Ready, error: null })
+              .where(eq(serviceResources.id, id));
+          }
+          if (plan.detach.length > 0) {
+            yield* transaction
+              .update(serviceResources)
+              .set({ status: ServiceResourceStatuses.Detached })
+              .where(inArray(serviceResources.id, [...plan.detach]));
+          }
+          if (plan.forget.length > 0) {
+            yield* transaction
+              .delete(serviceResources)
+              .where(inArray(serviceResources.id, [...plan.forget]));
+          }
+          for (const wanted of plan.make) {
+            const [serviceAccount] = yield* transaction
+              .select({ id: serviceAccounts.id, serviceName: services.name })
+              .from(serviceAccounts)
+              .innerJoin(services, eq(services.id, serviceAccounts.serviceId))
+              .where(
+                and(
+                  eq(serviceAccounts.organizationId, organizationId),
+                  eq(serviceAccounts.serviceId, wanted.serviceId),
+                ),
+              );
+            if (serviceAccount === undefined) {
+              refusals.push(
+                `services.${wanted.name}: the organization has no ${wanted.serviceId} account; add one under Settings → Services.`,
+              );
+              continue;
+            }
+            const serviceResourceId = yield* Schema.decodeEffect(ServiceResourceId)(
+              newId("service_resource"),
+            ).pipe(Effect.orDie);
+            const operationId = newOperationId();
+            yield* transaction.insert(serviceResources).values({
+              id: serviceResourceId,
+              organizationId,
+              sandboxId,
+              name: wanted.name,
+              serviceAccountId: serviceAccount.id,
+              serviceId: wanted.serviceId,
+              options: wanted.options,
+              status: ServiceResourceStatuses.Creating,
+              operationId,
+            });
+            yield* startOperation(
+              { organizationId, serviceResourceId, operationId },
+              ServiceResourceActions.Make,
+            );
+            toAwait.push({ serviceResourceId, operationId, name: wanted.name });
+          }
+          return { await: toAwait, refusals };
+        }).pipe(outbox.withTransaction, Effect.orDie);
+      });
+
+      /**
+       * Marks every resource of the sandbox `deleting` under an operation of its own (one already
+       * deleting keeps its operation), for the sandbox's delete to start and await.
+       */
+      const markAllDeleting = Effect.fn("ServiceResourceStore.markAllDeleting")(function* (
+        sandboxId: SandboxId,
+      ) {
+        const transaction = database;
+        return yield* Effect.gen(function* () {
+          const recorded = (yield* transaction
+            .select()
+            .from(serviceResources)
+            .where(eq(serviceResources.sandboxId, sandboxId))
+            .for("update")).map((row) => decodeServiceResource(row));
+          const deletes: Array<ResourceOperation> = [];
+          for (const resource of recorded) {
+            if (
+              resource.status === ServiceResourceStatuses.Deleting &&
+              resource.operationId !== null
+            ) {
+              deletes.push({
+                serviceResourceId: resource.id,
+                operationId: resource.operationId,
+                name: resource.name,
+              });
+              continue;
+            }
+            const operationId = newOperationId();
+            yield* transaction
+              .update(serviceResources)
+              .set({ status: ServiceResourceStatuses.Deleting, operationId })
+              .where(eq(serviceResources.id, resource.id));
+            yield* startOperation(
+              {
+                organizationId: resource.organizationId,
+                serviceResourceId: resource.id,
+                operationId,
+              },
+              ServiceResourceActions.Delete,
+            );
+            deletes.push({ serviceResourceId: resource.id, operationId, name: resource.name });
+          }
+          return deletes;
+        }).pipe(outbox.withTransaction, Effect.orDie);
+      });
+
+      /**
+       * Every output of the sandbox's ready resources, the secret ones from the secret store. Read
+       * when the app's commands need them, never journaled.
+       */
+      const readOutputs = Effect.fn("ServiceResourceStore.readOutputs")(function* (
+        sandboxId: SandboxId,
+      ) {
+        const outputs: Record<string, Record<string, string | Redacted.Redacted>> = {};
+        for (const resource of yield* resourcesOf(sandboxId)) {
+          if (resource.status !== ServiceResourceStatuses.Ready) continue;
+          const secret = yield* secretStore
+            .get(...outputsSecretOf(resource.organizationId, resource.id))
+            .pipe(Effect.orDie);
+          let secretOutputs: Readonly<Record<string, Redacted.Redacted>> = {};
+          if (Option.isSome(secret)) {
+            const decodedOutputs = yield* Schema.decodeEffect(SecretOutputs)(
+              Redacted.value(secret.value),
+            ).pipe(Effect.orDie);
+            secretOutputs = Object.fromEntries(
+              Object.entries(decodedOutputs).map(([output, value]) => [
+                output,
+                Redacted.make(value),
+              ]),
+            );
+          }
+          outputs[resource.name] = { ...resource.outputs, ...secretOutputs };
+        }
+        return outputs;
+      });
+
+      /**
+       * Waits until each operation's resource is no longer its own (made, refused, deleted or taken
+       * over), reading the rows: a running operation owns its row (`operation_id`).
+       */
+      const awaitOperations = Effect.fn("ServiceResourceStore.awaitOperations")(function* (
+        resourceOperations: ReadonlyArray<ResourceOperation>,
+      ) {
+        if (resourceOperations.length === 0) return [];
+        const readOutcomes = database
+          .select()
+          .from(serviceResources)
+          .where(
+            inArray(
+              serviceResources.id,
+              resourceOperations.map(({ serviceResourceId }) => serviceResourceId),
+            ),
+          )
+          .pipe(
+            Effect.orDie,
+            Effect.flatMap((awaitedResources) =>
+              Effect.fromOption(
+                Option.all(
+                  resourceOperations.map((resourceOperation) =>
+                    outcomeOf(
+                      resourceOperation,
+                      awaitedResources.find(({ id }) => id === resourceOperation.serviceResourceId),
+                    ),
+                  ),
+                ),
+                () => new StillRunning(),
+              ),
+            ),
+          );
+        return yield* readOutcomes.pipe(
+          Effect.retry({ schedule: AWAIT_POLLING, while: Schema.is(StillRunning) }),
+          Effect.timeoutOrElse({
+            duration: AWAIT_PATIENCE,
+            orElse: () =>
+              Effect.succeed(
+                resourceOperations.map(({ name }) => ({
+                  name,
+                  refusal: "it wasn't done within 30 minutes",
+                })),
+              ),
+          }),
+          Effect.orDie,
+        );
+      });
+
+      return {
+        awaitOperations,
+        resourcesOf,
+        recordPlan,
+        markAllDeleting,
+        readOutputs,
+        startOperation,
+      };
+    }),
+  },
+) {
+  static readonly layer = Layer.effect(this, this.make).pipe(
+    Layer.provide(Database.layer),
+    Layer.provide(SecretStore.layer),
+    Layer.provide(Outbox.layer),
+  );
+}
