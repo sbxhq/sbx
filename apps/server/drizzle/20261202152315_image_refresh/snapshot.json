@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0704c8ec-f95c-4c7f-8c43-dcddbf99a527",
+  "prevIds": [
+    "22929330-b5fb-4f82-979d-d57272902bdf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "images",
+        "refresh"
+      ],
+      "writes": [
+        "s|col|public.images.refresh",
+        "n|col|public.images.refresh",
+        "e|col|public.images.refresh"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "refresh",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

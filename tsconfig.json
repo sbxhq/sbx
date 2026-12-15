@@ -1,0 +1,53 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "apps/controllers"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "deploy/cloudflare"
+    },
+    {
+      "path": "packages/contract"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "scripts"
+    },
+    {
+      "path": "tools/oxlint-plugin-sbx"
+    },
+    {
+      "path": "tools/api-checks"
+    },
+    {
+      "path": "tools/env-checks"
+    },
+    {
+      "path": "tools/sandbox-model"
+    },
+    {
+      "path": "tools/service-plan"
+    },
+    {
+      "path": "tools/schema-checks"
+    },
+    {
+      "path": "tools/shell-checks"
+    },
+    {
+      "path": "tools/vendor-checks"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "@sbx/server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./connection/provider/ProviderClient": "./src/connection/provider/ProviderClient.ts",
+    "./connection/provider/shell": "./src/connection/provider/shell.ts",
+    "./database/schema": "./src/database/schema.ts",
+    "./sandbox/SandboxMachine": "./src/sandbox/SandboxMachine.ts",
+    "./sandbox/SandboxRecord": "./src/sandbox/SandboxRecord.ts",
+    "./service/servicePlan": "./src/service/servicePlan.ts"
+  },
+  "scripts": {
+    "db:migrate": "bun src/database/initialize.ts",
+    "db:check": "drizzle-kit check",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "catalog:",
+    "@distilled.cloud/boat-dev": "catalog:",
+    "@distilled.cloud/core": "catalog:",
+    "@distilled.cloud/daytona": "catalog:",
+    "@distilled.cloud/e2b": "catalog:",
+    "@distilled.cloud/github": "catalog:",
+    "@distilled.cloud/infisical": "catalog:",
+    "@distilled.cloud/modal": "catalog:",
+    "@distilled.cloud/neon": "catalog:",
+    "@distilled.cloud/planetscale": "catalog:",
+    "@distilled.cloud/polar": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@sbx/contract": "workspace:*",
+    "better-auth": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:"
+  }
+}

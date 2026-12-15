@@ -1,16 +1,14 @@
-.venv/
-.ruff_cache/
+node_modules
+dist
+.vite-plus
+# Alchemy's local logs and version check; its state lives in the Cloudflare account
+.alchemy
+*.tsbuildinfo
 .env
 .env.*
 !.env.example
-!.env.sample
-!.env.template
-__pycache__/
-control/dist/
-control/sbx_control/web_dist/
-web/node_modules/
-.claude/
+deploy/infisical.env
+deploy/infisical-admin.env
 
-web/tsconfig.tsbuildinfo
-.DS_Store
-._*
+# Amp orb portals, written by amp orb services
+.amp/portals/*

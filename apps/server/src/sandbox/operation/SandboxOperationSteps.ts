@@ -1,0 +1,1172 @@
+import {
+  DeadLetterActions,
+  expandServiceOutputs,
+  type OperationId,
+  type ProviderId,
+  type SandboxId,
+  SandboxEvents,
+  SandboxStates,
+  serviceOutputReferencesOf,
+  SSHD_PORT,
+  WEBSOCAT_PORT,
+  PREVIEW_RELAY_ANSWER,
+  PREVIEW_RELAY_PORT,
+  PREVIEW_RELAY_PORT_HEADER,
+  PROBE_PROCESS,
+  SANDBOX_HOME,
+  LOGIN_USERS,
+  SETUP_TIMEOUT_MINUTES,
+} from "@sbx/contract";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+
+import { Connection } from "../../connection/Connection.ts";
+import { type ImageStep, replayImageSteps } from "../../connection/provider/image.ts";
+import {
+  ANONYMOUS_ACCESS,
+  gitAuthorizationEnvOf,
+  refusalNoteOf,
+  repositoryAccessOf,
+} from "../../github/gitAccess.ts";
+import { GitHub } from "../../github/GitHub.ts";
+import { GitHubApp } from "../../github/GitHubApp.ts";
+import { RepositoryVariable } from "../../repository/RepositoryVariable.ts";
+import { ServerConfig } from "../../ServerConfig.ts";
+import {
+  checkoutBranchCommandOf,
+  checkoutCommitCommandOf,
+} from "../../repository/templateBuild.ts";
+import {
+  CommandResult,
+  outputTailOf,
+  ProviderSandboxObservations,
+  ProviderSandboxState,
+  ProviderSandboxStates,
+} from "../../connection/provider/ProviderClient.ts";
+import { ProviderError } from "../../connection/provider/ProviderError.ts";
+import type { CommandEnvValue } from "../../connection/provider/shell.ts";
+import type { CallFailure } from "../../external/calls.ts";
+import { DeadLetter } from "../../dead-letter/DeadLetter.ts";
+import {
+  AwaitedResource,
+  RecordedPlan,
+  ResourceOperation,
+  type ServiceOutputs,
+  ServiceResourceStore,
+} from "../../service/ServiceResourceStore.ts";
+import { waitForProvider } from "../../workflow/signals.ts";
+import { asProviderStep, asStep } from "../../workflow/steps.ts";
+import type { Outcome } from "../SandboxMachine.ts";
+import {
+  OperationInProgress,
+  OutcomeRecording,
+  SandboxSetup,
+  type WaitTarget,
+} from "../operationFields.ts";
+import { PullRequestReport, ReportedPullRequest } from "../PullRequestReport.ts";
+import { SandboxCredential } from "../SandboxCredential.ts";
+import { Actor, SandboxStore } from "../SandboxStore.ts";
+import { healthCheckOf, processComposeConfigOf } from "./processComposeConfigOf.ts";
+import stopRunnerScript from "../../agent/scripts/stop-runner.sh" with { type: "text" };
+import checkHealthScript from "./scripts/check-health.sh" with { type: "text" };
+import markPreparedScript from "./scripts/mark-prepared.sh" with { type: "text" };
+import readPreparedScript from "./scripts/read-prepared.sh" with { type: "text" };
+import readProcessesRunningScript from "./scripts/read-processes-running.sh" with { type: "text" };
+import sbxGitHubScript from "./scripts/sbx-github.sh" with { type: "text" };
+import setupScript from "./scripts/setup.sh" with { type: "text" };
+import startProcessesScript from "./scripts/start-processes.sh" with { type: "text" };
+import startPreviewRelayScript from "./scripts/start-preview-relay.sh" with { type: "text" };
+import startSshScript from "./scripts/start-ssh.sh" with { type: "text" };
+import stopProcessesScript from "./scripts/stop-processes.sh" with { type: "text" };
+import writeGitHubAccessScript from "./scripts/write-github-access.sh" with { type: "text" };
+
+// Retries and polling.
+
+/**
+ * A delete, or cleaning up after a create a delete took over, never gives up: any failure is
+ * tried again after 5 seconds, doubling up to 10 minutes.
+ */
+const RETRY_UNTIL_DONE = Schedule.min([
+  Schedule.exponential("5 seconds"),
+  Schedule.spaced("10 minutes"),
+]);
+
+/**
+ * Cleaning up after a create that never got running: any failure is tried again after 5 seconds,
+ * doubling, for up to 10 minutes, to ride out a provider outage without holding the sandbox's
+ * queue (a delete behind it) for long. If it still fails, it becomes a dead letter.
+ */
+const RETRY_FOR_TEN_MINUTES = Schedule.exponential("5 seconds").pipe(
+  Schedule.upTo({ duration: "10 minutes" }),
+);
+
+/** While a provider sandbox is still `starting` or `pausing`: every second, for up to 3 minutes. */
+const TRANSITION_POLLING = Schedule.spaced("1 second").pipe(
+  Schedule.upTo({ duration: "3 minutes" }),
+);
+
+/**
+ * How long a wait for a provider event lasts before one state read decides, as long as polling
+ * would have tried.
+ */
+const EVENT_DEADLINE = Duration.minutes(3);
+
+/**
+ * A step that runs the app's own commands (setup, starting, health) isn't retried. A crash can
+ * still replay one, even one that finished before its result was journaled, so they must be safe
+ * to run again: starting skips a process that runs, and the recipe's setup must be safe to run
+ * twice (its lock in the VM only keeps two runs from overlapping).
+ */
+const NO_RETRY = Schedule.recurs(0);
+
+const FETCH_TIMEOUT = Duration.minutes(5);
+const SETUP_TIMEOUT = Duration.minutes(SETUP_TIMEOUT_MINUTES);
+const PROCESS_COMMAND_TIMEOUT = Duration.minutes(2);
+
+/** How long a started process must keep running before it counts as started. */
+const START_GRACE_SECONDS = 5;
+/** For the recipe's steps on a sandbox without a template: one command each. */
+const REPOSITORY_STEP_TIMEOUT = Duration.minutes(30);
+
+// Step names. They are journaled: renaming one breaks an operation in flight.
+
+const WAIT_ACTIVITY_NAMES = {
+  [ProviderSandboxStates.Running]: "WaitUntilRunning",
+  [ProviderSandboxStates.Paused]: "WaitUntilPaused",
+} as const;
+
+const EVENT_WAIT_NAMES = {
+  [ProviderSandboxStates.Running]: {
+    before: "ReadBeforeAwaitingRunning",
+    race: "AwaitRunning",
+    after: "ReadAfterAwaitingRunning",
+  },
+  [ProviderSandboxStates.Paused]: {
+    before: "ReadBeforeAwaitingPaused",
+    race: "AwaitPaused",
+    after: "ReadAfterAwaitingPaused",
+  },
+} as const;
+
+const OUTCOME_ACTIVITY_NAMES = {
+  [SandboxEvents.Provisioned]: "RecordProvisioned",
+  [SandboxEvents.Succeeded]: "RecordSucceeded",
+  [SandboxEvents.Failed]: "RecordFailed",
+} as const;
+
+/** The recipe's env without what names a service output: recipe steps never see those. */
+const envWithoutServiceOutputs = (env: Readonly<Record<string, string>>) =>
+  Object.fromEntries(
+    Object.entries(env).filter(([, value]) => serviceOutputReferencesOf(value).length === 0),
+  );
+
+/**
+ * The env values that name service outputs, filled in; the secret outputs they hold, to redact from
+ * what commands print; and the references that have no value (a resource that isn't ready, or an
+ * output its service doesn't have).
+ */
+export const serviceEnvOf = (
+  env: Readonly<Record<string, string>>,
+  serviceOutputs: ServiceOutputs,
+) => {
+  const serviceEnv: Record<string, string> = {};
+  const serviceSecrets: Array<Redacted.Redacted> = [];
+  const unfilled: Array<string> = [];
+  for (const [envName, value] of Object.entries(env)) {
+    if (serviceOutputReferencesOf(value).length === 0) continue;
+    serviceEnv[envName] = expandServiceOutputs(value, (name, output) => {
+      const outputValue = serviceOutputs[name]?.[output];
+      if (outputValue === undefined) {
+        unfilled.push(`env.${envName}: \${services.${name}.${output}}`);
+        return "";
+      }
+      if (typeof outputValue === "string") return outputValue;
+      serviceSecrets.push(outputValue);
+      return Redacted.value(outputValue);
+    });
+  }
+  return { serviceEnv, serviceSecrets, unfilled };
+};
+
+// Errors.
+
+/** Preparing the app failed (a recipe step, the fetch, `setup`, a process); the sandbox records `failed` with why. */
+export class PrepareFailed extends Schema.TaggedError<PrepareFailed>()("PrepareFailed", {
+  message: Schema.String,
+}) {}
+
+const requireSuccess = (what: string) =>
+  Effect.fnUntraced(function* (commandResult: CommandResult) {
+    if (commandResult.exitCode === 0) return;
+    return yield* new PrepareFailed({
+      message: `${what} exited with ${commandResult.exitCode}.\n${commandResult.outputTail}`.trim(),
+    });
+  });
+
+class StillTransitioning extends Schema.TaggedError<StillTransitioning>()("StillTransitioning", {
+  providerSandboxState: ProviderSandboxState,
+}) {}
+
+const nonRetryableProviderError = (
+  step: string,
+  callFailure: CallFailure,
+  message: string,
+  providerId: ProviderId,
+) =>
+  new ProviderError({
+    providerId,
+    operation: step,
+    failure: callFailure,
+    retryable: false,
+    message,
+  });
+
+/** Succeeds when the provider sandbox is in `waitTarget`; `StillTransitioning` while it can still get there. */
+const checkReached = (waitTarget: WaitTarget, providerId: ProviderId) =>
+  Effect.fnUntraced(function* (providerSandboxState: Option.Option<ProviderSandboxState>) {
+    if (Option.isNone(providerSandboxState)) {
+      return yield* nonRetryableProviderError(
+        "WaitForProviderSandboxState",
+        "not-found",
+        "The provider sandbox is gone.",
+        providerId,
+      );
+    }
+    if (providerSandboxState.value === waitTarget) return providerSandboxState.value;
+    if (providerSandboxState.value === ProviderSandboxStates.Failed) {
+      return yield* nonRetryableProviderError(
+        "WaitForProviderSandboxState",
+        "rejected",
+        "The provider says the provider sandbox failed.",
+        providerId,
+      );
+    }
+    return yield* new StillTransitioning({ providerSandboxState: providerSandboxState.value });
+  });
+
+/**
+ * The `SandboxOperation` workflow's journaled steps: what each step does, its name, its retries
+ * and its provider call. The workflow's body (`runSandboxOperation.ts`) only puts them in order.
+ * `stepsFor` binds the steps that call the provider to one operation and its connection's
+ * provider client.
+ */
+export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps>()(
+  "@sbx/server/sandbox/operation/SandboxOperationSteps",
+  {
+    make: Effect.gen(function* () {
+      const sandboxStore = yield* SandboxStore;
+      const connection = yield* Connection;
+      const deadLetter = yield* DeadLetter;
+      const serviceResourceStore = yield* ServiceResourceStore;
+      const repositoryVariable = yield* RepositoryVariable;
+      const githubApp = yield* GitHubApp;
+      const github = yield* GitHub;
+      const sandboxCredential = yield* SandboxCredential;
+      const pullRequestReport = yield* PullRequestReport;
+      // Without its trailing slash: sbx-github adds the path.
+      const apiUrl = (yield* ServerConfig).apiUrl.href.replace(/\/$/u, "");
+
+      /**
+       * What lets git in the VM read the repository as the App's installation. Called inside a
+       * step, never journaled: it holds the token.
+       */
+      const sandboxRepositoryAccess = Effect.fnUntraced(function* (sandboxSetup: SandboxSetup) {
+        const { repository } = sandboxSetup;
+        if (repository === undefined) return ANONYMOUS_ACCESS;
+        return repositoryAccessOf(repository, yield* githubApp.gitAccess(repository));
+      });
+
+      /** The operation in flight; none once it no longer owns the sandbox. */
+      const readOperationInProgress = (sandboxId: SandboxId, operationId: OperationId) =>
+        sandboxStore
+          .readOperation(sandboxId, operationId)
+          .pipe(asStep("ReadOperationInProgress", Schema.Option(OperationInProgress)));
+
+      const readSandboxSetup = Effect.fnUntraced(function* (sandboxId: SandboxId) {
+        const sandboxSetup = yield* sandboxStore
+          .readSetup(sandboxId)
+          .pipe(asStep("ReadSandboxSetup", Schema.Option(SandboxSetup)));
+        if (Option.isNone(sandboxSetup)) {
+          return yield* new PrepareFailed({
+            message: "The sandbox's connection has no base image.",
+          });
+        }
+        return sandboxSetup.value;
+      });
+
+      /** Tells a pull request how its sandbox is doing; nothing for a person's sandbox. */
+      const reportPullRequest = (
+        sandboxId: SandboxId,
+        name: "ReportPullRequestStarted" | "ReportPullRequestDone" | "ReportPullRequestFailed",
+      ) => pullRequestReport.reportSandbox(sandboxId).pipe(asStep(name, Schema.Void));
+
+      /** Before a delete takes the row, so the report after it can name the pull request. */
+      const readPullRequest = (sandboxId: SandboxId) =>
+        pullRequestReport
+          .readPullRequest(sandboxId)
+          .pipe(asStep("ReadPullRequest", Schema.NullOr(ReportedPullRequest)));
+
+      const reportPullRequestDeleted = (reportedPullRequest: ReportedPullRequest) =>
+        pullRequestReport
+          .reportDeleted(reportedPullRequest)
+          .pipe(asStep("ReportPullRequestDeleted", Schema.Void));
+
+      /**
+       * A push that came while the operation ran recorded a newer head than the one it checked out:
+       * the sandbox restarts on it now that the operation is done. A paused one moves when it resumes.
+       */
+      const followPullRequestHead = (sandboxId: SandboxId, checkedOutHead: string) =>
+        Effect.gen(function* () {
+          const followedSandbox = yield* sandboxStore.findOne(sandboxId);
+          const { pullRequestHead } = followedSandbox;
+          if (pullRequestHead === null || pullRequestHead === checkedOutHead) return;
+          yield* sandboxStore.applyAction({ sandboxId, action: "restart", actor: Actor.Job() });
+        }).pipe(
+          Effect.catchTags({
+            SandboxNotFound: () => Effect.void,
+            CommandNotAllowed: () => Effect.void,
+            ObservationOutdated: Effect.die,
+            RunningSandboxLimitReached: ({ message }) =>
+              Effect.logInfo(
+                "The plan's running limit kept a sandbox on its pull request's old head",
+                {
+                  sandboxId,
+                  message,
+                },
+              ),
+          }),
+          asStep("FollowPullRequestHead", Schema.Void),
+        );
+
+      /** The sandbox's revision before a health check, journaled so a replay checks the same one. */
+      const readRevision = (sandboxId: SandboxId) =>
+        sandboxStore
+          .readRevision(sandboxId)
+          .pipe(asStep("ReadRevisionBeforeHealthCheck", Schema.NullOr(Schema.Int)));
+
+      const recordApplicationState = (
+        sandboxId: SandboxId,
+        checkedRevision: number,
+        applicationState: "healthy" | "failed" | "unverified",
+        message: string | null,
+      ) =>
+        sandboxStore
+          .observeApplication(sandboxId, checkedRevision, applicationState, message)
+          .pipe(asStep("RecordApplicationState", Schema.Void));
+
+      /** Writes an operation's outcome as one step, named for the outcome (`RecordSucceeded`). */
+      const recordOutcome = (sandboxId: SandboxId, outcome: Outcome) =>
+        sandboxStore
+          .record(sandboxId, outcome)
+          .pipe(asStep(OUTCOME_ACTIVITY_NAMES[outcome._tag], OutcomeRecording));
+
+      /** Until every resource the plan started is made or refused; reads the rows meanwhile. */
+      const awaitServiceResources = (resourceOperations: ReadonlyArray<ResourceOperation>) =>
+        serviceResourceStore
+          .awaitOperations(resourceOperations)
+          .pipe(asStep("AwaitServiceResources", Schema.Array(AwaitedResource)));
+
+      /** Until every delete started is done: the sandbox's row can go only after its resources. */
+      const awaitServiceResourcesDeleted = (resourceOperations: ReadonlyArray<ResourceOperation>) =>
+        serviceResourceStore
+          .awaitOperations(resourceOperations)
+          .pipe(Effect.asVoid, asStep("AwaitServiceResourcesDeleted", Schema.Void));
+
+      const stepsFor = Effect.fnUntraced(function* (
+        sandboxId: SandboxId,
+        operationId: OperationId,
+        operationInProgress: OperationInProgress,
+      ) {
+        const {
+          operation,
+          organizationId,
+          connectionId,
+          externalId: recordedExternalId,
+          receivesEvents = false,
+        } = operationInProgress;
+        let clientLookup = connection.clientFor(connectionId);
+        // A delete must finish once the connection's key is back, so a missing key fails its job (a
+        // defect), which is parked as a dead letter to retry, where any other operation records
+        // `failed`.
+        if (operation === SandboxStates.Deleting) clientLookup = clientLookup.pipe(Effect.orDie);
+        const providerClient = yield* clientLookup;
+        const { providerId } = providerClient;
+
+        /**
+         * The env values that name service outputs, filled in once the resources are awaited, and
+         * the secret outputs among them. Held in memory for the app's commands, so a password never
+         * reaches the journal; every command's output is redacted of them.
+         */
+        let serviceEnv: Readonly<Record<string, string>> = {};
+        let serviceSecrets: ReadonlyArray<Redacted.Redacted> = [];
+        let variablesEnv: Readonly<Record<string, string>> = {};
+        const useServiceEnv = (
+          filledServiceEnv: Readonly<Record<string, string>>,
+          filledServiceSecrets: ReadonlyArray<Redacted.Redacted>,
+          repositoryVariables: {
+            readonly env: Readonly<Record<string, string>>;
+            readonly secrets: ReadonlyArray<Redacted.Redacted>;
+          },
+        ) => {
+          serviceEnv = filledServiceEnv;
+          variablesEnv = repositoryVariables.env;
+          serviceSecrets = [...filledServiceSecrets, ...repositoryVariables.secrets];
+        };
+
+        const execInSandbox = (input: {
+          readonly externalId: string;
+          readonly command: string;
+          readonly cwd: string;
+          readonly env: Readonly<Record<string, CommandEnvValue>>;
+          readonly timeout: Duration.Duration;
+        }) => providerClient.exec({ ...input, secrets: serviceSecrets });
+
+        /**
+         * The setup as the app's commands see it: the repository's variables under the recipe's
+         * env, since the branch's own recipe wins, and service outputs filled in.
+         */
+        const forApplication = (sandboxSetup: SandboxSetup): SandboxSetup => ({
+          ...sandboxSetup,
+          env: { ...variablesEnv, ...envWithoutServiceOutputs(sandboxSetup.env), ...serviceEnv },
+        });
+
+        /**
+         * Brings the sandbox's resources in line with the recipe; the operations it lists are
+         * started and awaited by the body.
+         */
+        const recordServiceResources = (sandboxSetup: SandboxSetup) =>
+          serviceResourceStore
+            .recordPlan(organizationId, sandboxId, sandboxSetup.services ?? [])
+            .pipe(asStep("RecordServiceResources", RecordedPlan));
+
+        /** Every resource of the sandbox, attached or detached, for the delete to remove. */
+        const markServiceResourcesDeleting = () =>
+          serviceResourceStore
+            .markAllDeleting(sandboxId)
+            .pipe(asStep("MarkServiceResourcesDeleting", Schema.Array(ResourceOperation)));
+
+        /** Read for this operation only, never journaled. */
+        const readServiceOutputs = () => serviceResourceStore.readOutputs(sandboxId);
+        const readRepositoryVariables = () => repositoryVariable.envOf(sandboxId);
+
+        const recordProvisioned = (externalId: string) =>
+          recordOutcome(sandboxId, { _tag: SandboxEvents.Provisioned, operationId, externalId });
+
+        const recordSucceeded = () =>
+          recordOutcome(sandboxId, { _tag: SandboxEvents.Succeeded, operationId });
+
+        /** `releasesProviderSandbox` when the VM is no longer the sandbox's (destroyed or parked). */
+        const recordFailed = (failure: {
+          readonly message: string;
+          readonly releasesProviderSandbox: boolean;
+        }) => recordOutcome(sandboxId, { _tag: SandboxEvents.Failed, operationId, ...failure });
+
+        const requireRecordedExternalId = Effect.fnUntraced(function* () {
+          if (recordedExternalId === null) {
+            return yield* nonRetryableProviderError(
+              operation,
+              "not-found",
+              "The sandbox has no provider sandbox.",
+              providerId,
+            );
+          }
+          return recordedExternalId;
+        });
+
+        const updateEnvironment = Effect.fnUntraced(function* () {
+          return yield* nonRetryableProviderError(
+            "UpdateEnvironment",
+            "unsupported",
+            "Updating a sandbox's environment isn't built yet.",
+            providerId,
+          );
+        });
+
+        const readProviderSandboxState = (externalId: string) =>
+          providerClient
+            .state(externalId)
+            .pipe(asProviderStep("ReadProviderSandboxState", Schema.Option(ProviderSandboxState)));
+
+        const stillTransitioningAfterDeadline = (
+          waitTarget: WaitTarget,
+          providerSandboxState: ProviderSandboxState,
+        ) =>
+          nonRetryableProviderError(
+            "WaitForProviderSandboxState",
+            "timeout",
+            `The provider sandbox didn't become ${waitTarget}; it is still ${providerSandboxState}.`,
+            providerId,
+          );
+
+        /** Gone or `failed` fails at once; `starting` or `pausing` is read again until `TRANSITION_POLLING` ends. */
+        const pollForProviderSandboxState = (waitTarget: WaitTarget, externalId: string) =>
+          providerClient.state(externalId).pipe(
+            Effect.flatMap(checkReached(waitTarget, providerId)),
+            Effect.retry({
+              schedule: TRANSITION_POLLING,
+              while: Schema.is(StillTransitioning),
+            }),
+            Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
+              Effect.fail(stillTransitioningAfterDeadline(waitTarget, providerSandboxState)),
+            ),
+            asProviderStep(WAIT_ACTIVITY_NAMES[waitTarget], ProviderSandboxState),
+          );
+
+        /**
+         * Waits for the provider's event instead of polling (a connection with a webhook):
+         *
+         * 1. One read first: the VM may already be there, or the event came before this wait began.
+         * 2. Otherwise a wait for the Workflow event the observer sends when an event shows the VM
+         *    there (or failed, or gone), for up to `EVENT_DEADLINE`. The instance hibernates while
+         *    it waits and wakes on whichever comes first.
+         * 3. After the deadline (an event lost), one more read decides, as polling would have.
+         */
+        const awaitProviderSandboxState = Effect.fnUntraced(function* (
+          waitTarget: WaitTarget,
+          externalId: string,
+        ) {
+          const names = EVENT_WAIT_NAMES[waitTarget];
+          const reached = checkReached(waitTarget, providerId);
+          const stateBeforeWaiting = yield* providerClient
+            .state(externalId)
+            .pipe(asProviderStep(names.before, Schema.Option(ProviderSandboxState)));
+          const alreadyReached = yield* reached(stateBeforeWaiting).pipe(Effect.result);
+          if (Result.isSuccess(alreadyReached)) return alreadyReached.success;
+          if (!Schema.is(StillTransitioning)(alreadyReached.failure))
+            return yield* alreadyReached.failure;
+          const event = yield* waitForProvider(
+            names.race,
+            { operationId, waitTarget, externalId },
+            EVENT_DEADLINE,
+          );
+          let observed: Option.Option<ProviderSandboxState>;
+          if (Option.isSome(event)) {
+            observed = Option.filter(
+              Option.some(event.value),
+              (observation): observation is ProviderSandboxState =>
+                observation !== ProviderSandboxObservations.Gone,
+            );
+          } else {
+            observed = yield* providerClient
+              .state(externalId)
+              .pipe(asProviderStep(names.after, Schema.Option(ProviderSandboxState)));
+          }
+          return yield* reached(observed).pipe(
+            Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
+              Effect.fail(stillTransitioningAfterDeadline(waitTarget, providerSandboxState)),
+            ),
+          );
+        });
+
+        /** With a webhook the operation waits for its event; without one it polls the VM. */
+        const waitForProviderSandboxState = (waitTarget: WaitTarget, externalId: string) => {
+          if (receivesEvents) return awaitProviderSandboxState(waitTarget, externalId);
+          return pollForProviderSandboxState(waitTarget, externalId);
+        };
+
+        const pauseProviderSandbox = (externalId: string) =>
+          providerClient
+            .pause(externalId)
+            .pipe(asProviderStep("PauseProviderSandbox", Schema.Void));
+
+        /**
+         * Before a pause, whatever asked for it: a coding agent's runner stops first, so a resume
+         * never brings back one whose token expired; the vendor's next spawn starts it again. A VM
+         * that can't be reached pauses all the same.
+         */
+        const stopRunner = (externalId: string) =>
+          Effect.gen(function* () {
+            if (!(yield* sandboxStore.hasRunner(sandboxId))) return;
+            const commandResult = yield* execInSandbox({
+              externalId,
+              command: stopRunnerScript,
+              cwd: SANDBOX_HOME,
+              env: {},
+              timeout: PROCESS_COMMAND_TIMEOUT,
+            });
+            if (commandResult.exitCode !== 0) {
+              yield* Effect.logWarning("Stopping the runner failed", {
+                sandboxId,
+                exitCode: commandResult.exitCode,
+                outputTail: commandResult.outputTail,
+              });
+            }
+          }).pipe(
+            asProviderStep("StopRunner", Schema.Void),
+            Effect.catchTag("ProviderError", (providerError) =>
+              Effect.logWarning("The runner couldn't be stopped before the pause", {
+                sandboxId,
+                reason: providerError.message,
+              }),
+            ),
+          );
+
+        /**
+         * The VM it runs on afterwards: the same one, or a new one where the provider restores a
+         * pause. Passes the operation id, so a retried resume finds the VM the first one started.
+         */
+        const resumeProviderSandbox = (externalId: string) =>
+          providerClient
+            .resume({ externalId, operationId })
+            .pipe(asProviderStep("ResumeProviderSandbox", Schema.String));
+
+        /** Passes the operation id, so a provider that creates once per key creates once. */
+        const createProviderSandbox = (sandboxSetup: SandboxSetup) =>
+          providerClient
+            .create({ sandboxId, operationId, image: sandboxSetup.image, size: sandboxSetup.size })
+            .pipe(asProviderStep("CreateProviderSandbox", Schema.String));
+
+        const runInSandbox = (
+          name: string,
+          input: {
+            readonly externalId: string;
+            readonly sandboxSetup: SandboxSetup;
+            readonly command: string;
+            /** A script's own inputs, after the recipe's env so it can't replace them. */
+            readonly env?: Readonly<Record<string, string>>;
+            readonly timeout: Duration.Duration;
+            readonly retry?: Schedule.Schedule<unknown, ProviderError>;
+          },
+        ) =>
+          execInSandbox({
+            externalId: input.externalId,
+            command: input.command,
+            cwd: input.sandboxSetup.checkout.path,
+            env: { ...forApplication(input.sandboxSetup).env, ...input.env },
+            timeout: input.timeout,
+          }).pipe(asProviderStep(name, CommandResult, input.retry));
+
+        /**
+         * Image steps run in the VM as a build runs them; each is safe to run again. Only the
+         * repository's steps clone it, so only they read it as the App.
+         */
+        const runImageSteps = Effect.fnUntraced(function* (
+          name: "RunRepositorySteps" | "RunRecipeSteps",
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          imageSteps: ReadonlyArray<ImageStep>,
+        ) {
+          const failedStep = yield* Effect.gen(function* () {
+            let repositoryAccess = ANONYMOUS_ACCESS;
+            if (name === "RunRepositorySteps") {
+              repositoryAccess = yield* sandboxRepositoryAccess(sandboxSetup);
+            }
+            // What the steps printed, so a failure says why.
+            let outputTail = refusalNoteOf(repositoryAccess);
+            return yield* replayImageSteps(
+              imageSteps,
+              (command, cwd) =>
+                execInSandbox({
+                  externalId,
+                  command,
+                  // Before a WORKDIR, a step runs in the sandbox user's home.
+                  cwd: cwd ?? SANDBOX_HOME,
+                  env: {
+                    ...envWithoutServiceOutputs(sandboxSetup.env),
+                    ...gitAuthorizationEnvOf(repositoryAccess.authorization),
+                  },
+                  timeout: REPOSITORY_STEP_TIMEOUT,
+                }),
+              (text) =>
+                Effect.sync(() => {
+                  outputTail = outputTailOf(outputTail + text);
+                }),
+            ).pipe(Effect.map(Option.map((failure) => `${failure}\n${outputTail}`.trim())));
+          }).pipe(asProviderStep(name, Schema.Option(Schema.String), NO_RETRY));
+          if (Option.isSome(failedStep)) {
+            return yield* new PrepareFailed({ message: failedStep.value });
+          }
+        });
+
+        const startProcesses = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          if (sandboxSetup.processes.length === 0) return;
+          yield* runInSandbox("StartProcesses", {
+            externalId,
+            sandboxSetup,
+            command: startProcessesScript,
+            env: {
+              SBX_PROCESS_COMPOSE_CONFIG: processComposeConfigOf(forApplication(sandboxSetup)),
+              SBX_START_GRACE_SECONDS: String(START_GRACE_SECONDS),
+              SBX_PROBE_PROCESS: PROBE_PROCESS,
+            },
+            timeout: PROCESS_COMMAND_TIMEOUT,
+            retry: NO_RETRY,
+          }).pipe(Effect.flatMap(requireSuccess("Starting the processes")));
+        });
+
+        /** The fingerprint of the recipe the VM was prepared for; none when it never finished. */
+        const readPreparedRecipe = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          const preparedResult = yield* runInSandbox("ReadPrepared", {
+            externalId,
+            sandboxSetup,
+            command: readPreparedScript,
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          });
+          if (preparedResult.exitCode !== 0) return Option.none<string>();
+          return Option.some(preparedResult.outputTail.trim());
+        });
+
+        /** A new VM from the template only fetches the branch; one from the base image runs every step. */
+        const checkOutRepository = (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          newProviderSandbox: boolean,
+        ) => {
+          if (newProviderSandbox && sandboxSetup.fromTemplate) {
+            return fetchBranch(externalId, sandboxSetup);
+          }
+          return runImageSteps(
+            "RunRepositorySteps",
+            externalId,
+            sandboxSetup,
+            sandboxSetup.repositorySteps,
+          );
+        };
+
+        /** A template's checkout is as old as the template, so it is brought up to the branch. */
+        /** git in the checkout, reading the repository as the App where it can. */
+        const gitInCheckout = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          command: string,
+        ) {
+          const repositoryAccess = yield* sandboxRepositoryAccess(sandboxSetup);
+          const gitResult = yield* execInSandbox({
+            externalId,
+            command,
+            cwd: sandboxSetup.checkout.path,
+            env: {
+              ...forApplication(sandboxSetup).env,
+              ...gitAuthorizationEnvOf(repositoryAccess.authorization),
+            },
+            timeout: FETCH_TIMEOUT,
+          });
+          if (gitResult.exitCode === 0) return gitResult;
+          return {
+            ...gitResult,
+            outputTail: refusalNoteOf(repositoryAccess) + gitResult.outputTail,
+          };
+        });
+
+        const fetchBranch = (externalId: string, sandboxSetup: SandboxSetup) =>
+          gitInCheckout(
+            externalId,
+            sandboxSetup,
+            checkoutBranchCommandOf(
+              sandboxSetup.checkout.branch,
+              sandboxSetup.checkout.defaultBranch ?? sandboxSetup.checkout.branch,
+              null,
+            ),
+          ).pipe(
+            asProviderStep("FetchBranch", CommandResult),
+            Effect.flatMap(requireSuccess(`Fetching ${sandboxSetup.checkout.branch}`)),
+          );
+
+        /**
+         * A pull request's sandbox runs its head as sbx last heard it, fetched by its id. True when
+         * the checkout moved, false when it was there already or the sandbox is a person's.
+         */
+        const checkOutPullRequestHead = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          const pullRequest = sandboxSetup.pullRequest ?? null;
+          if (pullRequest === null) return false;
+          const checkoutHead = yield* runInSandbox("ReadCheckoutHead", {
+            externalId,
+            sandboxSetup,
+            command: "git rev-parse HEAD",
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          });
+          if (checkoutHead.exitCode === 0 && checkoutHead.outputTail.trim() === pullRequest.head) {
+            return false;
+          }
+          yield* gitInCheckout(
+            externalId,
+            sandboxSetup,
+            checkoutCommitCommandOf(sandboxSetup.checkout.branch, pullRequest.head),
+          ).pipe(
+            asProviderStep("CheckOutPullRequestHead", CommandResult),
+            Effect.flatMap(
+              requireSuccess(
+                `Checking out the pull request's head ${pullRequest.head.slice(0, 7)}`,
+              ),
+            ),
+          );
+          return true;
+        });
+
+        /**
+         * Gets the VM to the recipe as it is now. A new VM checks the repository out. A kept VM
+         * whose preparation never finished runs every step again, since it may have started from
+         * the base image even if a template is there now; one prepared for an older recipe runs
+         * the recipe's steps again in its checkout, which may hold work; one prepared for this
+         * recipe is left as it is.
+         */
+        const prepareCheckout = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          newProviderSandbox: boolean,
+        ) {
+          let preparedRecipe = Option.none<string>();
+          if (!newProviderSandbox)
+            preparedRecipe = yield* readPreparedRecipe(externalId, sandboxSetup);
+          if (
+            Option.isSome(preparedRecipe) &&
+            preparedRecipe.value === sandboxSetup.recipeFingerprint
+          ) {
+            return;
+          }
+          if (Option.isNone(preparedRecipe)) {
+            yield* checkOutRepository(externalId, sandboxSetup, newProviderSandbox);
+          } else {
+            yield* runImageSteps(
+              "RunRecipeSteps",
+              externalId,
+              sandboxSetup,
+              sandboxSetup.recipeStepsInCheckout,
+            );
+          }
+          yield* runInSandbox("MarkPrepared", {
+            externalId,
+            sandboxSetup,
+            command: markPreparedScript,
+            env: { SBX_RECIPE_FINGERPRINT: sandboxSetup.recipeFingerprint },
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          }).pipe(Effect.flatMap(requireSuccess("Marking the sandbox prepared")));
+        });
+
+        const stopProcesses = (externalId: string, sandboxSetup: SandboxSetup) =>
+          runInSandbox("StopProcesses", {
+            externalId,
+            sandboxSetup,
+            command: stopProcessesScript,
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          }).pipe(Effect.flatMap(requireSuccess("Stopping the processes")));
+
+        const runSetup = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          if (sandboxSetup.setup === null) return;
+          yield* runInSandbox("RunSetup", {
+            externalId,
+            sandboxSetup,
+            command: setupScript,
+            env: {
+              SBX_SETUP_COMMAND: sandboxSetup.setup,
+              SBX_SETUP_TIMEOUT_SECONDS: String(Duration.toSeconds(SETUP_TIMEOUT)),
+            },
+            // A minute more than setup's own deadline, so the script can say it ran out.
+            timeout: Duration.sum(SETUP_TIMEOUT, Duration.minutes(1)),
+            retry: NO_RETRY,
+          }).pipe(Effect.flatMap(requireSuccess("Setup")));
+        });
+
+        /**
+         * After a resume. A VM that kept its memory still runs the processes, which are brought in
+         * line with the recipe in place; one that booted again runs nothing, so it first gets the
+         * recipe changed while it was paused and runs setup, as a restart that keeps the VM would.
+         */
+        const resumeApplication = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          yield* startSsh(externalId);
+          yield* startPreviewRelay(externalId);
+          yield* writeGitHubAccess(externalId, sandboxSetup);
+          const processesRunning = yield* runInSandbox("ReadProcessesRunning", {
+            externalId,
+            sandboxSetup,
+            command: readProcessesRunningScript,
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          });
+          const booted = processesRunning.exitCode !== 0;
+          if (booted) yield* prepareCheckout(externalId, sandboxSetup, false);
+          // A pull request pushed to while its sandbox was paused moves now, and sets up again.
+          const movedHead = yield* checkOutPullRequestHead(externalId, sandboxSetup);
+          if (!booted && movedHead) yield* stopProcesses(externalId, sandboxSetup);
+          if (booted || movedHead) yield* runSetup(externalId, sandboxSetup);
+          yield* startProcesses(externalId, sandboxSetup);
+        });
+
+        /**
+         * The way people get in: sshd and websocat, started before anything of the app's, so a
+         * sandbox whose app failed can still be got into. In the home, as a new VM may have no
+         * checkout yet.
+         */
+        const startSsh = (externalId: string) =>
+          providerClient
+            .exec({
+              externalId,
+              command: startSshScript,
+              cwd: SANDBOX_HOME,
+              env: {
+                SBX_SSHD_PORT: String(SSHD_PORT),
+                SBX_WEBSOCAT_PORT: String(WEBSOCAT_PORT),
+                SBX_SSH_USER: LOGIN_USERS[providerClient.providerId],
+                SBX_SSH_HOME: SANDBOX_HOME,
+              },
+              timeout: PROCESS_COMMAND_TIMEOUT,
+            })
+            .pipe(
+              asProviderStep("StartSsh", CommandResult),
+              Effect.flatMap(requireSuccess("Starting SSH")),
+            );
+
+        /** Started before the app, as SSH is; a VM whose image has no relay succeeds without one. */
+        const startPreviewRelay = (externalId: string) =>
+          providerClient
+            .exec({
+              externalId,
+              command: startPreviewRelayScript,
+              cwd: SANDBOX_HOME,
+              env: {
+                SBX_RELAY_PORT: String(PREVIEW_RELAY_PORT),
+                SBX_RELAY_PORT_HEADER: PREVIEW_RELAY_PORT_HEADER,
+                SBX_RELAY_ANSWER: PREVIEW_RELAY_ANSWER,
+              },
+              timeout: PROCESS_COMMAND_TIMEOUT,
+            })
+            .pipe(
+              asProviderStep("StartPreviewRelay", CommandResult),
+              Effect.flatMap(requireSuccess("Starting the preview relay")),
+            );
+
+        /**
+         * Lets git and gh in the VM ask sbx what to act with on GitHub, and names the sandbox's
+         * creator in commits. Written whenever the VM starts the app, so no image holds the
+         * credential and a VM gets the helper as it is now.
+         */
+        const writeGitHubAccess = (externalId: string, sandboxSetup: SandboxSetup) =>
+          Effect.gen(function* () {
+            let gitIdentity = {};
+            const creatorUserId = sandboxSetup.createdByUserId ?? null;
+            if (creatorUserId !== null) {
+              const person = yield* github.sandboxPerson(creatorUserId);
+              if (person !== null) {
+                gitIdentity = { SBX_GIT_USER_NAME: person.name, SBX_GIT_USER_EMAIL: person.email };
+              }
+            }
+            return yield* execInSandbox({
+              externalId,
+              command: writeGitHubAccessScript,
+              cwd: SANDBOX_HOME,
+              env: {
+                SBX_API_URL: apiUrl,
+                SBX_SANDBOX_CREDENTIAL: sandboxCredential.credentialOf(sandboxId),
+                SBX_GITHUB_HELPER: sbxGitHubScript,
+                ...gitIdentity,
+              },
+              timeout: PROCESS_COMMAND_TIMEOUT,
+            });
+          }).pipe(
+            asProviderStep("WriteGitHubAccess", CommandResult),
+            Effect.flatMap(requireSuccess("Letting git and gh reach GitHub")),
+          );
+
+        /** Gets the app running in the VM, from the checkout to its processes. */
+        const prepareApplication = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          newProviderSandbox: boolean,
+        ) {
+          yield* startSsh(externalId);
+          yield* startPreviewRelay(externalId);
+          yield* writeGitHubAccess(externalId, sandboxSetup);
+          yield* prepareCheckout(externalId, sandboxSetup, newProviderSandbox);
+          yield* checkOutPullRequestHead(externalId, sandboxSetup);
+          yield* stopProcesses(externalId, sandboxSetup);
+          yield* runSetup(externalId, sandboxSetup);
+          yield* startProcesses(externalId, sandboxSetup);
+        });
+
+        /** Why the app couldn't start, kept on the sandbox; one that moved on since ignores it. */
+        const recordApplicationFailed = Effect.fnUntraced(function* (message: string) {
+          const checkedRevision = yield* sandboxStore
+            .readRevision(sandboxId)
+            .pipe(asStep("ReadRevisionBeforeApplicationFailure", Schema.NullOr(Schema.Int)));
+          if (checkedRevision === null) return;
+          yield* recordApplicationState(sandboxId, checkedRevision, "failed", message);
+        });
+
+        /** Whether every process's ports answer within the recipe's timeout; unverified without any. */
+        const checkHealth = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+        ) {
+          // What the check is about: a restart after this moves the sandbox on, and its result
+          // no longer counts.
+          const checkedRevision = yield* readRevision(sandboxId);
+          if (checkedRevision === null) return;
+          const healthCheck = healthCheckOf(sandboxSetup.processes);
+          if (healthCheck === null) {
+            return yield* recordApplicationState(sandboxId, checkedRevision, "unverified", null);
+          }
+          const healthResult = yield* runInSandbox("CheckHealth", {
+            externalId,
+            sandboxSetup,
+            command: checkHealthScript,
+            env: {
+              SBX_HEALTH_TIMEOUT_SECONDS: String(sandboxSetup.healthTimeoutSeconds),
+              SBX_HEALTH_CHECK: healthCheck.script,
+              SBX_PROBE_PROCESS: PROBE_PROCESS,
+            },
+            timeout: Duration.seconds(sandboxSetup.healthTimeoutSeconds + 60),
+            retry: NO_RETRY,
+          }).pipe(Effect.result);
+          if (Result.isFailure(healthResult)) {
+            return yield* recordApplicationState(
+              sandboxId,
+              checkedRevision,
+              "failed",
+              healthResult.failure.message,
+            );
+          }
+          if (healthResult.success.exitCode === 0) {
+            return yield* recordApplicationState(sandboxId, checkedRevision, "healthy", null);
+          }
+          yield* recordApplicationState(
+            sandboxId,
+            checkedRevision,
+            "failed",
+            healthResult.success.outputTail,
+          );
+        });
+
+        /** Every VM labelled with the sandbox but `keptExternalId`: a retried create can start a second one. */
+        const destroyLeaks = (keptExternalId: string) =>
+          providerClient
+            .destroyLeaks({ sandboxId, keep: keptExternalId })
+            .pipe(asProviderStep("DestroyLeaks", Schema.Void));
+
+        /**
+         * The VM the create made, by its id (a provider's list can lag a new VM), then every VM
+         * labelled with the sandbox. Retries until done: once a delete took over, nothing else
+         * would find them.
+         */
+        const destroyUnrecordedProviderSandboxes = (createdExternalId: string) =>
+          providerClient
+            .destroy(createdExternalId)
+            .pipe(
+              Effect.andThen(providerClient.destroyLeaks({ sandboxId })),
+              asProviderStep("DestroyUnrecordedProviderSandboxes", Schema.Void, RETRY_UNTIL_DONE),
+            );
+
+        /** Destroys a VM that never got running; parks the call as a dead letter if that keeps failing. */
+        const destroyOrParkProviderSandbox = (externalId: string) =>
+          providerClient.destroy(externalId).pipe(
+            asProviderStep("DestroyFailedProviderSandbox", Schema.Void, RETRY_FOR_TEN_MINUTES),
+            Effect.catchTag("ProviderError", (error) =>
+              deadLetter
+                .park({
+                  organizationId,
+                  connectionId,
+                  sandboxId,
+                  operationId,
+                  externalId,
+                  action: DeadLetterActions.DestroyProviderSandbox,
+                  error: error.message,
+                })
+                .pipe(asStep("ParkDeadLetter", Schema.Void)),
+            ),
+          );
+
+        /**
+         * The recorded VM and every other one labelled with the sandbox, retried until it
+         * succeeds. A failure is recorded on the sandbox when its message differs from the last
+         * one, so a delete that keeps failing the same way doesn't add an event every attempt.
+         */
+        const destroyProviderSandboxes = () => {
+          let lastRecordedFailure: string | undefined;
+          return Effect.gen(function* () {
+            if (recordedExternalId !== null) yield* providerClient.destroy(recordedExternalId);
+            yield* providerClient.destroyLeaks({ sandboxId });
+          }).pipe(
+            Effect.tapError(
+              Effect.fnUntraced(function* (error) {
+                if (error.message === lastRecordedFailure) return;
+                lastRecordedFailure = error.message;
+                yield* sandboxStore.record(sandboxId, {
+                  _tag: SandboxEvents.Failed,
+                  operationId,
+                  message: error.message,
+                  releasesProviderSandbox: false,
+                });
+              }),
+            ),
+            asProviderStep("DestroyProviderSandboxes", Schema.Void, RETRY_UNTIL_DONE),
+          );
+        };
+
+        return {
+          recordServiceResources,
+          markServiceResourcesDeleting,
+          readServiceOutputs,
+          readRepositoryVariables,
+          useServiceEnv,
+          recordProvisioned,
+          recordSucceeded,
+          recordFailed,
+          requireRecordedExternalId,
+          updateEnvironment,
+          readProviderSandboxState,
+          waitForProviderSandboxState,
+          stopRunner,
+          pauseProviderSandbox,
+          resumeProviderSandbox,
+          createProviderSandbox,
+          prepareApplication,
+          resumeApplication,
+          recordApplicationFailed,
+          checkHealth,
+          destroyLeaks,
+          destroyUnrecordedProviderSandboxes,
+          destroyOrParkProviderSandbox,
+          destroyProviderSandboxes,
+        };
+      });
+
+      return {
+        readOperationInProgress,
+        readSandboxSetup,
+        reportPullRequest,
+        readPullRequest,
+        reportPullRequestDeleted,
+        followPullRequestHead,
+        recordOutcome,
+        awaitServiceResources,
+        awaitServiceResourcesDeleted,
+        stepsFor,
+      };
+    }),
+  },
+) {
+  static readonly layerNoDeps = Layer.effect(this, this.make);
+
+  static readonly layer = this.layerNoDeps.pipe(
+    Layer.provide(SandboxStore.layer),
+    Layer.provide(Connection.layer),
+    Layer.provide(DeadLetter.layer),
+    Layer.provide(ServiceResourceStore.layer),
+    Layer.provide(RepositoryVariable.layer),
+    Layer.provide(GitHubApp.layer),
+    Layer.provide(GitHub.layer),
+    Layer.provide(SandboxCredential.layer),
+    Layer.provide(PullRequestReport.layer),
+    Layer.provide(ServerConfig.layer),
+  );
+}

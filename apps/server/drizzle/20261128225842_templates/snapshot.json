@@ -1,0 +1,187 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c5f5bfab-0c09-4fc2-83e0-7250ca47b8bf",
+  "prevIds": [
+    "3e5c6490-fa36-477c-a7d4-cf9ba36dec2f"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "images"
+      ],
+      "writes": [
+        "s|uq|public.images.images_one_per_connection",
+        "n|uq|public.images.images_one_per_connection",
+        "e|uq|public.images.images_one_per_connection",
+        "n|con|public.images.images_one_per_connection",
+        "n|rel|public.images_one_per_connection"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public",
+        "e|col|public.images.connection_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.images.connection_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "images",
+        "repository_id"
+      ],
+      "writes": [
+        "s|col|public.images.repository_id",
+        "n|col|public.images.repository_id",
+        "e|col|public.images.repository_id"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "images",
+        "built_fingerprint"
+      ],
+      "writes": [
+        "s|col|public.images.built_fingerprint",
+        "n|col|public.images.built_fingerprint",
+        "e|col|public.images.built_fingerprint"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "images"
+      ],
+      "writes": [
+        "s|uq|public.images.images_one_per_connection_and_repository",
+        "n|uq|public.images.images_one_per_connection_and_repository",
+        "e|uq|public.images.images_one_per_connection_and_repository",
+        "n|con|public.images.images_one_per_connection_and_repository",
+        "n|rel|public.images_one_per_connection_and_repository"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public",
+        "n|col|public.images.connection_id",
+        "n|col|public.images.repository_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "images"
+      ],
+      "writes": [
+        "s|fk|public.images.images_repository_id_repositories_id_fkey",
+        "n|fk|public.images.images_repository_id_repositories_id_fkey",
+        "e|fk|public.images.images_repository_id_repositories_id_fkey",
+        "n|con|public.images.images_repository_id_repositories_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public",
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.images.repository_id",
+        "n|col|public.repositories.id",
+        "e|uniqueness|public.repositories.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "repository_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "built_fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "images_repository_id_repositories_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "repository_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "repositories",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "images_one_per_connection_and_repository",
+        "nameExplicit": true,
+        "columns": [
+          "connection_id",
+          "repository_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"images\",\"images_one_per_connection\"]"
+    }
+  ]
+}

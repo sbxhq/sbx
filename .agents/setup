@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: the pinned Node and Bun, dependencies and ShellCheck. Amp runs it again on a
+# restored snapshot, so every step skips what is already there. The orb image provides Postgres,
+# Infisical and the other services.
+set -euo pipefail
+
+# An orb sbx provides was already prepared by the repository's sbx recipe.
+if [ -f "$HOME/.sbx/prepared" ]; then
+  echo "Prepared by sbx's recipe; nothing to do."
+  exit 0
+fi
+
+cd"$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+  printf '\n==> %s\n' "$1"
+  SECONDS=0
+}
+done_step() { printf '    (%ss)\n' "$SECONDS"; }
+
+# Puts a directory first on PATH in login shells, once; Amp keeps the PATH entries setup adds to
+# ~/.bash_profile in every orb restored from the snapshot.
+persist_path() {
+  local line="export PATH=\"$1:\$PATH\""
+  grep -Fqx "$line" "$HOME/.bash_profile" 2>/dev/null || printf '%s\n' "$line" >>"$HOME/.bash_profile"
+  export PATH="$1:$PATH"
+}
+
+step "Node $(cat .nvmrc) (.nvmrc)"
+node_major="$(tr -d '[:space:]v' <.nvmrc)"
+node_home="$HOME/.local/node-v$node_major"
+if [ ! -x "$node_home/bin/node" ]; then
+  node_tarball="$(curl -fsSL --compressed "https://nodejs.org/dist/latest-v$node_major.x/SHASUMS256.txt" |
+    awk '/linux-x64\.tar\.xz$/ { print $1, $2 }')"
+  node_dir="$(mktemp -d)"
+  curl -fsSL --compressed -o "$node_dir/${node_tarball#* }" \
+    "https://nodejs.org/dist/latest-v$node_major.x/${node_tarball#* }"
+  (cd "$node_dir" && printf '%s  %s\n' "${node_tarball%% *}" "${node_tarball#* }" | sha256sum -c --quiet)
+  mkdir -p "$node_home"
+  tar -xJf "$node_dir/${node_tarball#* }" -C "$node_home" --strip-components=1
+  rm -rf "$node_dir"
+fi
+persist_path "$node_home/bin"
+node --version
+done_step
+
+step "Bun (package.json packageManager)"
+bun_version="$(jq -r '.packageManager | sub("^bun@"; "")' package.json)"
+bun_home="$HOME/.bun"
+if [ "$("$bun_home/bin/bun" --version 2>/dev/null || true)" != "$bun_version" ]; then
+  bun_dir="$(mktemp -d)"
+  curl -fsSL -o "$bun_dir/bun.zip" \
+    "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/bun-linux-x64.zip"
+  unzip -q "$bun_dir/bun.zip" -d "$bun_dir"
+  mkdir -p "$bun_home/bin"
+  install -m 0755 "$bun_dir/bun-linux-x64/bun" "$bun_home/bin/bun"
+  ln -sf bun "$bun_home/bin/bunx"
+  rm -rf "$bun_dir"
+fi
+persist_path "$bun_home/bin"
+bun --version
+done_step
+
+step "bun install --frozen-lockfile"
+bun install --frozen-lockfile
+done_step
+
+step "ShellCheck for tools/shell-checks"
+bun -e 'import { shellcheckBinary } from "./tools/shell-checks/shellcheck.ts"; shellcheckBinary();'
+done_step

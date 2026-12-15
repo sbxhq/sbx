@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d241e26f-7640-40c5-a71e-abacb772b430",
+  "prevIds": [
+    "ffd16cd1-0b06-43c5-a3d9-2262b8bd4f59"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "default_branch_head"
+      ],
+      "writes": [
+        "s|col|public.repositories.default_branch_head",
+        "n|col|public.repositories.default_branch_head",
+        "e|col|public.repositories.default_branch_head"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "images",
+        "built_commit"
+      ],
+      "writes": [
+        "s|col|public.images.built_commit",
+        "n|col|public.images.built_commit",
+        "e|col|public.images.built_commit"
+      ],
+      "reads": [
+        "n|tbl|public.images",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "default_branch_head",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "images",
+        "name": "built_commit",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

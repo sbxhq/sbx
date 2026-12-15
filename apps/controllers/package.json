@@ -1,0 +1,19 @@
+{
+  "name": "@sbx/controllers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build --compile --minify --sourcemap src/main.ts --outfile dist/sbx-controllers && bun build --compile --minify --sourcemap src/dispatch.ts --outfile dist/sbx-dispatch",
+    "start": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:",
+    "@sbx/contract": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

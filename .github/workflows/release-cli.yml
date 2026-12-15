@@ -1,0 +1,37 @@
+name: release the CLI
+
+# Builds the sbx binary for each platform with Bun's cross-compilation and attaches them to the
+# release, as sbx-<os>-<architecture>. Each binary embeds its source map; the .map files stay behind,
+# and its release and commit, which `sbx --version` prints and `sbx update` reads.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  cli:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Build
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 windows-arm64 windows-x64; do
+            extension=""
+            case "$target" in windows-*) extension=".exe" ;; esac
+            bun build --compile --minify --sourcemap --target="bun-$target" \
+              --define SBX_CLI_RELEASE="\"$TAG\"" --define SBX_CLI_COMMIT="\"$GITHUB_SHA\"" \
+              apps/cli/src/main.ts --outfile "dist/sbx-$target$extension"
+          done
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: find dist -name 'sbx-*' ! -name '*.map' -exec gh release upload "$TAG" {} --clobber \;

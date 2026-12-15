@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist/types",
+    "rootDir": ".",
+    "lib": ["ES2024"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "rewriteRelativeImportExtensions": false
+  },
+  "include": ["*.ts", "ingress"],
+  "references": [{ "path": "../../apps/server" }]
+}

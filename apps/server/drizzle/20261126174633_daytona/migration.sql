@@ -1,0 +1,2 @@
+ALTER TABLE "providers" DROP CONSTRAINT "providers_id", ADD CONSTRAINT "providers_id" CHECK ("id" in ('e2b', 'boat', 'daytona'));--> statement-breakpoint
+INSERT INTO "providers" ("id", "name", "self_hostable") VALUES ('daytona', 'Daytona', true);

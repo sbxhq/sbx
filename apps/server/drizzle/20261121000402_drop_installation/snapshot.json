@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3f71f360-4466-42cc-a0aa-399a75152cee",
+  "prevIds": [
+    "bac56b33-a0c2-4f00-95db-c96cfe74e509"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "installation"
+      ],
+      "writes": [
+        "s|tbl|public.installation",
+        "n|tbl|public.installation",
+        "e|tbl|public.installation",
+        "n|rel|public.installation",
+        "n|type|public.installation"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"installation\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"installation\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"installation\",\"setup_token_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"installation\",\"setup_finished_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"installation\",\"installed_release\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"installation\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"installation\",\"installation_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"installation\",\"installation_single_row\"]"
+    }
+  ]
+}

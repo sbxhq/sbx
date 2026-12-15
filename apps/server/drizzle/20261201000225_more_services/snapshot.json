@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "22929330-b5fb-4f82-979d-d57272902bdf",
+  "prevIds": [
+    "82ff59e8-f558-4298-acb5-01bb78884332"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "services"
+      ],
+      "writes": [
+        "s|ck|public.services.services_id"
+      ],
+      "reads": [
+        "n|tbl|public.services",
+        "n|sch|public",
+        "n|col|public.services.id",
+        "e|col|public.services.id"
+      ],
+      "sqlHash": "dc36d91b032fb182"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"services\",\"services_id\"]",
+      "set": {
+        "value": "\"id\" in ('neon', 'planetscale', 'tinybird')"
+      }
+    }
+  ]
+}

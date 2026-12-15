@@ -1,0 +1,267 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "82ff59e8-f558-4298-acb5-01bb78884332",
+  "prevIds": [
+    "c9807d8d-ab29-462a-92af-359137a29338"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "service_account_id"
+      ],
+      "writes": [
+        "s|col|public.dead_letters.service_account_id",
+        "n|col|public.dead_letters.service_account_id",
+        "e|col|public.dead_letters.service_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "location"
+      ],
+      "writes": [
+        "s|col|public.dead_letters.location",
+        "n|col|public.dead_letters.location",
+        "e|col|public.dead_letters.location"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "resource_name"
+      ],
+      "writes": [
+        "s|col|public.dead_letters.resource_name",
+        "n|col|public.dead_letters.resource_name",
+        "e|col|public.dead_letters.resource_name"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "connection_id"
+      ],
+      "writes": [
+        "s|colprop|public.dead_letters.connection_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.connection_id"
+      ],
+      "sqlHash": "476d5e63dbead755"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "external_id"
+      ],
+      "writes": [
+        "s|colprop|public.dead_letters.external_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.external_id"
+      ],
+      "sqlHash": "9689359f4d5826d5"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|fk|public.dead_letters.dead_letters_service_account_id_service_accounts_id_fkey",
+        "n|fk|public.dead_letters.dead_letters_service_account_id_service_accounts_id_fkey",
+        "e|fk|public.dead_letters.dead_letters_service_account_id_service_accounts_id_fkey",
+        "n|con|public.dead_letters.dead_letters_service_account_id_service_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.dead_letters.service_account_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|ck|public.dead_letters.dead_letters_target",
+        "n|ck|public.dead_letters.dead_letters_target",
+        "e|ck|public.dead_letters.dead_letters_target",
+        "n|con|public.dead_letters.dead_letters_target"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.action",
+        "n|col|public.dead_letters.connection_id",
+        "n|col|public.dead_letters.service_account_id",
+        "n|col|public.dead_letters.external_id",
+        "n|col|public.dead_letters.location",
+        "n|col|public.dead_letters.resource_name"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|ck|public.dead_letters.dead_letters_action"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.action",
+        "e|col|public.dead_letters.action"
+      ],
+      "sqlHash": "ad3cba2c880a104c"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "service_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "location",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "resource_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "dead_letters_service_account_id_service_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "service_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "service_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "dead_letters_target",
+        "value": "(\"action\" = 'destroy_provider_sandbox' and \"connection_id\" is not null and \"service_account_id\" is null and \"external_id\" is not null) or (\"action\" = 'delete_service_resource' and \"service_account_id\" is not null and \"connection_id\" is null and \"location\" is not null and \"resource_name\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"dead_letters\",\"connection_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"dead_letters\",\"external_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"dead_letters\",\"dead_letters_action\"]",
+      "set": {
+        "value": "\"action\" in ('destroy_provider_sandbox', 'delete_service_resource')"
+      }
+    }
+  ]
+}

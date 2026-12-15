@@ -1,0 +1,17 @@
+{
+  "name": "@sbx/contract",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "dockerfile-ast": "catalog:",
+    "effect": "catalog:",
+    "typeid-js": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
