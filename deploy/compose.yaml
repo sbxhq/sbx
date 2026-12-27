@@ -1,0 +1,76 @@
+name: sbx
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file: ../apps/server/.env
+    environment:
+      POSTGRES_USER: ${SBX_POSTGRES_USER:-sbx}
+      POSTGRES_DB: sbx
+    ports: ["127.0.0.1:${SBX_POSTGRES_PORT:-54329}:5432"]
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  infisical:
+    image: infisical/infisical:v0.167.4
+    restart: unless-stopped
+    depends_on:
+      infisical-postgres: { condition: service_healthy }
+      infisical-redis: { condition: service_started }
+    env_file: infisical.env
+    environment:
+      NODE_ENV: production
+      TELEMETRY_ENABLED: "false"
+    ports: ["127.0.0.1:${SBX_INFISICAL_PORT:-8190}:8080"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/status').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+
+  infisical-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: infisical.env
+    volumes: [infisical-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  infisical-redis:
+    image: redis:7.4.6
+    restart: unless-stopped
+    volumes: [infisical-redis:/data]
+
+  # Runs every agent account's controller (apps/controllers/): it asks sbx's server for
+  # the accounts every minute, with the server's SBX_CONTROLLERS_KEY. On Cloudflare each account's
+  # controller runs in a container of its own instead (deploy/cloudflare/README.md).
+  controllers:
+    build:
+      context: ..
+      dockerfile: apps/controllers/Dockerfile
+    restart: unless-stopped
+    init: true
+    # The supervisor lets running jobs finish (up to 285 seconds) before it stops.
+    stop_grace_period: 5m
+    environment:
+      SBX_URL: http://host.docker.internal:${SBX_PORT:-8080}
+      SBX_CONTROLLER_LAUNCH_LIMIT: ${SBX_CONTROLLER_LAUNCH_LIMIT:-5}
+      SBX_CONTROLLERS_KEY: ${SBX_CONTROLLERS_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+volumes:
+  postgres:
+  infisical-postgres:
+  infisical-redis:

@@ -1,0 +1,82 @@
+---
+title: OpenSearch
+description: Your own indexes per sandbox on your OpenSearch cluster.
+---
+
+| Each sandbox gets          | Starts with           | Options |
+| -------------------------- | --------------------- | ------- |
+| A user and an index prefix | No indexes, or clones | `from`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+On your cluster, create a user for sbx with the role under **Good to know**.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to OpenSearch and paste the user's name and password, and the cluster's URL, then click **Connect OpenSearch**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  search: { service: opensearch, with: { from: [products] } }
+env:
+  OPENSEARCH_URL: ${services.search.url}
+  OPENSEARCH_USERNAME: ${services.search.username}
+  OPENSEARCH_PASSWORD: ${services.search.password}
+  OPENSEARCH_INDEX_PREFIX: ${services.search.indexPrefix}
+```
+
+| Output        | Value                                              |
+| ------------- | -------------------------------------------------- |
+| `url`         | Cluster URL                                        |
+| `username`    | The sandbox's user                                 |
+| `password`    | The user's password                                |
+| `indexPrefix` | What its index names start with, like `sbx-01jk…-` |
+
+## Options
+
+| Option | What it does                                                          | Example                      |
+| ------ | --------------------------------------------------------------------- | ---------------------------- |
+| `from` | Indexes to clone, in seconds whatever their size. None when left out. | `with: { from: [products] }` |
+
+<Callout title="Good to know">
+
+- Your app adds `indexPrefix` to its index names. The sandbox's user reaches nothing else.
+- It needs the security plugin and a public HTTPS address. On Amazon OpenSearch Service, use a master username, not an IAM ARN. Use a staging cluster.
+- A clone blocks writes to its source for a moment.
+
+The role for sbx's user. List under the second pattern the indexes sandboxes may clone:
+
+```json
+{
+  "cluster_permissions": ["cluster_composite_ops"],
+  "index_permissions": [
+    { "index_patterns": ["sbx-*"], "allowed_actions": ["indices_all"] },
+    {
+      "index_patterns": ["products", "orders"],
+      "allowed_actions": [
+        "indices:admin/settings/update",
+        "indices:monitor/settings/get",
+        "indices:monitor/stats",
+        "indices:admin/resize"
+      ]
+    }
+  ]
+}
+```
+
+Also map the user to the role that manages users and roles: `security_manager` on Amazon OpenSearch Service, `security_rest_api_access` on a cluster you run.
+
+</Callout>

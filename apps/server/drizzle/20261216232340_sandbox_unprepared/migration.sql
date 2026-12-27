@@ -1,0 +1,3 @@
+ALTER TABLE "sandboxes" DROP CONSTRAINT "sandboxes_application_detail_only_when_application_failed";--> statement-breakpoint
+ALTER TABLE "sandboxes" ADD CONSTRAINT "sandboxes_application_detail_only_when_explained" CHECK ("application_detail" is null or "application_state" in ('failed', 'unprepared'));--> statement-breakpoint
+ALTER TABLE "sandboxes" DROP CONSTRAINT "sandboxes_application_state", ADD CONSTRAINT "sandboxes_application_state" CHECK ("application_state" in ('starting', 'healthy', 'unverified', 'stopped', 'failed', 'unprepared'));

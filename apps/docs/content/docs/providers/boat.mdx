@@ -1,0 +1,61 @@
+---
+title: Boat
+description: Connect Boat to sbx, add its webhook, and why starts take a little longer.
+---
+
+| Pause keeps | After a resume   | Events              | You are      |
+| ----------- | ---------------- | ------------------- | ------------ |
+| Disk        | App starts again | Webhook, set by you | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get an API key
+
+In [Boat's dashboard](https://boat.dev/dashboard?tab=api-keys), create an API key with the admin preset and copy it. The webhook needs it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Boat, paste the key and click **Connect Boat**.
+
+<Screenshot name="connect-boat" alt="The Connect Boat dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Add the webhook
+
+Boat tells sbx when a sandbox is ready or archived through a webhook you add yourself.
+
+1. In sbx, open the Boat row's menu, click **Edit** and turn on **Webhook**. Copy the URL under **Add this URL in Boat**.
+2. In Boat's [Webhooks & OTel](https://boat.dev/dashboard?tab=webhooks), add a webhook to that URL for `sandbox.archived`, `sandbox.ready`, `sandbox.hydrated` and `sandbox.error`. Boat shows its signing secret only once, so copy it.
+3. Back in sbx, paste it under **Signing secret** and click **Save**.
+
+<Screenshot
+  name="webhook-boat"
+  alt="Editing the Boat connection: the Webhook switch on, the URL to add in Boat, and the Signing secret field."
+/>
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on Boat. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- A wrong signing secret makes every start and pause take 3 minutes, not fail. The connection shows **Webhook failing**.
+- Starts and resumes take 7 to 10 seconds longer than elsewhere: Boat says "ready" before it has copied the disk in.
+- Boat can't build images, so sbx replays the recipe's steps in a Boat sandbox. Base image and template builds are slowest here.
+- Sandboxes use Boat's own Chrome, which Boat keeps up to date.
+
+</Callout>

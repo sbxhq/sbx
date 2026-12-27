@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist/types",
+    "rootDir": ".",
+    "lib": ["ES2024"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "rewriteRelativeImportExtensions": false,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // Alchemy pins its own distilled (rc.20) for deploying; the server is on the catalog's.
+        // They meet only at deploy time, never in the Worker's bundle.
+        "allowedDuplicatedPackages": [
+          "@distilled.cloud/core",
+          "@distilled.cloud/cloudflare",
+          "@distilled.cloud/aws4signer",
+          "@distilled.cloud/s3"
+        ]
+      }
+    ]
+  },
+  "include": ["*.ts", "ingress"],
+  "references": [{ "path": "../../apps/server" }]
+}

@@ -1,0 +1,39 @@
+# sbx
+
+> sbx builds your repository once and gives every cloud agent, pull request and person a running copy of the app, with its own database, secrets and preview link.
+
+sbx branches your environment, not just your code. You connect a GitHub repository and the sandbox provider your sandboxes run on (E2B, Daytona, Modal, Boat, Sprites, Superserve, InstaBox, Vercel, boxd or Sailboxes), on your own provider account and bill. One recipe file in the repository says how the app runs, and your coding agent can write it. sbx builds it into a template once, then starts a sandbox from it in seconds: one per cloud agent, per pull request or per person.
+
+What a sandbox has:
+
+- Your app's processes, started the way you start them.
+- Its own branch of each service the app uses: databases, cache, storage, search, secrets and AI, made for the sandbox and removed with it. Agents never touch your production data.
+- A preview link for every port, public or behind sign-in.
+- A shell, logs and your editor through `sbx ssh`, `sbx logs` and `sbx open`.
+- Secrets from a secret store, never from your repository or sbx's database.
+
+Idle sandboxes pause and wake up when you come back. On Pro and Team, every pull request gets a sandbox, with its preview link in a comment. Any coding agent that can use a terminal or SSH works in a sandbox, such as Claude Code and Amp.
+
+Plans: Free ($0, no time limit), Pro ($7.99 a month) and Team ($12.99 a month, 3 seats, then $5 each). Pro and Team start with a 14-day trial. Compute is billed by your own provider.
+
+## Product
+
+- [sbx](https://getsbx.com/): what sbx does and how it works
+- [Pricing](https://getsbx.com/#pricing): what each plan includes
+- [Questions](https://getsbx.com/#questions): short answers, each linking its docs page
+- [Sign up](https://app.getsbx.com/sign-up): start for free
+
+## Docs
+
+- [Docs index for LLMs](https://getsbx.com/docs/llms.txt): every docs page, with a Markdown copy of each
+- [Full docs](https://getsbx.com/docs/llms-full.txt): all docs pages in one Markdown file
+
+## API
+
+- [OpenAPI document](https://app.getsbx.com/api/openapi.json): sbx's HTTP API, which the web app, the `sbx` CLI and agents all use
+
+## Optional
+
+- [Terms of Service](https://getsbx.com/terms)
+- [Privacy Policy](https://getsbx.com/privacy)
+- [Imprint](https://getsbx.com/imprint)

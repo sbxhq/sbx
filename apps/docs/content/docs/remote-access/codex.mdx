@@ -1,0 +1,76 @@
+---
+title: Codex
+description: Run Codex in an sbx sandbox from the ChatGPT desktop app, step by step.
+---
+
+| Needs                                           | Deep link  | Open it             |
+| ----------------------------------------------- | ---------- | ------------------- |
+| ChatGPT's desktop app, and Codex in the sandbox | `codex://` | The deep link below |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create the sandbox
+
+```sh
+sbx sandbox create <owner>/<repository> --wait
+```
+
+</Step>
+<Step>
+
+### Sign in to Codex in the sandbox
+
+Codex runs in the sandbox, so install it there and sign in:
+
+```sh
+sbx ssh <sandbox> 'npm i -g @openai/codex && codex login --device-auth'
+```
+
+To skip the install next time, add `npm i -g @openai/codex` to the recipe's `prepare`.
+
+</Step>
+<Step>
+
+### Add the sandbox
+
+Open this link, with the sandbox's host:
+
+```text
+codex://settings/connections/ssh/add?name=<host>
+```
+
+Or open **Settings → Connections → SSH** and add the host there. Turn the connection on.
+
+</Step>
+<Step>
+
+### Add the checkout as a project
+
+Click the folder icon next to the connection, then **Add folder**. Pick the checkout, like `/home/user/<repository>`, and click **Create project**, then **Trust folder**.
+
+</Step>
+<Step>
+
+### Send a task
+
+Switch ChatGPT to **Codex**, open the project and send a task. Codex works in the sandbox, on its branch.
+
+<Screenshot
+  name="codex-session"
+  alt="A Codex chat over SSH: it lists the checkout's files and its branch."
+/>
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- A chat in ChatGPT mode runs on your machine. Use **Codex** mode.
+- Connecting wakes a paused sandbox.
+
+</Callout>

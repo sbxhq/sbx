@@ -1,0 +1,56 @@
+---
+title: Cloudflare D1
+description: An empty Cloudflare D1 database per sandbox.
+---
+
+| Each sandbox gets | Starts with | Options |
+| ----------------- | ----------- | ------- |
+| A D1 database     | Empty       | None    |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create an [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) with **D1: Edit** and **Account API Tokens: Edit**.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Cloudflare D1 and paste the key. Pick the account, then click **Connect Cloudflare D1**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  db: { service: d1 }
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${services.db.accountId}
+  CLOUDFLARE_DATABASE_ID: ${services.db.databaseId}
+  CLOUDFLARE_D1_TOKEN: ${services.db.token}
+```
+
+| Output         | Value                                                 |
+| -------------- | ----------------------------------------------------- |
+| `accountId`    | Cloudflare account                                    |
+| `databaseId`   | Database ID                                           |
+| `databaseName` | Database name                                         |
+| `token`        | API token for D1, for Wrangler or Drizzle's `d1-http` |
+
+## Options
+
+None.
+
+<Callout title="Good to know">
+
+- Run your migrations in `setup`.
+- Cloudflare can't limit a D1 token to one database, so each sandbox's token can write every D1 database in the account. Use an account with only development databases.
+
+</Callout>

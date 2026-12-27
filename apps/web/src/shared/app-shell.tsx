@@ -1,0 +1,37 @@
+import { Sidebar, SidebarInset, SidebarProvider } from "@sbx/ui/components/sidebar";
+import { Outlet, useMatchRoute } from "@tanstack/react-router";
+
+import { SetupGuide } from "../onboarding/setup-guide.tsx";
+import { SettingsSidebar } from "../settings/settings-sidebar.tsx";
+import { AppSidebar } from "./app-sidebar.tsx";
+
+/**
+ * Everything signed in: one sidebar on the sidebar's color and the page beside it on the page's,
+ * with no line between. Settings take the sidebar over; on a phone it is a drawer. Get started has
+ * no sidebar: it is a split pane of its own.
+ */
+export function AppShell() {
+  const matchRoute = useMatchRoute();
+  const inSettings = Boolean(matchRoute({ to: "/settings", fuzzy: true }));
+  // The provider stays around Get started too, so a page that leaves or enters it never draws
+  // its sidebar trigger outside one.
+  if (matchRoute({ to: "/get-started" })) {
+    return (
+      <SidebarProvider>
+        <Outlet />
+      </SidebarProvider>
+    );
+  }
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        {inSettings && <SettingsSidebar />}
+        {!inSettings && <AppSidebar />}
+      </Sidebar>
+      <SidebarInset>
+        <Outlet />
+        <SetupGuide />
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}

@@ -1,0 +1,80 @@
+---
+title: Claude desktop
+description: Run Claude Code in an sbx sandbox from Claude's desktop app, step by step.
+---
+
+| Needs                                | Deep link   | Open it                          |
+| ------------------------------------ | ----------- | -------------------------------- |
+| Claude's desktop app, on a paid plan | `claude://` | `sbx open <sandbox> --in claude` |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create the sandbox
+
+```sh
+sbx sandbox create <owner>/<repository> --wait
+```
+
+</Step>
+<Step>
+
+### Open it in Claude
+
+```sh
+sbx open <sandbox> --in claude
+```
+
+Claude opens **Add SSH connection** with the sandbox's host filled in. Click **Add SSH connection**, then **Connect**.
+
+</Step>
+<Step>
+
+### Trust the checkout
+
+Click **Trust workspace**. The new session runs in the sandbox, in its checkout.
+
+<Screenshot
+  name="claude-ready"
+  alt="Claude's Code tab: a new session on the sandbox's host, in the Spoon-Knife folder."
+/>
+
+</Step>
+<Step>
+
+### Send a task
+
+Claude Code works in the sandbox, on its branch.
+
+<Screenshot
+  name="claude-session"
+  alt="A Claude session on the sandbox: it lists the checkout's files and its branch."
+/>
+
+</Step>
+</Steps>
+
+## Deep link
+
+```text
+claude://code/new?ssh_host=<host>&ssh_folder=<checkout>
+```
+
+For example:
+
+```text
+claude://code/new?ssh_host=web-fix-login-qqmrdj.sbx&ssh_folder=/home/user/web
+```
+
+Add `&q=` and a URL-encoded prompt to fill it in.
+
+<Callout title="Good to know">
+
+- Opening the sandbox again asks **Use this SSH connection?** instead.
+- Connecting wakes a paused sandbox.
+
+</Callout>

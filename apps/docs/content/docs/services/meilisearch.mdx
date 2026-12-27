@@ -1,0 +1,56 @@
+---
+title: Meilisearch
+description: Your own indexes per sandbox on your Meilisearch.
+---
+
+| Each sandbox gets              | Starts with | Options |
+| ------------------------------ | ----------- | ------- |
+| An API key and an index prefix | No indexes  | None    |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Copy your Meilisearch's master key or default admin key.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Meilisearch and paste the key and the instance's URL, then click **Connect Meilisearch**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  search: { service: meilisearch }
+env:
+  MEILISEARCH_URL: ${services.search.url}
+  MEILISEARCH_API_KEY: ${services.search.apiKey}
+  MEILISEARCH_INDEX_PREFIX: ${services.search.indexPrefix}
+```
+
+| Output        | Value                                              |
+| ------------- | -------------------------------------------------- |
+| `url`         | Instance URL                                       |
+| `apiKey`      | Key for the sandbox's indexes only                 |
+| `indexPrefix` | What its index names start with, like `sbx-01jk…-` |
+
+## Options
+
+None.
+
+<Callout title="Good to know">
+
+- Your app adds `indexPrefix` to its index names. Run your indexing in `setup`.
+- Works on Meilisearch Cloud and on one you run at a public HTTPS address. Use a staging instance.
+- A sandbox's key can't manage keys, dumps or snapshots.
+
+</Callout>

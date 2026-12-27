@@ -1,0 +1,109 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c9347e5c-6c8b-4cc0-ab66-c291e7b34dbb",
+  "prevIds": [
+    "b9fbb6c9-8803-4f9e-b350-b4e4968432da"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_links"
+      ],
+      "writes": [
+        "s|uq|public.agent_links.agent_links_token_hash",
+        "n|uq|public.agent_links.agent_links_token_hash",
+        "e|uq|public.agent_links.agent_links_token_hash",
+        "n|con|public.agent_links.agent_links_token_hash",
+        "n|rel|public.agent_links_token_hash"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public",
+        "e|col|public.agent_links.token_hash"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.agent_links.token_hash"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_links",
+        "token_hash"
+      ],
+      "writes": [
+        "s|col|public.agent_links.token_hash",
+        "n|col|public.agent_links.token_hash",
+        "e|col|public.agent_links.token_hash"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_links",
+        "link_sent_at"
+      ],
+      "writes": [
+        "s|col|public.agent_links.link_sent_at",
+        "n|col|public.agent_links.link_sent_at",
+        "e|col|public.agent_links.link_sent_at"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_links",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.agent_links.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public",
+        "n|col|public.agent_links.user_id"
+      ],
+      "sqlHash": "0f300a34ef7b1306"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"agent_links\",\"token_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"agent_links\",\"link_sent_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"agent_links\",\"agent_links_token_hash\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"agent_links\",\"user_id\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

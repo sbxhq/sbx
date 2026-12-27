@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c1b355cb-3256-4b49-9dc2-4fb5a6418697",
+  "prevIds": [
+    "ae8187d0-0c0d-4bc2-aa01-29f438331018"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "added_with_push_access"
+      ],
+      "writes": [
+        "s|col|public.repositories.added_with_push_access",
+        "n|col|public.repositories.added_with_push_access",
+        "e|col|public.repositories.added_with_push_access"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "added_with_push_access",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+@import "@sbx/ui/globals.css";
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@import "@fontsource-variable/geist";
+/* The shared theme scans the web app and component library; the docs use neither, only the theme. */
+@source not "../../../web/src";
+@source not "../../../../packages/ui/src";
+
+/* What the docs add to the shared type scale: the weights and size Fumadocs' own components use,
+   code beside prose, and the labels inside a diagram's fixed boxes. */
+@theme {
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-code: 0.8rem;
+  --text-diagram: 13px;
+  --text-diagram-label: 11px;
+}
+
+/* The docs sit on getsbx.com beside the landing page, so they set everything in its Geist too. */
+:root {
+  --font-sans: "Geist Variable", -apple-system, sans-serif;
+  --font-heading: "Geist Variable", -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}

@@ -1,0 +1,1 @@
+CREATE INDEX "sandboxes_connection_id_external_id_index" ON "sandboxes" ("connection_id","external_id");

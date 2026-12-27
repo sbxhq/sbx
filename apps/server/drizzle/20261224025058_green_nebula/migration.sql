@@ -1,0 +1,2 @@
+ALTER TABLE "agent_accounts" DROP CONSTRAINT "agent_accounts_vendor_id", ADD CONSTRAINT "agent_accounts_vendor_id" CHECK ("vendor_id" in ('amp', 'claude', 'cursor', 'devin'));--> statement-breakpoint
+ALTER TABLE "agent_accounts" DROP CONSTRAINT "agent_accounts_member_unless_the_organizations", ADD CONSTRAINT "agent_accounts_member_unless_the_organizations" CHECK (("user_id" is null) = ("vendor_id" in ('claude', 'cursor')));

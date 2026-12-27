@@ -1,0 +1,95 @@
+---
+title: CLI
+description: Install the sbx CLI, sign in, and every command it has.
+---
+
+## Install
+
+On macOS and Linux:
+
+```sh
+curl -fsSL https://app.getsbx.com/install.sh | sh
+```
+
+It installs `sbx` in `~/.local/bin`. On Windows, download `sbx-windows-x64.exe` from [the releases](https://github.com/sbxhq/sbx/releases).
+
+`sbx update` replaces it with the newest release.
+
+## Sign in
+
+```sh
+sbx login https://app.getsbx.com
+```
+
+It prints a link and a code to approve in your browser, then keeps an API key in `~/.config/sbx/config.json`. In CI or for an agent, set `SBX_URL` and `SBX_API_KEY` instead.
+
+| Command      | Does                               |
+| ------------ | ---------------------------------- |
+| `sbx login`  | Signs in, approved in the browser. |
+| `sbx logout` | Signs out and deletes its API key. |
+| `sbx whoami` | Shows who you're signed in as.     |
+
+Commands take a repository as `owner/name`, and a sandbox by its id or the start of it. Add `--help` to any command for its flags.
+
+## Sandboxes
+
+| Command                                        | Does                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `sbx sandbox list`                             | Lists the team's sandboxes.                                                           |
+| `sbx sandbox create <repository>`              | Starts one and adds it to SSH. `--branch` picks a branch, `--wait` waits for the app. |
+| `sbx sandbox pause <sandbox>`                  | Pauses it.                                                                            |
+| `sbx sandbox resume <sandbox>`                 | Wakes it.                                                                             |
+| `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app.                                                |
+| `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                  |
+| `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                           |
+| `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                            |
+| `sbx sandbox services list <sandbox>`          | Lists its service resources. `reset` and `delete` too.                                |
+
+## Getting in
+
+| Command                         | Does                                                               |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `sbx ssh <sandbox> [command]`   | Opens a shell, or runs a command.                                  |
+| `sbx open <sandbox> --in <app>` | Opens the checkout in `code`, `cursor`, `zed`, `claude` or `ssh`.  |
+| `sbx forward <sandbox> <port>`  | Serves a port on your machine. `8080:3000` maps it.                |
+| `sbx logs <sandbox> [process]`  | Prints a process's logs. `-f` follows, `-n` limits.                |
+| `sbx ssh-config`                | Adds your sandboxes to `~/.ssh/config`. `--remove` takes them out. |
+
+## Repositories and recipes
+
+| Command                              | Does                                                            |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `sbx repository list`                | Lists the team's repositories.                                  |
+| `sbx repository add <repository>`    | Adds one from GitHub.                                           |
+| `sbx repository set <repository>`    | Changes its provider, preview access or pull request sandboxes. |
+| `sbx repository remove <repository>` | Removes it and its sandboxes.                                   |
+| `sbx recipe prompt <repository>`     | Prints a prompt for your agent to write the recipe.             |
+| `sbx recipe check`                   | Checks `.sbx/` in the current folder.                           |
+| `sbx recipe save <repository>`       | Saves `.sbx/` as the recipe.                                    |
+| `sbx recipe template <repository>`   | Shows the template's build. `--log` prints its log.             |
+| `sbx recipe build <repository>`      | Builds the template. `--refresh` only catches it up.            |
+
+## Variables
+
+| Command                              | Does                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `sbx env list <repository>`          | Lists variables. Secret values aren't shown.                               |
+| `sbx env set <repository> <NAME>`    | Sets one. Type the value or pipe it in. `--type config` makes it readable. |
+| `sbx env import <repository> <file>` | Sets every variable in a `.env` file.                                      |
+| `sbx env remove <repository> <NAME>` | Removes one.                                                               |
+
+## Team
+
+| Command                                 | Does                                                |
+| --------------------------------------- | --------------------------------------------------- |
+| `sbx connection list`                   | Lists providers, their keys and base images.        |
+| `sbx connection build-image <provider>` | Builds a provider's base image again.               |
+| `sbx service list`                      | Lists services, their options and outputs.          |
+| `sbx agents list`                       | Lists coding agent accounts.                        |
+| `sbx agents add <agent>`                | Connects one: `amp`, `claude`, `cursor` or `devin`. |
+| `sbx agents remove <agent>`             | Disconnects one.                                    |
+| `sbx cleanup list`                      | Lists what sbx couldn't clean up.                   |
+| `sbx cleanup retry <cleanup>`           | Tries again.                                        |
+| `sbx cleanup dismiss <cleanup>`         | Stops trying, after you cleaned up yourself.        |
+
+`sbx sandbox list`, `sbx env list`, `sbx connection list` and `sbx agents list` take `--json`.

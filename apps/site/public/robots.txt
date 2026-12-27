@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /ingest/
+
+Sitemap: https://getsbx.com/sitemap.xml
+Sitemap: https://getsbx.com/docs/sitemap.xml

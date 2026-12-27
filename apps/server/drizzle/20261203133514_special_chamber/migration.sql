@@ -1,0 +1,2 @@
+ALTER TABLE "sandboxes" ADD COLUMN "idle_timeout_minutes" integer DEFAULT 60 NOT NULL;--> statement-breakpoint
+ALTER TABLE "sandboxes" ADD CONSTRAINT "sandboxes_idle_timeout_minutes" CHECK ("idle_timeout_minutes" between 5 and 1440);

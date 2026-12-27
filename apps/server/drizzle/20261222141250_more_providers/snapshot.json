@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "08cbcad5-fe24-4b0b-9029-56e549321186",
+  "prevIds": [
+    "371b142f-95c7-404c-9532-7051de35e6ce"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|ck|public.providers.providers_id"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.providers.id",
+        "e|col|public.providers.id"
+      ],
+      "sqlHash": "f107bcd2aed6e928"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"providers\",\"providers_id\"]",
+      "set": {
+        "value": "\"id\" in ('e2b', 'boat', 'daytona', 'modal', 'instabox', 'superserve', 'sprites')"
+      }
+    }
+  ]
+}

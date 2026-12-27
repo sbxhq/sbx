@@ -1,0 +1,148 @@
+---
+title: Coding agents
+description: Run Amp, Claude Code, Cursor and Devin sessions in sbx sandboxes, with your app running next to them.
+---
+
+sbx is built for coding agents. Each cloud session of Amp, Claude Code, Cursor or Devin gets its own sandbox, with your app already running, its services made and its previews ready. The agent can run, test and show its work the way you would, and never touches another session's data.
+
+<AgentSessions />
+
+|             | Who connects                   | A session runs as                 |
+| ----------- | ------------------------------ | --------------------------------- |
+| Amp         | Each person, their own account | The person whose thread it is     |
+| Claude Code | An admin, once for the team    | The member whose email started it |
+| Cursor      | An admin, once for the team    | The member whose email started it |
+| Devin       | Each person, their own account | The person whose account it is    |
+
+Connect them in [Settings → Coding agents](https://app.getsbx.com/settings/coding-agents). Needs a paid plan.
+
+<Screenshot
+  name="coding-agents"
+  alt="Settings, Coding agents: Claude under Team agents, Amp under Your agents."
+/>
+
+## Amp
+
+<Steps>
+<Step>
+
+### Add an orb provider in Amp
+
+In Amp's [Settings → Orbs](https://ampcode.com/settings/orbs), add an orb provider and copy its token.
+
+</Step>
+<Step>
+
+### Add the orb types
+
+Turn off **Repository Setup**, and add the orb types sbx lists, one per repository, like `acme-web`.
+
+</Step>
+<Step>
+
+### Paste the token in sbx
+
+Click **Connect** next to Amp, paste the token and click **Connect**. Or run `sbx agents add amp`.
+
+<Screenshot
+  name="connect-amp"
+  alt="The Connect Amp dialog: add an orb provider, add the orb types, paste the token."
+/>
+
+</Step>
+</Steps>
+
+A thread on one of those orb types starts in a sandbox of that repository.
+
+## Claude Code
+
+<Steps>
+<Step>
+
+### Add an environment in Claude
+
+In Claude's [Admin settings → Cloud environments](https://claude.ai/admin-settings/cloud-environments), add a self-hosted environment and copy its key.
+
+</Step>
+<Step>
+
+### Paste the key in sbx
+
+Click **Connect** next to Claude, paste the key and click **Connect**. Or run `sbx agents add claude`.
+
+<Screenshot
+  name="connect-claude"
+  alt="The Connect Claude dialog: add a self-hosted environment, paste its key."
+/>
+
+</Step>
+</Steps>
+
+A session on that environment starts in a sandbox of its repository. When its email belongs to no member, sbx emails a link to connect it to an account.
+
+## Cursor
+
+Needs Cursor's Enterprise plan.
+
+<Steps>
+<Step>
+
+### Add a service account in Cursor
+
+In [Cursor's dashboard](https://cursor.com/dashboard), open **Settings → API Keys → Service Accounts**, add one that can run Cloud Agents and copy its key. Cursor shows it once.
+
+</Step>
+<Step>
+
+### Paste the key in sbx
+
+Click **Connect** next to Cursor, paste the key and click **Connect**. Or run `sbx agents add cursor`.
+
+</Step>
+</Steps>
+
+Start a Cloud Agent on the `sbx` pool. It starts in a sandbox of its repository, or a plain sandbox without one. If sbx refuses a run, Cursor shows why.
+
+## Devin
+
+Needs Devin Pro, Max or Teams.
+
+<Steps>
+<Step>
+
+### Add a service user in Devin
+
+In [Devin's settings](https://app.devin.ai/settings), open **Devin API → Service users**, add one whose role has **Outposts** write and copy its token. Devin shows it once.
+
+</Step>
+<Step>
+
+### Add the outposts
+
+Under **Environment → Outposts**, add a Linux outpost per repository, named like `acme-web`. sbx lists the names. Turn off Devin's own image for each.
+
+</Step>
+<Step>
+
+### Paste the token in sbx
+
+Click **Connect** next to Devin, paste the token and click **Connect**. Or run `sbx agents add devin`.
+
+</Step>
+</Steps>
+
+A session on one of those outposts starts in a sandbox of that repository. If sbx refuses a session, Devin shows why in a banner.
+
+## Agents on your machine
+
+Any agent you run locally can work in a sandbox over SSH, such as T3 Code, Claude's desktop app or a terminal agent. See [Remote access](/docs/remote-access). Any agent can also write your [recipe](/docs/recipes).
+
+<Callout title="Good to know">
+
+- Session sandboxes start on the default branch, and the agent makes its own branch.
+- Archiving an Amp thread, leaving a Claude session idle or Devin suspending a session pauses its sandbox. An ended Devin session deletes it.
+- Anyone you share a Devin outpost with, and Devin's automations, can start sessions on it. They run as you, with your GitHub access.
+- sbx refuses a Devin session with a network policy, since it can't enforce one. Turn the policy off in Devin.
+- sbx deletes a session's sandbox after three days paused, so push before you archive. Your own sandboxes are kept.
+
+</Callout>

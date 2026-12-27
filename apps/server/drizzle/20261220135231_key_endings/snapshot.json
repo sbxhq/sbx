@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2efc4b96-9573-4aa9-81b5-8ea6305592af",
+  "prevIds": [
+    "e5170b09-da57-49cf-a6ac-ef1834ceae86"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "key_ending"
+      ],
+      "writes": [
+        "s|col|public.connections.key_ending",
+        "n|col|public.connections.key_ending",
+        "e|col|public.connections.key_ending"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "service_accounts",
+        "key_ending"
+      ],
+      "writes": [
+        "s|col|public.service_accounts.key_ending",
+        "n|col|public.service_accounts.key_ending",
+        "e|col|public.service_accounts.key_ending"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "key_ending",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_accounts",
+        "name": "key_ending",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

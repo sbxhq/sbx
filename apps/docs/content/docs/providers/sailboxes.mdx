@@ -1,0 +1,42 @@
+---
+title: Sailboxes
+description: Connect Sailboxes to sbx, the key it needs, and what a pause keeps.
+---
+
+| Pause keeps     | After a resume    | Events           | You are      |
+| --------------- | ----------------- | ---------------- | ------------ |
+| Memory and disk | App still running | None, sbx checks | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create an API key you own
+
+Create an [API key](https://docs.sailresearch.com/api-keys) that you own and copy it. An organization's key can't create private Sailboxes.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Sailboxes, paste the key and click **Connect Sailboxes**.
+
+<Screenshot name="connect-sailboxes" alt="The Connect Sailboxes dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on Sailboxes. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- A preview of a port nothing listens on takes about 2 minutes to show the "not started" page.
+
+</Callout>

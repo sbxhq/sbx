@@ -1,0 +1,4 @@
+{
+  "title": "Remote access",
+  "pages": ["index", "t3-code", "claude", "codex", "vscode", "cursor", "zed", "terminal"]
+}

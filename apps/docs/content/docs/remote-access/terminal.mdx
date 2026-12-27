@@ -1,0 +1,40 @@
+---
+title: Terminal agents
+description: Run Claude Code, Codex, Amp or any CLI agent in an sbx sandbox.
+---
+
+| Needs                              | Deep link | Open it              |
+| ---------------------------------- | --------- | -------------------- |
+| The agent, installed in the recipe | None      | `sbx open <sandbox>` |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Install the agent
+
+Add it to the recipe's `prepare`, like `npm install -g @anthropic-ai/claude-code`.
+
+</Step>
+<Step>
+
+### Start it in the sandbox
+
+Run `sbx open <sandbox>` for a shell in the checkout, then start the agent, like `claude`.
+
+</Step>
+</Steps>
+
+## Deep link
+
+None.
+
+<Callout title="Good to know">
+
+- Run it in `tmux` so it keeps working when you disconnect.
+- Write a future time to `~/.sbx/busy-until` while it waits for you. See [Idle pause](/docs/sandboxes#idle-pause).
+
+</Callout>

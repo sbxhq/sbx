@@ -1,0 +1,22 @@
+---
+title: API
+description: The HTTP API behind the web app and the CLI, with its OpenAPI document.
+---
+
+Everything the web app and the CLI do goes through one HTTP API. Its OpenAPI document is at:
+
+```text
+https://app.getsbx.com/api/openapi.json
+```
+
+## Authenticate
+
+Send an API key in the `x-api-key` header. `sbx login` makes one and keeps it in `~/.config/sbx/config.json`. Revoke keys under **Settings → Profile → CLI sign-ins**.
+
+```sh
+curl https://app.getsbx.com/api/sandboxes -H "x-api-key: $SBX_API_KEY"
+```
+
+## Errors
+
+Errors a caller can act on have a `_tag` naming what went wrong, like `RepositoryNotFound`, and a 4xx status. A 500 means something on sbx's side failed.

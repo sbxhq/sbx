@@ -1,0 +1,74 @@
+---
+title: T3 Code
+description: Run T3 Code's agents in an sbx sandbox over SSH, step by step.
+---
+
+| Needs                 | Deep link | Open it                |
+| --------------------- | --------- | ---------------------- |
+| T3 Code's desktop app | None      | Add an SSH environment |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create the sandbox
+
+```sh
+sbx sandbox create <owner>/<repository> --wait
+```
+
+It prints the sandbox's host, like `web-fix-login-qqmrdj.sbx`, and adds it to SSH.
+
+Started it on the web? Run `sbx ssh-config` to add it.
+
+</Step>
+<Step>
+
+### Add it in T3 Code
+
+In T3 Code, open **Settings → Environments**, click **Add environment** and pick **SSH**. Type part of the host and click it in the list. Pressing Enter adds what you typed instead.
+
+<Screenshot
+  name="t3-ssh-host"
+  alt="T3 Code's Add Environment dialog: SSH picked, and the sandbox's host in the list."
+/>
+
+T3 Code starts its server in the sandbox, which takes about 30 seconds the first time.
+
+</Step>
+<Step>
+
+### Rename it
+
+T3 Code names the machine after the VM, like `ae308c32-99ab-…`. Under **List**, open its menu, click **Rename…** and paste the sandbox's host.
+
+<Screenshot
+  name="t3-rename"
+  alt="T3 Code's Rename environment dialog, with the sandbox's host as the name."
+/>
+
+<Screenshot
+  name="t3-environments"
+  alt="T3 Code's Environments map: this device, and the sandbox connected over SSH."
+/>
+
+</Step>
+<Step>
+
+### Open the checkout
+
+Click **Add project**, pick the sandbox, then **Local folder** and `~/<repository>`.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- T3 Code runs agents in the sandbox, so they must be installed there, on `PATH` in a login shell. Install them in the recipe's `prepare`.
+- T3 Code reads new hosts when you reopen **Settings → Environments**.
+- Connecting wakes a paused sandbox.
+
+</Callout>

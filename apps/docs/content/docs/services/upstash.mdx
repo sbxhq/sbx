@@ -1,0 +1,57 @@
+---
+title: Upstash
+description: An empty Upstash Redis database per sandbox.
+---
+
+| Each sandbox gets          | Starts with | Options |
+| -------------------------- | ----------- | ------- |
+| A Redis database, with TLS | Empty       | None    |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create a Developer API key in the [Upstash console](https://console.upstash.com/account/api).
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Upstash and paste your account's email and the key. Pick a region, then click **Connect Upstash**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  redis: { service: upstash }
+env:
+  REDIS_URL: ${services.redis.url}
+  UPSTASH_REDIS_REST_URL: ${services.redis.restUrl}
+  UPSTASH_REDIS_REST_TOKEN: ${services.redis.restToken}
+```
+
+| Output      | Value                              |
+| ----------- | ---------------------------------- |
+| `url`       | Redis URL (TLS), with the password |
+| `host`      | Host                               |
+| `port`      | Redis port                         |
+| `password`  | Password                           |
+| `restUrl`   | REST URL, for Upstash's SDKs       |
+| `restToken` | REST token                         |
+
+## Options
+
+None.
+
+<Callout title="Good to know">
+
+- Turn off credential protection in Upstash, or sbx can't read a new database's password.
+
+</Callout>

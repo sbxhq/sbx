@@ -1,0 +1,48 @@
+diff --git a/dist/layouts/docs/page/slots/toc.js b/dist/layouts/docs/page/slots/toc.js
+index bc564ac64e08a77f8eed4a1e581714a21613c1ba..c229bdf4887b000e2dec066485cd4710b892d718 100644
+--- a/dist/layouts/docs/page/slots/toc.js
++++ b/dist/layouts/docs/page/slots/toc.js
+@@ -163,6 +163,7 @@ function ProgressCircle({ value, strokeWidth = 1.5, size = 18, min = 0, max = 10
+ 	};
+ 	return /* @__PURE__ */ jsxs("svg", {
+ 		role: "progressbar",
++		"aria-hidden": true,
+ 		viewBox: `0 0 ${size} ${size}`,
+ 		"aria-valuenow": normalizedValue,
+ 		"aria-valuemin": min,
+diff --git a/dist/layouts/flux/page/slots/toc.js b/dist/layouts/flux/page/slots/toc.js
+index 6d9a235859964cac51f12b9b7a096f3846afe343..bed4106e1d036f52a2390047d2e5649eb77b776f 100644
+--- a/dist/layouts/flux/page/slots/toc.js
++++ b/dist/layouts/flux/page/slots/toc.js
+@@ -141,6 +141,7 @@ function ProgressCircle({ value, strokeWidth = 1.5, size = 18, min = 0, max = 10
+ 	};
+ 	return /* @__PURE__ */ jsxs("svg", {
+ 		role: "progressbar",
++		"aria-hidden": true,
+ 		viewBox: `0 0 ${size} ${size}`,
+ 		"aria-valuenow": normalizedValue,
+ 		"aria-valuemin": min,
+diff --git a/dist/layouts/notebook/page/slots/toc.js b/dist/layouts/notebook/page/slots/toc.js
+index 152be46e3c6d2ad9c04070201526023e6a959508..d90d20c4cfc4df4e42da8ad75d69350c1b103eee 100644
+--- a/dist/layouts/notebook/page/slots/toc.js
++++ b/dist/layouts/notebook/page/slots/toc.js
+@@ -163,6 +163,7 @@ function ProgressCircle({ value, strokeWidth = 1.5, size = 18, min = 0, max = 10
+ 	};
+ 	return /* @__PURE__ */ jsxs("svg", {
+ 		role: "progressbar",
++		"aria-hidden": true,
+ 		viewBox: `0 0 ${size} ${size}`,
+ 		"aria-valuenow": normalizedValue,
+ 		"aria-valuemin": min,
+diff --git a/dist/layouts/spacious/page/slots/toc.js b/dist/layouts/spacious/page/slots/toc.js
+index 949210f53bbf211ef495dcd7ba16959a9f7d5edf..c3c61bf356c28d21d31ffda3f1fa6deeef0d2ccb 100644
+--- a/dist/layouts/spacious/page/slots/toc.js
++++ b/dist/layouts/spacious/page/slots/toc.js
+@@ -190,6 +190,7 @@ function TOCProgress({ size = 16, ...props }) {
+ 	const circumference = 2 * Math.PI * circle.r;
+ 	return /* @__PURE__ */ jsxs("svg", {
+ 		role: "progressbar",
++		"aria-hidden": true,
+ 		viewBox: `0 0 ${size} ${size}`,
+ 		width: size,
+ 		height: size,

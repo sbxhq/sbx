@@ -1,0 +1,779 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d7434472-ee7e-4856-a9b9-58de692dc563",
+  "prevIds": [
+    "20025de8-03e0-484f-b431-fff330482c67"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|tbl|public.connections",
+        "n|tbl|public.connections",
+        "e|tbl|public.connections",
+        "n|rel|public.connections",
+        "n|type|public.connections",
+        "n|rel|public.connections_pkey",
+        "n|rel|public.connections_one_per_organization_and_provider"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|tbl|public.providers",
+        "n|tbl|public.providers",
+        "e|tbl|public.providers",
+        "n|rel|public.providers",
+        "n|type|public.providers",
+        "n|rel|public.providers_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|fk|public.sandboxes.sandboxes_created_by_users_id_fkey",
+        "n|fk|public.sandboxes.sandboxes_created_by_users_id_fkey",
+        "e|fk|public.sandboxes.sandboxes_created_by_users_id_fkey",
+        "n|con|public.sandboxes.sandboxes_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.created_by"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_provider_sandbox_when_it_must_exist",
+        "n|ck|public.sandboxes.sandboxes_provider_sandbox_when_it_must_exist",
+        "e|ck|public.sandboxes.sandboxes_provider_sandbox_when_it_must_exist",
+        "n|con|public.sandboxes.sandboxes_provider_sandbox_when_it_must_exist"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.provider_sandbox_id",
+        "e|col|public.sandboxes.state"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_runtime_provider",
+        "n|ck|public.sandboxes.sandboxes_runtime_provider",
+        "e|ck|public.sandboxes.sandboxes_runtime_provider",
+        "n|con|public.sandboxes.sandboxes_runtime_provider"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.runtime_provider"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "connection_id"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.connection_id",
+        "n|col|public.sandboxes.connection_id",
+        "e|col|public.sandboxes.connection_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "created_by_user_id"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.created_by_user_id",
+        "n|col|public.sandboxes.created_by_user_id",
+        "e|col|public.sandboxes.created_by_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "external_id"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.external_id",
+        "n|col|public.sandboxes.external_id",
+        "e|col|public.sandboxes.external_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "created_by"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.created_by",
+        "n|col|public.sandboxes.created_by",
+        "e|col|public.sandboxes.created_by"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "provider_sandbox_id"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.provider_sandbox_id",
+        "n|col|public.sandboxes.provider_sandbox_id",
+        "e|col|public.sandboxes.provider_sandbox_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "runtime_provider"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.runtime_provider",
+        "n|col|public.sandboxes.runtime_provider",
+        "e|col|public.sandboxes.runtime_provider"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "e|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|con|public.connections.connections_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.connections.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_provider_id_providers_id_fkey",
+        "n|fk|public.connections.connections_provider_id_providers_id_fkey",
+        "e|fk|public.connections.connections_provider_id_providers_id_fkey",
+        "n|con|public.connections.connections_provider_id_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.connections.provider_id",
+        "n|col|public.providers.id",
+        "e|uniqueness|public.providers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|fk|public.sandboxes.sandboxes_connection_id_connections_id_fkey",
+        "n|fk|public.sandboxes.sandboxes_connection_id_connections_id_fkey",
+        "e|fk|public.sandboxes.sandboxes_connection_id_connections_id_fkey",
+        "n|con|public.sandboxes.sandboxes_connection_id_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.sandboxes.connection_id",
+        "n|col|public.connections.id",
+        "e|uniqueness|public.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "n|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "e|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "n|con|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.sandboxes.created_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_external_id_when_it_must_exist",
+        "n|ck|public.sandboxes.sandboxes_external_id_when_it_must_exist",
+        "e|ck|public.sandboxes.sandboxes_external_id_when_it_must_exist",
+        "n|con|public.sandboxes.sandboxes_external_id_when_it_must_exist"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.external_id",
+        "n|col|public.sandboxes.state"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "connections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "providers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "provider_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "api_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "key_status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'unchecked'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "self_hostable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "connection_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "created_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "external_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_provider_id_providers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "provider_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "providers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_connection_id_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_created_by_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "providers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_one_per_organization_and_provider",
+        "nameExplicit": true,
+        "columns": [
+          "organization_id",
+          "provider_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_key_status",
+        "value": "\"key_status\" in ('unchecked', 'accepted', 'rejected')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "providers_id",
+        "value": "\"id\" in ('e2b', 'boat')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_external_id_when_it_must_exist",
+        "value": "\"external_id\" is not null or \"state\" not in ('running', 'paused', 'pausing', 'resuming', 'updating')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"created_by\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"provider_sandbox_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"runtime_provider\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"sandboxes\",\"sandboxes_created_by_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_provider_sandbox_when_it_must_exist\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_runtime_provider\"]"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+*
+!package.json
+!bun.lock
+!patches
+!tsconfig.base.json
+!apps/*/package.json
+!packages/*/package.json
+!tools/*/package.json
+!packages/contract/src
+!packages/contract/tsconfig.json
+!apps/controllers/src
+!apps/controllers/tsconfig.json

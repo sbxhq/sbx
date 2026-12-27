@@ -1,0 +1,1 @@
+ALTER TABLE "sandbox_events" ADD COLUMN "provider_event_id" text;

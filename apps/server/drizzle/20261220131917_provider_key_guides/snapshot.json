@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e5170b09-da57-49cf-a6ac-ef1834ceae86",
+  "prevIds": [
+    "901c21c5-7c49-4ad0-a401-6f0a41343820"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "providers",
+        "key_guide_url"
+      ],
+      "writes": [
+        "s|col|public.providers.key_guide_url",
+        "n|col|public.providers.key_guide_url",
+        "e|col|public.providers.key_guide_url"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "key_guide_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

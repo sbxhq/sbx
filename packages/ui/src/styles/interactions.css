@@ -1,0 +1,111 @@
+/* The interaction-states runtime (src/runtime) on @sbx/ui's components and theme. */
+@import "../runtime/interaction-states.css";
+
+:root,
+.dark {
+  --ix-ink: var(--foreground);
+  --ix-ring: var(--ring);
+  --ix-bg: var(--background);
+  --ix-surface: var(--card);
+  --ix-danger: var(--destructive);
+  --ix-radius: var(--radius-md);
+}
+
+/* A field shows focus on itself, so the control inside draws no outline of its own. */
+[data-field] :is(input, textarea):not([data-slot="input"], [data-slot="textarea"]):focus-visible {
+  outline: none;
+}
+
+[data-slot="button"] > .ix-confirm,
+[data-slot="button"][data-ix-armed] > .ix-label {
+  display: none;
+}
+[data-slot="button"][data-ix-armed] > .ix-confirm {
+  display: inline;
+}
+[data-slot="button"][data-ix-armed] {
+  color: var(--destructive);
+}
+/* The busy layer sits over the label, out of the flow, so the button keeps its width. */
+[data-slot="button"] > .ix-icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.2em;
+  height: 1.2em;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* An input group draws the ring on the whole group, so the input inside draws none. */
+[data-slot="input-group-control"]:focus-visible {
+  outline: none;
+}
+
+/* A menu and its items show where you are with the item's highlight, not the ring. */
+:is([role="menu"], [role="listbox"], [role^="menuitem"], [role="option"]):focus-visible {
+  outline: none;
+}
+
+@keyframes sbx-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* A skeleton row is the real row with its text hidden: each piece of text becomes a bar its own size. */
+.sbx-skeleton,
+.sbx-skeleton * {
+  color: transparent;
+}
+span.sbx-skeleton:not(:has(span)),
+.sbx-skeleton
+  :is(span:not(:has(span)), span.flex):not(
+    :is([data-slot="tray-row-mark"], [data-slot="initial"])
+  ) {
+  width: fit-content;
+  max-width: 100%;
+  background: color-mix(in oklch, var(--foreground) 9%, transparent);
+  border-radius: 0.3rem;
+  clip-path: inset(0.12em 0 round 0.3rem);
+  animation: sbx-blink 1.6s ease-in-out infinite;
+}
+/* A row's mark or avatar keeps its box, filled whole, so the text beside it lands where the loaded
+   row's text does. */
+.sbx-skeleton :is([data-slot="tray-row-mark"], [data-slot="initial"]) {
+  border-color: transparent;
+  background: color-mix(in oklch, var(--foreground) 9%, transparent);
+  animation: sbx-blink 1.6s ease-in-out infinite;
+}
+.sbx-skeleton span.flex > span {
+  background: none;
+  animation: none;
+}
+.sbx-pulse {
+  animation: sbx-blink 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  span.sbx-skeleton:not(:has(span)),
+  .sbx-skeleton :is(span:not(:has(span)), span.flex),
+  .sbx-pulse {
+    animation: none;
+  }
+}
+
+/* A dashed line of a diagram whose dashes march from its start to its end; still with reduced motion. */
+.sbx-flow {
+  stroke-dasharray: 3 4;
+  animation: sbx-flow 1.2s linear infinite;
+}
+@keyframes sbx-flow {
+  from {
+    stroke-dashoffset: 14;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbx-flow {
+    animation: none;
+  }
+}

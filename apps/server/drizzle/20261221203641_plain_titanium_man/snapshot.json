@@ -1,0 +1,368 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b9fbb6c9-8803-4f9e-b350-b4e4968432da",
+  "prevIds": [
+    "46cd7910-4833-4b7a-bc41-8121b4d1f5aa"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_links"
+      ],
+      "writes": [
+        "s|tbl|public.agent_links",
+        "n|tbl|public.agent_links",
+        "e|tbl|public.agent_links",
+        "n|rel|public.agent_links",
+        "n|type|public.agent_links",
+        "n|rel|public.agent_links_pkey",
+        "n|rel|public.agent_links_one_per_account_and_email",
+        "n|rel|public.agent_links_token_hash"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_links"
+      ],
+      "writes": [
+        "s|fk|public.agent_links.agent_links_organization_id_organizations_id_fkey",
+        "n|fk|public.agent_links.agent_links_organization_id_organizations_id_fkey",
+        "e|fk|public.agent_links.agent_links_organization_id_organizations_id_fkey",
+        "n|con|public.agent_links.agent_links_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.agent_links.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_links"
+      ],
+      "writes": [
+        "s|fk|public.agent_links.agent_links_agent_account_id_agent_accounts_id_fkey",
+        "n|fk|public.agent_links.agent_links_agent_account_id_agent_accounts_id_fkey",
+        "e|fk|public.agent_links.agent_links_agent_account_id_agent_accounts_id_fkey",
+        "n|con|public.agent_links.agent_links_agent_account_id_agent_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public",
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_links.agent_account_id",
+        "n|col|public.agent_accounts.id",
+        "e|uniqueness|public.agent_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_links"
+      ],
+      "writes": [
+        "s|fk|public.agent_links.agent_links_user_id_users_id_fkey",
+        "n|fk|public.agent_links.agent_links_user_id_users_id_fkey",
+        "e|fk|public.agent_links.agent_links_user_id_users_id_fkey",
+        "n|con|public.agent_links.agent_links_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_links",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.agent_links.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "agent_links",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "link_sent_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_agent_account_id_agent_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agent_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "agent_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_one_per_account_and_email",
+        "nameExplicit": true,
+        "columns": [
+          "agent_account_id",
+          "email"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_token_hash",
+        "nameExplicit": true,
+        "columns": [
+          "token_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_links",
+        "name": "agent_links_email_lower_case",
+        "value": "\"email\" = lower(\"email\")",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

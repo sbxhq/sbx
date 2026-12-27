@@ -1,0 +1,23 @@
+{
+  "title": "sbx",
+  "pages": [
+    "index",
+    "quick-start",
+    "---Set up---",
+    "providers",
+    "recipes",
+    "environment-variables",
+    "services",
+    "---Use---",
+    "sandboxes",
+    "previews",
+    "github",
+    "coding-agents",
+    "remote-access",
+    "---Account---",
+    "teams-and-billing",
+    "---Reference---",
+    "cli",
+    "api"
+  ]
+}

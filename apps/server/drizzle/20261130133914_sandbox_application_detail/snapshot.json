@@ -1,0 +1,77 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9f1849ad-788e-4816-987e-066d77723abd",
+  "prevIds": [
+    "e02ca520-9672-4c07-8692-488284802b2b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "application_detail"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.application_detail",
+        "n|col|public.sandboxes.application_detail",
+        "e|col|public.sandboxes.application_detail"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "n|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "e|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "n|con|public.sandboxes.sandboxes_application_detail_only_when_application_failed"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.application_detail",
+        "n|col|public.sandboxes.application_state"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "application_detail",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_application_detail_only_when_application_failed",
+        "value": "\"application_detail\" is null or \"application_state\" = 'failed'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

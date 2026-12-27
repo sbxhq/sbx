@@ -1,0 +1,165 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2dae89c1-7371-4584-b367-efbe6d48f69b",
+  "prevIds": [
+    "08cbcad5-fe24-4b0b-9029-56e549321186",
+    "af293eb6-9efb-424a-a33d-d2652f466399"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "settings"
+      ],
+      "writes": [
+        "s|col|public.connections.settings",
+        "n|col|public.connections.settings",
+        "e|col|public.connections.settings"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "providers",
+        "connection_settings"
+      ],
+      "writes": [
+        "s|col|public.providers.connection_settings",
+        "n|col|public.providers.connection_settings",
+        "e|col|public.providers.connection_settings"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|ck|public.connections.connections_settings",
+        "n|ck|public.connections.connections_settings",
+        "e|ck|public.connections.connections_settings",
+        "n|con|public.connections.connections_settings"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.settings"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|ck|public.providers.providers_connection_settings",
+        "n|ck|public.providers.providers_connection_settings",
+        "e|ck|public.providers.providers_connection_settings",
+        "n|con|public.providers.providers_connection_settings"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.providers.connection_settings"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|ck|public.providers.providers_id"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.providers.id",
+        "e|col|public.providers.id"
+      ],
+      "sqlHash": "ad038975646332f5"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "settings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "connection_settings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_settings",
+        "value": "jsonb_typeof(\"settings\") = 'object'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "providers_connection_settings",
+        "value": "jsonb_typeof(\"connection_settings\") = 'array'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"providers\",\"providers_id\"]",
+      "set": {
+        "value": "\"id\" in ('e2b', 'boat', 'daytona', 'modal', 'instabox', 'superserve', 'sprites', 'vercel', 'boxd', 'sailboxes')"
+      }
+    }
+  ]
+}

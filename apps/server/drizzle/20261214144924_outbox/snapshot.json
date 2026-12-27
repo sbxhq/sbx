@@ -1,0 +1,663 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b2a8f1a9-82e2-44f0-a104-e00d4f531909",
+  "prevIds": [
+    "802bb797-8b14-4d20-b5c7-e1712006efb5"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "outbox"
+      ],
+      "writes": [
+        "s|tbl|public.outbox",
+        "n|tbl|public.outbox",
+        "e|tbl|public.outbox",
+        "n|rel|public.outbox",
+        "n|type|public.outbox",
+        "n|rel|public.outbox_pkey",
+        "n|rel|public.outbox_delivery",
+        "n|rel|public.outbox_instance"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "job_id"
+      ],
+      "writes": [
+        "s|col|public.dead_letters.job_id",
+        "n|col|public.dead_letters.job_id",
+        "e|col|public.dead_letters.job_id"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "job"
+      ],
+      "writes": [
+        "s|col|public.dead_letters.job",
+        "n|col|public.dead_letters.job",
+        "e|col|public.dead_letters.job"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "sandbox_id"
+      ],
+      "writes": [
+        "s|colprop|public.dead_letters.sandbox_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.sandbox_id"
+      ],
+      "sqlHash": "2db422dc39cd8926"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dead_letters",
+        "operation_id"
+      ],
+      "writes": [
+        "s|colprop|public.dead_letters.operation_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.operation_id"
+      ],
+      "sqlHash": "6b53dbc9f74142de"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|uq|public.dead_letters.dead_letters_one_per_job",
+        "n|uq|public.dead_letters.dead_letters_one_per_job",
+        "e|uq|public.dead_letters.dead_letters_one_per_job",
+        "n|con|public.dead_letters.dead_letters_one_per_job",
+        "n|rel|public.dead_letters_one_per_job"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.job_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "outbox",
+        "outbox_pending"
+      ],
+      "writes": [
+        "s|idx|public.outbox_pending",
+        "n|idx|public.outbox_pending",
+        "e|idx|public.outbox_pending",
+        "n|rel|public.outbox_pending"
+      ],
+      "reads": [
+        "n|tbl|public.outbox",
+        "n|sch|public",
+        "n|col|public.outbox.queue",
+        "n|col|public.outbox.position"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "outbox",
+        "outbox_completed"
+      ],
+      "writes": [
+        "s|idx|public.outbox_completed",
+        "n|idx|public.outbox_completed",
+        "e|idx|public.outbox_completed",
+        "n|rel|public.outbox_completed"
+      ],
+      "reads": [
+        "n|tbl|public.outbox",
+        "n|sch|public",
+        "n|col|public.outbox.completed_at"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|ck|public.dead_letters.dead_letters_action"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.action",
+        "e|col|public.dead_letters.action"
+      ],
+      "sqlHash": "68cfe036db507cb5"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "dead_letters"
+      ],
+      "writes": [
+        "s|ck|public.dead_letters.dead_letters_target"
+      ],
+      "reads": [
+        "n|tbl|public.dead_letters",
+        "n|sch|public",
+        "n|col|public.dead_letters.action",
+        "n|col|public.dead_letters.connection_id",
+        "n|col|public.dead_letters.service_account_id",
+        "n|col|public.dead_letters.external_id",
+        "n|col|public.dead_letters.sandbox_id",
+        "n|col|public.dead_letters.operation_id",
+        "n|col|public.dead_letters.location",
+        "n|col|public.dead_letters.resource_name",
+        "n|col|public.dead_letters.job_id",
+        "n|col|public.dead_letters.job",
+        "e|col|public.dead_letters.action",
+        "e|col|public.dead_letters.connection_id",
+        "e|col|public.dead_letters.service_account_id",
+        "e|col|public.dead_letters.external_id",
+        "e|col|public.dead_letters.location",
+        "e|col|public.dead_letters.resource_name"
+      ],
+      "sqlHash": "f7d832ecfe49cf51"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "outbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "job_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "job",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "position",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "outbox_position_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "queue",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "deduplication_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "instance_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "dead_letter_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "available_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "claimed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "claim_expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "outbox_pending",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "queue",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "position",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"completed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "outbox_completed",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "completed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"completed_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "outbox_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dead_letters",
+        "name": "dead_letters_one_per_job",
+        "nameExplicit": true,
+        "columns": [
+          "job_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "outbox_delivery",
+        "nameExplicit": true,
+        "columns": [
+          "queue",
+          "kind",
+          "deduplication_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "outbox",
+        "name": "outbox_instance",
+        "nameExplicit": true,
+        "columns": [
+          "instance_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"dead_letters\",\"sandbox_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"dead_letters\",\"operation_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"dead_letters\",\"dead_letters_action\"]",
+      "set": {
+        "value": "\"action\" in ('destroy_provider_sandbox', 'delete_service_resource', 'run_job')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"dead_letters\",\"dead_letters_target\"]",
+      "set": {
+        "value": "(\"action\" = 'destroy_provider_sandbox' and \"connection_id\" is not null and \"service_account_id\" is null and \"external_id\" is not null and \"sandbox_id\" is not null and \"operation_id\" is not null) or (\"action\" = 'delete_service_resource' and \"service_account_id\" is not null and \"connection_id\" is null and \"location\" is not null and \"resource_name\" is not null and \"sandbox_id\" is not null and \"operation_id\" is not null) or (\"action\" = 'run_job' and \"job_id\" is not null and \"job\" is not null and \"connection_id\" is null and \"service_account_id\" is null)"
+      }
+    }
+  ]
+}

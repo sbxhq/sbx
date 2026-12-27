@@ -1,0 +1,43 @@
+---
+title: Vercel
+description: Connect Vercel Sandbox to sbx, the team it uses, and what a pause keeps.
+---
+
+| Pause keeps | After a resume   | Events           | You are      |
+| ----------- | ---------------- | ---------------- | ------------ |
+| Disk        | App starts again | None, sbx checks | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create an access token
+
+In Vercel, create an [access token](https://vercel.com/docs/accounts/access-tokens#create-an-access-token) for a team. A token without a team is refused.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Vercel, paste the token as the **API key** and click **Check key**. sbx finds the token's team, or asks you to pick one if it reaches several.
+
+<Screenshot name="connect-vercel" alt="The Connect Vercel dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx makes a project named `sbx-sandboxes` in that team and builds its base image there. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- A sandbox can have at most 15 ports.
+- On the Hobby plan, Vercel stops a sandbox 45 minutes after it starts, even while you're connected over SSH.
+
+</Callout>

@@ -1,0 +1,113 @@
+---
+title: Sandboxes
+description: Starting a sandbox, its states, idle pause, and getting in.
+---
+
+A sandbox is one running copy of your app, on one branch, in its own VM at your provider.
+
+## Start one
+
+<Tabs items={["Web app", "CLI"]}>
+<Tab value="Web app">
+
+On the [Sandboxes](https://app.getsbx.com/sandboxes) page, click **New sandbox**, pick the repository and a branch, and click **Start sandbox**.
+
+<Screenshot
+  name="new-sandbox"
+  alt="The New sandbox dialog: repository, branch and when it pauses."
+/>
+
+</Tab>
+<Tab value="CLI">
+
+```sh
+sbx sandbox create <owner>/<repository> --branch fix-login --wait
+```
+
+</Tab>
+</Tabs>
+
+Without a branch, it uses the default branch. A branch GitHub doesn't have yet starts from the default branch's newest commit.
+
+## States
+
+<SandboxStates />
+
+| State        | Means                                                                 |
+| ------------ | --------------------------------------------------------------------- |
+| Starting     | sbx is making the VM, the services and the checkout.                  |
+| Running      | The app is up. Previews work.                                         |
+| Setup failed | `setup` failed. The VM still runs, so you can get in and look.        |
+| App failed   | A process crashed or a port didn't answer in time. The VM still runs. |
+| App stopped  | The app's processes stopped. The VM still runs.                       |
+| Paused       | The VM is paused. Opening a preview or `sbx ssh` wakes it.            |
+| Waking up    | sbx is resuming it.                                                   |
+| Failed       | The VM couldn't start. The sandbox's page says why.                   |
+
+Without ports in the recipe, **Running** only means the processes started. sbx has nothing to check.
+
+## Actions
+
+The sandbox's page shows its previews, services and history, with its actions in the menu.
+
+<Screenshot name="sandbox" alt="A sandbox's page: its status, previews, services and history." />
+
+| Action  | Does                                                                   | CLI                        |
+| ------- | ---------------------------------------------------------------------- | -------------------------- |
+| Pause   | Pauses the VM. See your [provider](/docs/providers) for what it keeps. | `sbx sandbox pause`        |
+| Resume  | Wakes it.                                                              | `sbx sandbox resume`       |
+| Restart | Runs `setup` again and starts the app with the recipe as it is now.    | `sbx sandbox restart`      |
+| Delete  | Deletes the VM and every service resource.                             | `sbx sandbox delete --yes` |
+
+`sbx sandbox history` shows what happened to one.
+
+## Idle pause
+
+sbx pauses a sandbox after 60 minutes without use. Pick another time when you start it, or change it later, from 5 to 1440 minutes:
+
+```sh
+sbx sandbox idle-timeout <sandbox> 120
+```
+
+Typing in a shell or editor, opening a preview, and work in the VM such as an agent's build all count as use. An open terminal, editor or browser tab that sends nothing doesn't.
+
+To hold a sandbox while nothing seems to happen, such as an agent waiting for your answer, write a Unix time to `~/.sbx/busy-until`:
+
+```sh
+date -d '+2 hours' +%s > ~/.sbx/busy-until
+```
+
+## Get in
+
+Only the person who started a sandbox can get in. Everyone on the team still sees it and its previews. Click **Connect** on its page for the command:
+
+<Screenshot
+  name="connect-sandbox"
+  alt="The Connect dialog: the sbx ssh command, with tabs for VS Code, Cursor and a port."
+/>
+
+| Command                        | Does                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `sbx ssh <sandbox>`            | Opens a shell, or runs a command.                                                                 |
+| `sbx open <sandbox> --in code` | Opens the checkout in VS Code, Cursor (`cursor`), Zed (`zed`) or Claude's desktop app (`claude`). |
+| `sbx ssh-config`               | Adds an SSH host per sandbox to `~/.ssh/config`.                                                  |
+| `sbx forward <sandbox> 5432`   | Serves a sandbox's port on your machine.                                                          |
+| `sbx logs <sandbox> web -f`    | Prints a process's logs.                                                                          |
+
+Each wakes a paused sandbox first. To use T3 Code or another app over SSH, see [Remote access](/docs/remote-access).
+
+In the sandbox, `sbx-app status` shows what sbx did with the app, and `sbx-app wait` returns once it is up.
+
+## git in a sandbox
+
+git and `gh` act as you, for that one repository only. Link GitHub under [Settings → Profile](https://app.getsbx.com/settings/profile) first, or they can only read.
+
+<Callout title="Good to know">
+
+- Push often. A restart that has to replace a lost VM checks your branch out again from GitHub.
+- To work on a teammate's branch, start your own sandbox on it.
+- A sandbox's git credential comes from sbx, not from `GITHUB_TOKEN`. Don't judge push access from that variable.
+- Agents in a sandbox should run `sbx-app wait` instead of starting a second dev server or running `setup` again.
+- An app that fails leaves the VM running so you can get in and fix it. It still costs at your provider until you pause it.
+
+</Callout>

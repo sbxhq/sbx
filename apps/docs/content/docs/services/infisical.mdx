@@ -1,0 +1,62 @@
+---
+title: Infisical
+description: An Infisical project per sandbox, with a copy of your secrets.
+---
+
+| Each sandbox gets    | Starts with            | Options |
+| -------------------- | ---------------------- | ------- |
+| A project of its own | A copy of your secrets | `from`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create a machine identity with the organization's **Admin** role and [Universal Auth](https://infisical.com/docs/documentation/platform/identities/universal-auth), with access to the project to copy.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Infisical and paste its client ID and client secret. Pick the project and environment, then click **Connect Infisical**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  secrets: { service: infisical }
+env:
+  INFISICAL_SITE_URL: ${services.secrets.url}
+  INFISICAL_PROJECT_ID: ${services.secrets.projectId}
+  INFISICAL_ENVIRONMENT: ${services.secrets.environment}
+  INFISICAL_CLIENT_ID: ${services.secrets.clientId}
+  INFISICAL_CLIENT_SECRET: ${services.secrets.clientSecret}
+```
+
+| Output         | Value                           |
+| -------------- | ------------------------------- |
+| `url`          | Your Infisical's URL            |
+| `projectId`    | The sandbox's project           |
+| `environment`  | Its environment                 |
+| `clientId`     | Client ID all sandboxes share   |
+| `clientSecret` | The sandbox's own client secret |
+
+## Options
+
+| Option | What it does                                             | Example                   |
+| ------ | -------------------------------------------------------- | ------------------------- |
+| `from` | The environment to copy. Defaults to the one you picked. | `with: { from: staging }` |
+
+<Callout title="Good to know">
+
+- The copy is taken once. Later changes to your secrets don't reach the sandbox.
+- A sandbox's secret can read other sandboxes' projects, never yours.
+- A self-hosted Infisical works too.
+
+</Callout>

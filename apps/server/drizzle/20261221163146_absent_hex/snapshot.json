@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "46cd7910-4833-4b7a-bc41-8121b4d1f5aa",
+  "prevIds": [
+    "2efc4b96-9573-4aa9-81b5-8ea6305592af"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_accounts",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.agent_accounts.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_accounts.user_id"
+      ],
+      "sqlHash": "a647deb44829a0c6"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "agent_accounts",
+        "agent_accounts_one_per_organization_and_vendor"
+      ],
+      "writes": [
+        "s|idx|public.agent_accounts_one_per_organization_and_vendor",
+        "n|idx|public.agent_accounts_one_per_organization_and_vendor",
+        "e|idx|public.agent_accounts_one_per_organization_and_vendor",
+        "n|rel|public.agent_accounts_one_per_organization_and_vendor"
+      ],
+      "reads": [
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_accounts.organization_id",
+        "n|col|public.agent_accounts.vendor_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_accounts"
+      ],
+      "writes": [
+        "s|ck|public.agent_accounts.agent_accounts_member_unless_the_organizations",
+        "n|ck|public.agent_accounts.agent_accounts_member_unless_the_organizations",
+        "e|ck|public.agent_accounts.agent_accounts_member_unless_the_organizations",
+        "n|con|public.agent_accounts.agent_accounts_member_unless_the_organizations"
+      ],
+      "reads": [
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_accounts.user_id",
+        "n|col|public.agent_accounts.vendor_id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_accounts"
+      ],
+      "writes": [
+        "s|ck|public.agent_accounts.agent_accounts_vendor_id"
+      ],
+      "reads": [
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_accounts.vendor_id",
+        "e|col|public.agent_accounts.vendor_id"
+      ],
+      "sqlHash": "20d5d52fcf72e70c"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_accounts",
+        "name": "agent_accounts_one_per_organization_and_vendor",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "vendor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"user_id\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_accounts",
+        "name": "agent_accounts_member_unless_the_organizations",
+        "value": "(\"user_id\" is null) = (\"vendor_id\" in ('claude'))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"agent_accounts\",\"user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"agent_accounts\",\"agent_accounts_vendor_id\"]",
+      "set": {
+        "value": "\"vendor_id\" in ('amp', 'claude')"
+      }
+    }
+  ]
+}

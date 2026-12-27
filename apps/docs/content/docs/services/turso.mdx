@@ -1,0 +1,54 @@
+---
+title: Turso
+description: A Turso database per sandbox, empty or copied from yours.
+---
+
+| Each sandbox gets        | Starts with      | Options |
+| ------------------------ | ---------------- | ------- |
+| A database in your group | Empty, or a copy | `from`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Run `turso auth api-tokens mint sbx` and copy the token.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Turso and paste the key. Pick the organization and group, then click **Connect Turso**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  db: { service: turso, with: { from: dev } }
+env:
+  TURSO_DATABASE_URL: ${services.db.url}
+  TURSO_AUTH_TOKEN: ${services.db.authToken}
+```
+
+| Output      | Value                              |
+| ----------- | ---------------------------------- |
+| `url`       | libSQL URL                         |
+| `authToken` | Full-access token for the database |
+
+## Options
+
+| Option | What it does                             | Example               |
+| ------ | ---------------------------------------- | --------------------- |
+| `from` | A database to copy. Empty when left out. | `with: { from: dev }` |
+
+<Callout title="Good to know">
+
+- A new Turso account has no group. Create one first with `turso group create default`.
+
+</Callout>

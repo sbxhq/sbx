@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "accounts_one_owner_per_provider_account" ON "accounts" ("provider_id","account_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "accounts_one_per_provider_per_user" ON "accounts" ("user_id","provider_id");

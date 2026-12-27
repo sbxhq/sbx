@@ -1,0 +1,35 @@
+---
+title: Previews
+description: A link to each port your app listens on, and what your dev server needs for it.
+---
+
+Each port in the recipe gets its own preview link:
+
+```text
+https://<port name>-<sandbox id>.onsbx.dev
+```
+
+It stays the same through pauses and restarts. Opening it wakes a paused sandbox.
+
+## What your app needs
+
+- **Listen on `0.0.0.0`**, not `127.0.0.1`: `--host 0.0.0.0`.
+- **Accept any `Host` header.** Vite: `server.allowedHosts: true`. webpack-dev-server: `allowedHosts: "all"`. Rails: `config.hosts.clear`. Django: `ALLOWED_HOSTS = ["*"]`.
+- **Know its own URL.** Set it from the preview in `env`:
+
+```yaml
+env:
+  APP_URL: ${previews.app.url}
+  BETTER_AUTH_URL: ${previews.app.url}
+```
+
+Each port is its own origin, so a frontend calling an API on another port needs CORS.
+
+## Who can open them
+
+Set on the repository's page under **Who opens previews**, or with `sbx repository set --preview-access`:
+
+- **Anyone with the link** (`public`), the default.
+- **Members only** (`organization`): people sign in to sbx once per preview. Scripts send a personal API key in `x-api-key`. Needs a paid plan.
+
+Only the ports the recipe lists are served. `preview: false` keeps a port out.

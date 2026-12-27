@@ -1,0 +1,45 @@
+---
+title: InstaBox
+description: Connect InstaBox to sbx, the plan it needs, and what a pause keeps.
+---
+
+<Experimental provider="InstaBox" />
+
+| Pause keeps     | After a resume    | Events           | You are      |
+| --------------- | ----------------- | ---------------- | ------------ |
+| Memory and disk | App still running | None, sbx checks | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get an API key
+
+In InstaBox's dashboard, create an [API key](https://instabox.sh/docs/api-keys) and copy it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to InstaBox, paste the key and click **Connect InstaBox**.
+
+<Screenshot name="connect-instabox" alt="The Connect InstaBox dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on InstaBox. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- You need a paid plan: the free plan's sizes are smaller than sbx's.
+- A pause suspends the machine with its memory, so your app keeps running through it.
+
+</Callout>

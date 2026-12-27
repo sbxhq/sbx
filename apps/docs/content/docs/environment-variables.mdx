@@ -1,0 +1,61 @@
+---
+title: Environment variables
+description: Values every sandbox of a repository gets, and the ones each sandbox gets for itself.
+---
+
+Every sandbox gets two kinds of environment variables:
+
+|                | Same in every sandbox | Own per sandbox                                                     |
+| -------------- | --------------------- | ------------------------------------------------------------------- |
+| Example        | `STRIPE_SECRET_KEY`   | `DATABASE_URL`, `APP_URL`                                           |
+| On `main`      | `sk_test_51…`         | `postgres://…ep-main…`                                              |
+| On `fix-login` | `sk_test_51…`         | `postgres://…ep-fix-login…`                                         |
+| Set them       | On the repository     | In the recipe's `env`, from [services](/docs/services) and previews |
+
+This page is about the first kind. The second is in [Recipes](/docs/recipes#references).
+
+## Add one
+
+<Tabs items={["Web app", "CLI"]}>
+<Tab value="Web app">
+
+Open the repository in [Repositories](https://app.getsbx.com/repositories) and its **Environment variables** tab. Add a name and value, or paste a whole `.env` into a row, then click **Save**.
+
+<Screenshot
+  name="env-vars"
+  alt="The Environment variables tab of acme/web, with three variables."
+/>
+
+</Tab>
+<Tab value="CLI">
+
+```sh
+sbx env set <repository> STRIPE_SECRET_KEY      # type the value, or pipe it in
+sbx env import <repository> .env
+sbx env list <repository>
+```
+
+</Tab>
+</Tabs>
+
+## Secret or not
+
+| Kind       | Can be read back                |
+| ---------- | ------------------------------- |
+| Secret     | Never, once saved. The default. |
+| Not secret | Yes, by every member.           |
+
+Click the lock next to a value to switch, or pass `--type config` to `sbx env set` for one that isn't secret.
+
+## Where they reach
+
+`setup`, the processes and every shell. Not the Dockerfile or `prepare`, so no template holds one.
+
+<Callout title="Good to know">
+
+- A running sandbox gets a changed value on its next restart or resume.
+- A recipe's `env` wins over a variable with the same name. Use `${variables.NAME}` inside a longer value.
+- Anyone in a sandbox can print its secrets. Secret keeps values out of sbx's database, logs and web app.
+- Up to 100 per repository, 64 KiB each.
+
+</Callout>

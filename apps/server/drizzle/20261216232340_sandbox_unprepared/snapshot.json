@@ -1,0 +1,93 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "aeae75a2-05f4-496e-a1bf-cda7284858f9",
+  "prevIds": [
+    "736cb762-51fb-4b25-9a1b-407c09c5717e",
+    "3ad837a7-8280-4f30-a8d4-3aefbc72b8db"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "n|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "e|ck|public.sandboxes.sandboxes_application_detail_only_when_application_failed",
+        "n|con|public.sandboxes.sandboxes_application_detail_only_when_application_failed"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.application_detail",
+        "e|col|public.sandboxes.application_state"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_application_detail_only_when_explained",
+        "n|ck|public.sandboxes.sandboxes_application_detail_only_when_explained",
+        "e|ck|public.sandboxes.sandboxes_application_detail_only_when_explained",
+        "n|con|public.sandboxes.sandboxes_application_detail_only_when_explained"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.application_detail",
+        "n|col|public.sandboxes.application_state"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_application_state"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.application_state",
+        "e|col|public.sandboxes.application_state"
+      ],
+      "sqlHash": "254e8900312959ba"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_application_detail_only_when_explained",
+        "value": "\"application_detail\" is null or \"application_state\" in ('failed', 'unprepared')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_application_detail_only_when_application_failed\"]"
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_application_state\"]",
+      "set": {
+        "value": "\"application_state\" in ('starting', 'healthy', 'unverified', 'stopped', 'failed', 'unprepared')"
+      }
+    }
+  ]
+}

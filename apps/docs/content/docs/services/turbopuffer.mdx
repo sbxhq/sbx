@@ -1,0 +1,57 @@
+---
+title: turbopuffer
+description: A branch of your turbopuffer namespaces per sandbox.
+---
+
+| Each sandbox gets          | Starts with | Options |
+| -------------------------- | ----------- | ------- |
+| A branch of each namespace | Your data   | `from`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create an API key in a turbopuffer organization made for sbx. See **Good to know**.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to turbopuffer and paste the key. Pick its region, then click **Connect turbopuffer**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  vectors: { service: turbopuffer, with: { from: [docs] } }
+env:
+  TURBOPUFFER_API_KEY: ${services.vectors.apiKey}
+  TURBOPUFFER_BASE_URL: ${services.vectors.baseUrl}
+  TURBOPUFFER_NAMESPACE_PREFIX: ${services.vectors.namespacePrefix}
+```
+
+| Output            | Value                                             |
+| ----------------- | ------------------------------------------------- |
+| `apiKey`          | The key you connected                             |
+| `baseUrl`         | Your region's API URL                             |
+| `namespacePrefix` | What its namespaces start with, like `sbx-01jk…-` |
+
+## Options
+
+| Option | What it does                                                           | Example                  |
+| ------ | ---------------------------------------------------------------------- | ------------------------ |
+| `from` | Required. Namespaces to branch, in about a second whatever their size. | `with: { from: [docs] }` |
+
+<Callout title="Good to know">
+
+- turbopuffer's keys reach every namespace in their organization, and sandboxes get the key you connect. Connect a separate organization with copies of the namespaces you want, so sandboxes never reach production.
+- turbopuffer charges $0.032 per branch, and bills each branch's storage as a full copy.
+
+</Callout>

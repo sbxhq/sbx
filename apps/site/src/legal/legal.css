@@ -1,0 +1,88 @@
+/* Markdown renders plain elements, so the legal pages style them here, from the theme's variables. */
+[data-legal-prose] {
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+[data-legal-prose] h1 {
+  font-family: var(--font-heading, inherit);
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-bottom: 0.5rem;
+}
+
+[data-legal-prose] h2 {
+  font-family: var(--font-heading, inherit);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+}
+
+[data-legal-prose] p,
+[data-legal-prose] ul,
+[data-legal-prose] table {
+  margin-bottom: 1rem;
+}
+
+[data-legal-prose] h1 + p em {
+  color: var(--muted-foreground);
+  font-style: normal;
+  font-size: 0.875rem;
+}
+
+[data-legal-prose] ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+[data-legal-prose] li + li {
+  margin-top: 0.25rem;
+}
+
+[data-legal-prose] a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-legal-prose] a:hover {
+  color: var(--primary);
+}
+
+[data-legal-prose] strong {
+  font-weight: 600;
+}
+
+[data-legal-prose] code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.875em;
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+}
+
+/* A wide table scrolls on its own instead of widening the page on a phone. */
+[data-legal-prose] table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+[data-legal-prose] th,
+[data-legal-prose] td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 1rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  min-width: 8rem;
+}
+
+[data-legal-prose] th {
+  font-weight: 600;
+}

@@ -1,0 +1,43 @@
+---
+title: E2B
+description: Connect E2B to sbx, and what its pause and one-hour timer mean for your sandboxes.
+---
+
+| Pause keeps     | After a resume    | Events              | You are      |
+| --------------- | ----------------- | ------------------- | ------------ |
+| Memory and disk | App still running | Webhook, set by sbx | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get an API key
+
+In [E2B's dashboard](https://e2b.dev/dashboard?tab=keys), create an API key and copy it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to E2B, paste the key and click **Connect E2B**.
+
+<Screenshot name="connect-e2b" alt="The Connect E2B dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx adds its webhook to E2B and builds its base image there. Sandboxes start once it's **Ready**, after a few minutes.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- E2B pauses a VM an hour after it starts or resumes, even while you or an agent work in it. The next preview or `sbx ssh` wakes it, and opening previews pushes the hour back.
+- For a self-hosted E2B, set its API URL through the [API](/docs/api).
+
+</Callout>

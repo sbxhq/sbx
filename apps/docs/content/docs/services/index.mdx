@@ -1,0 +1,58 @@
+---
+title: Overview
+description: A database, cache, bucket, search indexes, API key or secrets project for each sandbox.
+---
+
+A service gives each sandbox its own resource at a service you already use: a database branch, a Redis database, a bucket, search indexes, an AI key or a secrets project. No sandbox touches another's data, or yours.
+
+## Connect a service
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to a service and paste its key. Each service's page says where to get one.
+
+<Screenshot name="services" alt="Settings, Services: each service with a Connect button." />
+
+## Name it in the recipe
+
+```yaml
+services:
+  db: { service: neon, with: { database: app } }
+env:
+  DATABASE_URL: ${services.db.url}
+```
+
+| Part                 | Meaning                                                     |
+| -------------------- | ----------------------------------------------------------- |
+| `db`                 | Your name for this resource.                                |
+| `service: neon`      | Which service makes it.                                     |
+| `with:`              | The service's options, listed on its page. Most need none.  |
+| `${services.db.url}` | An output of the resource, filled in when the sandbox runs. |
+
+Use an output anywhere in `env`, also inside a longer value: `postgres://${services.db.user}@…`. `sbx service list` prints every service with its options and outputs.
+
+## Services
+
+| Service                                   | Each sandbox gets              | Starts with                  |
+| ----------------------------------------- | ------------------------------ | ---------------------------- |
+| [Neon](/docs/services/neon)               | A branch of your project       | Your data                    |
+| [PlanetScale](/docs/services/planetscale) | A branch of your database      | Your schema, no data         |
+| [Supabase](/docs/services/supabase)       | A preview branch               | Your migrations, no data     |
+| [Turso](/docs/services/turso)             | A database in your group       | Empty, or a copy             |
+| [Cloudflare D1](/docs/services/d1)        | A D1 database                  | Empty                        |
+| [Upstash](/docs/services/upstash)         | A Redis database               | Empty                        |
+| [Cloudflare R2](/docs/services/r2)        | A bucket and S3 keys for it    | Empty                        |
+| [OpenSearch](/docs/services/opensearch)   | A user and an index prefix     | No indexes, or clones        |
+| [Meilisearch](/docs/services/meilisearch) | An API key and an index prefix | No indexes                   |
+| [turbopuffer](/docs/services/turbopuffer) | A branch of each namespace     | Your data                    |
+| [Tinybird](/docs/services/tinybird)       | A branch of your workspace     | Empty, or the last partition |
+| [OpenRouter](/docs/services/openrouter)   | An API key                     | The limit you set            |
+| [Infisical](/docs/services/infisical)     | A project of its own           | A copy of your secrets       |
+| [Doppler](/docs/services/doppler)         | A branch config                | Your secrets, kept in sync   |
+
+<Callout title="Good to know">
+
+- sbx makes resources before `setup` runs, so migrations can use them.
+- They stay through pauses and restarts, and go when the sandbox is deleted.
+- Removing a service from the recipe keeps its resource, and its bill. Delete or reset it on the sandbox's page, or with `sbx sandbox services`.
+- Secret outputs, like passwords, reach the sandbox's env only. They never land in sbx's database or logs.
+
+</Callout>

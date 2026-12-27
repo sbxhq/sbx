@@ -1,0 +1,101 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7b92ea53-b372-49b4-95f3-887a1ac8ecf1",
+  "prevIds": [
+    "5a638e52-51c3-4d41-bfc4-81ea1388b4dd"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "providers",
+        "key_parts"
+      ],
+      "writes": [
+        "s|col|public.providers.key_parts",
+        "n|col|public.providers.key_parts",
+        "e|col|public.providers.key_parts"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|ck|public.providers.providers_key_parts",
+        "n|ck|public.providers.providers_key_parts",
+        "e|ck|public.providers.providers_key_parts",
+        "n|con|public.providers.providers_key_parts"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.providers.key_parts"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "providers"
+      ],
+      "writes": [
+        "s|ck|public.providers.providers_id"
+      ],
+      "reads": [
+        "n|tbl|public.providers",
+        "n|sch|public",
+        "n|col|public.providers.id",
+        "e|col|public.providers.id"
+      ],
+      "sqlHash": "5444efe8a7b2b547"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "key_parts",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{\"API key\"}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "providers",
+        "name": "providers_key_parts",
+        "value": "cardinality(\"key_parts\") >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"providers\",\"providers_id\"]",
+      "set": {
+        "value": "\"id\" in ('e2b', 'boat', 'daytona', 'modal')"
+      }
+    }
+  ]
+}

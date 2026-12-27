@@ -1,0 +1,337 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3f29642f-f832-4ce7-a381-5c8544d20137",
+  "prevIds": [
+    "6d3aa95a-d41e-4571-b05f-d433b25e6029"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "repository_variables"
+      ],
+      "writes": [
+        "s|tbl|public.repository_variables",
+        "n|tbl|public.repository_variables",
+        "e|tbl|public.repository_variables",
+        "n|rel|public.repository_variables",
+        "n|type|public.repository_variables",
+        "n|rel|public.repository_variables_pkey",
+        "n|rel|public.repository_variables_one_per_name"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "repository_variables"
+      ],
+      "writes": [
+        "s|fk|public.repository_variables.repository_variables_organization_id_organizations_id_fkey",
+        "n|fk|public.repository_variables.repository_variables_organization_id_organizations_id_fkey",
+        "e|fk|public.repository_variables.repository_variables_organization_id_organizations_id_fkey",
+        "n|con|public.repository_variables.repository_variables_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.repository_variables",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.repository_variables.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "repository_variables"
+      ],
+      "writes": [
+        "s|fk|public.repository_variables.repository_variables_repository_id_repositories_id_fkey",
+        "n|fk|public.repository_variables.repository_variables_repository_id_repositories_id_fkey",
+        "e|fk|public.repository_variables.repository_variables_repository_id_repositories_id_fkey",
+        "n|con|public.repository_variables.repository_variables_repository_id_repositories_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.repository_variables",
+        "n|sch|public",
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.repository_variables.repository_id",
+        "n|col|public.repositories.id",
+        "e|uniqueness|public.repositories.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "repository_variables"
+      ],
+      "writes": [
+        "s|fk|public.repository_variables.repository_variables_updated_by_user_id_users_id_fkey",
+        "n|fk|public.repository_variables.repository_variables_updated_by_user_id_users_id_fkey",
+        "e|fk|public.repository_variables.repository_variables_updated_by_user_id_users_id_fkey",
+        "n|con|public.repository_variables.repository_variables_updated_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.repository_variables",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.repository_variables.updated_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "repository_variables",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "updated_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_repository_id_repositories_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "repository_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "repositories",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_updated_by_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_one_per_name",
+        "nameExplicit": true,
+        "columns": [
+          "repository_id",
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repository_variables",
+        "name": "repository_variables_type",
+        "value": "\"type\" in ('config', 'secret')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

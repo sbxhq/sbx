@@ -1,0 +1,8 @@
+{
+  "workspaceId": "c3632a0b-b1b3-4d07-923f-bc63c786d3a6",
+  "defaultEnvironment": "dev",
+  "domain": "https://app.infisical.com",
+  "stagingDeployIdentityId": "e41c0c6b-a1a4-43b2-9908-4b7382b0a2f8",
+  "productionDeployProjectId": "e24a4043-5e8b-42aa-901e-2ffd99478a0e",
+  "productionDeployIdentityId": "6f9f3489-7b60-4ea0-b4b5-83fc89b24830"
+}

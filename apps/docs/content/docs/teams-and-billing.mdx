@@ -1,0 +1,49 @@
+---
+title: Teams and billing
+description: Plans and their limits, teams and seats, and what each role can do.
+---
+
+## Plans
+
+|                        | Free | Pro           | Team                                       |
+| ---------------------- | ---- | ------------- | ------------------------------------------ |
+| Price                  | $0   | $7.99 a month | $12.99 a month for 3 seats, then $5 a seat |
+| People                 | 1    | 1             | Unlimited                                  |
+| Running sandboxes      | 1    | 10            | 100                                        |
+| Repositories           | 1    | 3             | Unlimited                                  |
+| Coding agents          | –    | ✓             | ✓                                          |
+| Pull request sandboxes | –    | ✓             | ✓                                          |
+| Members-only previews  | –    | ✓             | ✓                                          |
+
+Change your plan in [Settings → Plan and billing](https://app.getsbx.com/settings/billing).
+
+<Screenshot
+  name="billing"
+  alt="Settings, Plan and billing: the current plan, its usage, and the other plans."
+/>
+
+## Teams
+
+You create a team by buying the Team plan, from the organization switcher. It pays one seat per member. Change seats in [Settings → Plan and billing](https://app.getsbx.com/settings/billing).
+
+## Roles
+
+| Can                                                                       |   Owner   |   Admin   |  Member   |
+| ------------------------------------------------------------------------- | :-------: | :-------: | :-------: |
+| Start sandboxes, add repositories, edit recipes and environment variables |     ✓     |     ✓     |     ✓     |
+| Pause, restart or delete a sandbox                                        |     ✓     |     ✓     | Their own |
+| Get into a sandbox                                                        | Their own | Their own | Their own |
+| Add providers and services, change repository settings                    |     ✓     |     ✓     |     –     |
+| Invite and remove people                                                  |     ✓     |     ✓     |     –     |
+| Pay, change the plan, delete the team                                     |     ✓     |     –     |     –     |
+
+Invite people in [Settings → People](https://app.getsbx.com/settings/people). They join from the link in their email.
+
+<Callout title="Good to know">
+
+- Your own team starts on a 14-day Pro trial, with no card.
+- Paused sandboxes don't count as running, so pause one to start another.
+- A preview or `sbx ssh` that would wake a sandbox past your plan's limit is refused.
+- Your provider and services bill you directly for what your sandboxes use.
+
+</Callout>

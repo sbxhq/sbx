@@ -1,0 +1,89 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run --filter @sbx/cloudflare check
+
+  deploy-staging:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: staging-deploy
+      # A deployment runs to its end; a newer push waits behind it instead of cancelling it.
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # Checks can finish out of order, so only the revision that is still main's head deploys.
+      - name: Check that this revision is still main
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Find sbx's Infisical project
+        if: steps.revision.outputs.current == 'true'
+        id: configuration
+        run: jq -r '"project=\(.workspaceId)", "domain=\(.domain)", "identity=\(.stagingDeployIdentityId)"' .infisical.json >> "$GITHUB_OUTPUT"
+      # Infisical trusts this repository's `staging` environment through GitHub's OIDC token, so
+      # GitHub holds no credential; every staging variable comes from its staging environment.
+      - name: Read staging's variables from Infisical
+        if: steps.revision.outputs.current == 'true'
+        uses: Infisical/secrets-action@v1.0.18
+        with:
+          method: oidc
+          identity-id: ${{ steps.configuration.outputs.identity }}
+          project-id: ${{ steps.configuration.outputs.project }}
+          domain: ${{ steps.configuration.outputs.domain }}
+          env-slug: staging
+      - name: Migrate the database
+        if: steps.revision.outputs.current == 'true'
+        working-directory: apps/server
+        run: |
+          : "${SBX_DATABASE_URL:?Missing the staging database URL}"
+          bun --no-env-file src/database/initialize.ts
+      - name: Deploy staging with Alchemy
+        if: steps.revision.outputs.current == 'true'
+        working-directory: deploy/cloudflare
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing the staging deploy token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing the staging account id}"
+          bun run deploy --stage staging --yes
+      - name: Check the deployed app
+        if: steps.revision.outputs.current == 'true'
+        run: |
+          curl --retry 8 --retry-all-errors --retry-delay 5 --max-time 60 -fsS "$BETTER_AUTH_URL/health" | jq -e '.database == "ok"'
+          curl -fsS "$BETTER_AUTH_URL/api/auth/ok" | jq -e '.ok == true'
+          curl -fsS "$BETTER_AUTH_URL/sign-in" | grep -q 'id="root"'

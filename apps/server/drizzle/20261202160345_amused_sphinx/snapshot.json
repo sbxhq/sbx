@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1e8b06eb-73e8-4011-a4f0-6a31a5e2831f",
+  "prevIds": [
+    "0704c8ec-f95c-4c7f-8c43-dcddbf99a527"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "preview_access"
+      ],
+      "writes": [
+        "s|col|public.repositories.preview_access",
+        "n|col|public.repositories.preview_access",
+        "e|col|public.repositories.preview_access"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "repositories"
+      ],
+      "writes": [
+        "s|ck|public.repositories.repositories_preview_access",
+        "n|ck|public.repositories.repositories_preview_access",
+        "e|ck|public.repositories.repositories_preview_access",
+        "n|con|public.repositories.repositories_preview_access"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.repositories.preview_access"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "preview_access",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'public'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "repositories_preview_access",
+        "value": "\"preview_access\" in ('public', 'organization')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

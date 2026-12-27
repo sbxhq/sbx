@@ -1,0 +1,2 @@
+ALTER TABLE "sandboxes" ADD COLUMN "application_detail" text;--> statement-breakpoint
+ALTER TABLE "sandboxes" ADD CONSTRAINT "sandboxes_application_detail_only_when_application_failed" CHECK ("application_detail" is null or "application_state" = 'failed');

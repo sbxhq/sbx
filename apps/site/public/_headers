@@ -1,0 +1,31 @@
+# The script hash is the theme script's in index.html; change it with that script.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-3iUqS3kXpt5FCBBHMw8jW13h4HC7R3cxAAwsFY40VOs='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Not hashed, so cached for a day and revalidated in the background for a week after.
+/favicon.*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/sbx-intro*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/logos/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8

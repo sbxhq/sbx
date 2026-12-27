@@ -1,0 +1,49 @@
+---
+title: VS Code
+description: Open an sbx sandbox in VS Code over SSH.
+---
+
+| Needs                      | Deep link   | Open it                        |
+| -------------------------- | ----------- | ------------------------------ |
+| The Remote - SSH extension | `vscode://` | `sbx open <sandbox> --in code` |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Install Remote - SSH
+
+Install Microsoft's [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) extension.
+
+</Step>
+<Step>
+
+### Open the sandbox
+
+Run `sbx open <sandbox> --in code`. VS Code opens the checkout in a new window.
+
+</Step>
+</Steps>
+
+## Deep link
+
+```text
+vscode://vscode-remote/ssh-remote+<host><checkout>
+```
+
+For example:
+
+```text
+vscode://vscode-remote/ssh-remote+web-fix-login-qqmrdj.sbx/home/user/web
+```
+
+The host is in the sandbox's **Connect** dialog, and the checkout is `/home/user/<repository>`.
+
+<Callout title="Good to know">
+
+- Extensions you use run in the sandbox. VS Code installs them there on first open.
+
+</Callout>

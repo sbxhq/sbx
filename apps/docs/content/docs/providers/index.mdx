@@ -1,0 +1,60 @@
+---
+title: Providers
+description: Where your sandboxes run, how to connect one, and how the providers differ.
+---
+
+Your sandboxes run in your own account at a provider. You pay the provider for what they use, and each repository runs on one provider.
+
+## Connect one
+
+<Steps>
+<Step>
+
+### Get an API key
+
+Each provider's page below links to where its key is made.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to the provider and paste the key. sbx checks it before saving it.
+
+<Screenshot
+  name="providers"
+  alt="Settings → Providers, with E2B connected and the other providers ready to connect."
+/>
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on the provider, which takes a few minutes. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+## Compare
+
+| Provider                                            | Pause keeps         | After a resume    | Events              | You are      |
+| --------------------------------------------------- | ------------------- | ----------------- | ------------------- | ------------ |
+| [E2B](/docs/providers/e2b)                          | Memory and disk     | App still running | Webhook, set by sbx | `user`, sudo |
+| [Boat](/docs/providers/boat)                        | Disk                | App starts again  | Webhook, set by you | `user`, sudo |
+| [Daytona](/docs/providers/daytona)                  | Disk                | App starts again  | Webhook, set by you | `user`, sudo |
+| [Modal](/docs/providers/modal)                      | Memory, in a new VM | App starts again  | None, sbx checks    | `root`       |
+| [Sprites](/docs/providers/sprites)                  | Memory and disk     | App still running | None, sbx checks    | `user`, sudo |
+| [Superserve](/docs/providers/superserve)            | Memory and disk     | App still running | None, sbx checks    | `user`, sudo |
+| [InstaBox](/docs/providers/instabox) (experimental) | Memory and disk     | App still running | None, sbx checks    | `user`, sudo |
+| [Vercel](/docs/providers/vercel)                    | Disk                | App starts again  | None, sbx checks    | `user`, sudo |
+| [boxd](/docs/providers/boxd) (experimental)         | Memory and disk     | App still running | None, sbx checks    | `user`, sudo |
+| [Sailboxes](/docs/providers/sailboxes)              | Memory and disk     | App still running | None, sbx checks    | `user`, sudo |
+
+<Callout title="Good to know">
+
+- When the app starts again after a resume, `setup` runs again too, so make it safe to repeat.
+- Without a webhook, sbx checks each sandbox's state instead, so it notices outside changes later.
+- E2B and Daytona can be self-hosted. Set their API URL through the [API](/docs/api).
+
+</Callout>

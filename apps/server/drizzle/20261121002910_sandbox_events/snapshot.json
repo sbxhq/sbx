@@ -1,0 +1,129 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e70a5850-0e1a-4f8c-be85-eeb086628f5f",
+  "prevIds": [
+    "3f71f360-4466-42cc-a0aa-399a75152cee"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|tbl|public.events",
+        "n|tbl|public.events",
+        "n|rel|public.events",
+        "n|type|public.events",
+        "s|tbl|public.sandbox_events",
+        "n|tbl|public.sandbox_events",
+        "n|rel|public.sandbox_events",
+        "n|type|public.sandbox_events"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandbox_events"
+      ],
+      "writes": [
+        "s|ck|public.sandbox_events.events_type",
+        "n|ck|public.sandbox_events.events_type",
+        "n|con|public.sandbox_events.events_type",
+        "s|ck|public.sandbox_events.sandbox_events_type",
+        "n|ck|public.sandbox_events.sandbox_events_type",
+        "n|con|public.sandbox_events.sandbox_events_type"
+      ],
+      "reads": [
+        "n|tbl|public.sandbox_events",
+        "n|sch|public",
+        "e|col|public.sandbox_events.type"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sandbox_events",
+        "events_sandbox_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.events_sandbox_id_created_at_index",
+        "n|idx|public.events_sandbox_id_created_at_index",
+        "n|rel|public.events_sandbox_id_created_at_index",
+        "s|idx|public.sandbox_events_sandbox_id_created_at_index",
+        "n|idx|public.sandbox_events_sandbox_id_created_at_index",
+        "n|rel|public.sandbox_events_sandbox_id_created_at_index"
+      ],
+      "reads": [
+        "e|tbl|public.sandbox_events",
+        "n|sch|public",
+        "e|col|public.sandbox_events.sandbox_id",
+        "e|col|public.sandbox_events.created_at"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sandbox_events",
+        "events_organization_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.events_organization_id_created_at_index",
+        "n|idx|public.events_organization_id_created_at_index",
+        "n|rel|public.events_organization_id_created_at_index",
+        "s|idx|public.sandbox_events_organization_id_created_at_index",
+        "n|idx|public.sandbox_events_organization_id_created_at_index",
+        "n|rel|public.sandbox_events_organization_id_created_at_index"
+      ],
+      "reads": [
+        "e|tbl|public.sandbox_events",
+        "n|sch|public",
+        "e|col|public.sandbox_events.organization_id",
+        "e|col|public.sandbox_events.created_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"events\"]",
+      "set": {
+        "name": "sandbox_events"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"sandbox_events\",\"events_type\"]",
+      "set": {
+        "name": "sandbox_events_type"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"events_sandbox_id_created_at_index\"]",
+      "set": {
+        "name": "sandbox_events_sandbox_id_created_at_index"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"events_organization_id_created_at_index\"]",
+      "set": {
+        "name": "sandbox_events_organization_id_created_at_index"
+      }
+    }
+  ]
+}

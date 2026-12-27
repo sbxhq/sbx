@@ -1,0 +1,35 @@
+---
+title: GitHub and pull requests
+description: A sandbox per pull request, pushing from a sandbox, and private repositories.
+---
+
+sbx connects to GitHub through its GitHub App. It can give every pull request its own sandbox, and lets your sandboxes push as you.
+
+## A sandbox per pull request
+
+Each pull request gets a running copy of the app. sbx comments on it with the preview links and adds a GitHub deployment, and deletes the sandbox when the pull request closes.
+
+Choose which pull requests get one on the repository's page, under **Pull requests with a sandbox**, or with `sbx repository set --pull-request-sandboxes`:
+
+| Setting            | Gets a sandbox                          |
+| ------------------ | --------------------------------------- |
+| None (`off`)       | No pull request.                        |
+| Labelled `preview` | Pull requests with the `preview` label. |
+| Every pull request | Every open pull request.                |
+
+## Push from a sandbox
+
+Link your GitHub account in [Settings → Profile](https://app.getsbx.com/settings/profile). Then git and `gh` in your sandboxes act as you, for that one repository only, and only while you can push to it on GitHub. Without the link, they can only read.
+
+## Private repositories
+
+When you add a private repository, sbx asks you to install its GitHub App on the owner. sbx clones with the App, so it never needs your password or a personal token.
+
+<Callout title="Good to know">
+
+- sbx only runs a commit a team member pushed, or one that was the head when a member added the label. Other pushes keep the sandbox on the last commit a member vouched for, and the comment says so.
+- Pull requests from forks never get a sandbox.
+- Pull request sandboxes have no creator, so any member can get into them.
+- Pull request sandboxes need a paid plan.
+
+</Callout>

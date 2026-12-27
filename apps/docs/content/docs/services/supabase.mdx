@@ -1,0 +1,70 @@
+---
+title: Supabase
+description: A Supabase preview branch per sandbox.
+---
+
+| Each sandbox gets                | Starts with              | Options |
+| -------------------------------- | ------------------------ | ------- |
+| A preview branch of your project | Your migrations, no data | `data`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create an access token at [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens).
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Supabase and paste the key. Pick the project, then click **Connect Supabase**.
+
+<Screenshot
+  name="connect-supabase"
+  alt="The Connect Supabase dialog, asking for an access token and a project."
+/>
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  supabase: { service: supabase }
+env:
+  DATABASE_URL: ${services.supabase.url}
+  SUPABASE_URL: ${services.supabase.apiUrl}
+  SUPABASE_ANON_KEY: ${services.supabase.anonKey}
+  SUPABASE_SERVICE_ROLE_KEY: ${services.supabase.serviceRoleKey}
+```
+
+| Output           | Value                                    |
+| ---------------- | ---------------------------------------- |
+| `url`            | Postgres URL through the session pooler  |
+| `host`           | Pooler host                              |
+| `port`           | Pooler session port                      |
+| `database`       | Database name                            |
+| `user`           | User the URL connects as                 |
+| `password`       | Database password                        |
+| `apiUrl`         | API URL, for Supabase's client libraries |
+| `anonKey`        | Anon (publishable) key                   |
+| `serviceRoleKey` | Service role (secret) key                |
+| `ref`            | Project ref                              |
+
+## Options
+
+| Option | What it does                                                                  | Example                |
+| ------ | ----------------------------------------------------------------------------- | ---------------------- |
+| `data` | `none` (default) or `copy`, to copy your project's data. Some plans allow it. | `with: { data: copy }` |
+
+<Callout title="Good to know">
+
+- Branching needs a paid plan on the project's organization.
+- A branch takes a few minutes to be ready, and Supabase bills it as its own compute.
+
+</Callout>

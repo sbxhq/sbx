@@ -1,0 +1,416 @@
+import {
+  BranchName,
+  IDLE_TIMEOUT_MINUTES,
+  IdleTimeoutMinutes,
+  SandboxDetails,
+  SandboxStatus,
+  SandboxStatuses,
+  type ServiceResourceDetails,
+  type RepositoryId,
+  fullNameOf,
+} from "@sbx/contract";
+import { Argument, Command, Flag } from "effect/cli";
+import * as Console from "effect/Console";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+import { NoSuchServiceResource, RequestRefused, SandboxNotReady } from "../errors.ts";
+import { repositoryArgument, repositoryNamed } from "../repository/repositoryNamed.ts";
+import { SbxClient } from "../SbxClient.ts";
+import {
+  forwardCommand,
+  logsCommand,
+  openCommand,
+  sandboxArgument,
+  sshCommand,
+} from "../ssh/commands.ts";
+import { SshConfig } from "../ssh/SshConfig.ts";
+import { textTable } from "../textTable.ts";
+import { listSandboxes } from "./listSandboxes.ts";
+import { sandboxNamed } from "./sandboxNamed.ts";
+
+const encodeSandboxes = Schema.encodeSync(
+  Schema.fromJsonString(Schema.toCodecJson(Schema.Array(SandboxDetails)), { space: 2 }),
+);
+
+const listCommand = Command.make(
+  "list",
+  {
+    json: Flag.Boolean("json").pipe(
+      Flag.withDescription("Print the API's answer as JSON"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn("sandbox list")(function* ({ json }) {
+    const sbx = yield* SbxClient;
+    const [{ sandboxes, sandboxesToEnter }, repositories] = yield* Effect.all(
+      [listSandboxes(sbx), sbx.call(sbx.client.repository.list())],
+      { concurrency: "unbounded" },
+    );
+    yield* (yield* SshConfig).refresh(sandboxesToEnter);
+    if (json) {
+      yield* Console.log(encodeSandboxes(sandboxes));
+      return;
+    }
+    if (sandboxes.length === 0) {
+      yield* Console.log("No sandboxes.");
+      return;
+    }
+    const repositoryNames = new Map(
+      repositories.map((repository) => [repository.id, fullNameOf(repository)]),
+    );
+    // A plain sandbox has no repository or branch.
+    const repositoryNameOf = (repositoryId: RepositoryId | null) => {
+      if (repositoryId === null) return "-";
+      return repositoryNames.get(repositoryId) ?? repositoryId;
+    };
+    const sandboxTable = [
+      ["SANDBOX", "SSH HOST", "REPOSITORY", "BRANCH", "STATUS", "CREATED"],
+      ...sandboxes.map((sandbox) => [
+        sandbox.id,
+        sandbox.sshHost,
+        repositoryNameOf(sandbox.repositoryId),
+        sandbox.branch ?? "-",
+        sandbox.status,
+        sandbox.createdAt.toLocaleString(),
+      ]),
+    ];
+    yield* Console.log(textTable(sandboxTable));
+  }),
+).pipe(
+  Command.withDescription("List the organization's sandboxes"),
+  Command.withAlias("ls"),
+  Command.provide(Layer.mergeAll(SbxClient.layer, SshConfig.layer)),
+);
+
+/** Where `--wait` stops: the sandbox is no longer on its way. */
+const SettledStatus = Schema.Literals([
+  SandboxStatuses.Ready,
+  SandboxStatuses.Unverified,
+  SandboxStatuses.ApplicationStopped,
+  SandboxStatuses.ApplicationFailed,
+  SandboxStatuses.Unprepared,
+  SandboxStatuses.Paused,
+  SandboxStatuses.Failed,
+]);
+
+const ReadyStatus = Schema.Literals([SandboxStatuses.Ready, SandboxStatuses.Unverified]);
+
+const WAIT_INTERVAL = Duration.seconds(5);
+
+const statusLineOf = (sandboxDetails: SandboxDetails) =>
+  [
+    `${sandboxDetails.sshHost}: ${sandboxDetails.status}`,
+    ...sandboxDetails.previews.map(
+      (sandboxPreview) => `  ${sandboxPreview.name} ${sandboxPreview.url}`,
+    ),
+  ].join("\n");
+
+const createCommand = Command.make(
+  "create",
+  {
+    repository: repositoryArgument,
+    branch: Flag.String("branch").pipe(
+      Flag.withAlias("b"),
+      Flag.withSchema(BranchName),
+      Flag.withDescription(
+        "Check out this branch, or start it from the default branch when GitHub doesn't have it",
+      ),
+      Flag.optional,
+    ),
+    wait: Flag.Boolean("wait").pipe(
+      Flag.withDescription("Wait until its app is up, and fail if it doesn't come up"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn("sandbox create")(function* ({ repository, branch, wait }) {
+    const sbx = yield* SbxClient;
+    const repositoryDetails = yield* repositoryNamed(
+      repository,
+      yield* sbx.call(sbx.client.repository.list()),
+    );
+    let sandboxDetails = yield* sbx.call(
+      sbx.client.sandbox.create({
+        payload: {
+          repositoryId: repositoryDetails.id,
+          ...Option.match(branch, { onNone: () => ({}), onSome: (name) => ({ branch: name }) }),
+        },
+      }),
+    );
+    yield* Console.log(statusLineOf(sandboxDetails));
+    // Its host is known now, so an editor's host picker lists it before it is up. Only the create
+    // decides the exit code: a script that sees a failure would create a second sandbox.
+    const sshConfig = yield* SshConfig;
+    yield* sshConfig.ensureKey.pipe(
+      Effect.andThen(listSandboxes(sbx)),
+      Effect.andThen(({ sandboxesToEnter }) => sshConfig.write(sandboxesToEnter)),
+      Effect.ignore,
+    );
+    if (!wait) return;
+    let lastStatus: SandboxStatus = sandboxDetails.status;
+    while (!Schema.is(SettledStatus)(sandboxDetails.status)) {
+      yield* Effect.sleep(WAIT_INTERVAL);
+      sandboxDetails = yield* sbx.call(
+        sbx.client.sandbox.get({ params: { sandboxId: sandboxDetails.id } }),
+      );
+      if (sandboxDetails.status !== lastStatus) {
+        lastStatus = sandboxDetails.status;
+        yield* Console.log(`${sandboxDetails.sshHost}: ${sandboxDetails.status}`);
+      }
+    }
+    if (!Schema.is(ReadyStatus)(sandboxDetails.status)) {
+      return yield* new SandboxNotReady({
+        sshHost: sandboxDetails.sshHost,
+        status: sandboxDetails.status,
+      });
+    }
+    yield* Console.log(statusLineOf(sandboxDetails));
+  }),
+).pipe(
+  Command.withDescription(
+    "Create a sandbox of a repository, on its default branch or another. It is yours alone to get into",
+  ),
+  Command.provide(Layer.mergeAll(SbxClient.layer, SshConfig.layer)),
+);
+
+const restartCommand = Command.make(
+  "restart",
+  { sandbox: sandboxArgument },
+  Effect.fn("sandbox restart")(function* ({ sandbox }) {
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+    const restarted = yield* sbx.call(
+      sbx.client.sandbox.restart({ params: { sandboxId: sandboxDetails.id } }),
+    );
+    yield* Console.log(`${restarted.sshHost}: ${restarted.status}`);
+  }),
+).pipe(
+  Command.withDescription(
+    "Restart a sandbox: prepare its workspace again and start its app with the recipe as it is now",
+  ),
+  Command.provide(SbxClient.layer),
+);
+
+/** A command that does one thing to one sandbox, as its button in the web app does. */
+const actionCommand = (name: "pause" | "resume", done: string, description: string) =>
+  Command.make(
+    name,
+    { sandbox: sandboxArgument },
+    Effect.fn(`sandbox ${name}`)(function* ({ sandbox }) {
+      const sbx = yield* SbxClient;
+      const sandboxDetails = yield* sandboxNamed(
+        sandbox,
+        yield* sbx.call(sbx.client.sandbox.list()),
+      );
+      const params = { params: { sandboxId: sandboxDetails.id } };
+      if (name === "pause") yield* sbx.call(sbx.client.sandbox.pause(params));
+      if (name === "resume") yield* sbx.call(sbx.client.sandbox.resume(params));
+      yield* Console.log(`${done} ${sandboxDetails.sshHost}.`);
+    }),
+  ).pipe(Command.withDescription(description), Command.provide(SbxClient.layer));
+
+const deleteCommand = Command.make(
+  "delete",
+  {
+    sandbox: sandboxArgument,
+    yes: Flag.Boolean("yes").pipe(
+      Flag.withDescription("Delete it. Without this flag nothing is deleted"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn("sandbox delete")(function* ({ sandbox, yes }) {
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+    if (!yes) {
+      yield* Console.log(
+        `This deletes ${sandboxDetails.sshHost}, its VM and its services. Run it again with --yes to delete it.`,
+      );
+      return;
+    }
+    yield* sbx.call(sbx.client.sandbox.delete({ params: { sandboxId: sandboxDetails.id } }));
+    yield* Console.log(`Deleting ${sandboxDetails.sshHost}.`);
+  }),
+).pipe(
+  Command.withDescription("Delete a sandbox, its VM and its services"),
+  Command.provide(SbxClient.layer),
+);
+
+const idleTimeoutCommand = Command.make(
+  "idle-timeout",
+  {
+    sandbox: sandboxArgument,
+    minutes: Argument.Int("minutes").pipe(
+      Argument.withDescription(
+        `Minutes it may go unused before sbx pauses it, from ${IDLE_TIMEOUT_MINUTES.minimum} to ${IDLE_TIMEOUT_MINUTES.maximum}`,
+      ),
+    ),
+  },
+  Effect.fn("sandbox idle-timeout")(function* ({ sandbox, minutes }) {
+    if (!Schema.is(IdleTimeoutMinutes)(minutes)) {
+      return yield* new RequestRefused({
+        reason: `Pick a number from ${IDLE_TIMEOUT_MINUTES.minimum} to ${IDLE_TIMEOUT_MINUTES.maximum}.`,
+      });
+    }
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+    yield* sbx.call(
+      sbx.client.sandbox.changeIdleTimeout({
+        params: { sandboxId: sandboxDetails.id },
+        payload: { idleTimeoutMinutes: minutes },
+      }),
+    );
+    yield* Console.log(`${sandboxDetails.sshHost} pauses after ${minutes} minutes unused.`);
+  }),
+).pipe(
+  Command.withDescription("Change how long a sandbox may go unused before sbx pauses it"),
+  Command.provide(SbxClient.layer),
+);
+
+const historyCommand = Command.make(
+  "history",
+  { sandbox: sandboxArgument },
+  Effect.fn("sandbox history")(function* ({ sandbox }) {
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+    const entries = yield* sbx.call(
+      sbx.client.sandbox.history({ params: { sandboxId: sandboxDetails.id } }),
+    );
+    yield* Console.log(
+      textTable([
+        ["WHEN", "WHAT", "STATE", "DETAIL"],
+        ...entries.map((entry) => [
+          entry.createdAt.toLocaleString(),
+          entry.type,
+          entry.toState ?? "",
+          entry.detail ?? "",
+        ]),
+      ]),
+    );
+  }),
+).pipe(
+  Command.withDescription("What happened to a sandbox, oldest first"),
+  Command.provide(SbxClient.layer),
+);
+
+const serviceResourceNamed = (
+  name: string,
+  serviceResources: ReadonlyArray<ServiceResourceDetails>,
+) => {
+  const named = serviceResources.find(
+    (serviceResourceDetails) =>
+      serviceResourceDetails.name === name || serviceResourceDetails.id === name,
+  );
+  if (named === undefined) return Effect.fail(new NoSuchServiceResource({ serviceName: name }));
+  return Effect.succeed(named);
+};
+
+const servicesListCommand = Command.make(
+  "list",
+  { sandbox: sandboxArgument },
+  Effect.fn("sandbox services list")(function* ({ sandbox }) {
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+    const serviceResources = yield* sbx.call(
+      sbx.client.serviceResource.list({ params: { sandboxId: sandboxDetails.id } }),
+    );
+    if (serviceResources.length === 0) {
+      yield* Console.log(`${sandboxDetails.sshHost} uses no services.`);
+      return;
+    }
+    yield* Console.log(
+      textTable([
+        ["NAME", "SERVICE", "STATUS", "ERROR"],
+        ...serviceResources.map((serviceResourceDetails) => [
+          serviceResourceDetails.name,
+          serviceResourceDetails.serviceName,
+          serviceResourceDetails.status,
+          serviceResourceDetails.error ?? "",
+        ]),
+      ]),
+    );
+  }),
+).pipe(
+  Command.withDescription("List what services made for a sandbox"),
+  Command.withAlias("ls"),
+  Command.provide(SbxClient.layer),
+);
+
+const serviceArgument = Argument.String("service").pipe(
+  Argument.withDescription("Its name in the recipe (services.<name>)"),
+);
+
+const CONFIRMATIONS = { reset: "This resets", delete: "This deletes" } as const;
+const CONFIRMATION_ENDINGS = {
+  reset: " and wipes its data. Add --yes to do it.",
+  delete: " and its data. Add --yes to do it.",
+} as const;
+
+/** Reset or delete one of a sandbox's service resources, as its menu in the web app does. */
+const serviceActionCommand = (name: "reset" | "delete", verb: string, doing: string) =>
+  Command.make(
+    name,
+    {
+      sandbox: sandboxArgument,
+      service: serviceArgument,
+      yes: Flag.Boolean("yes").pipe(
+        Flag.withDescription(`${verb} it. Without this flag nothing changes`),
+        Flag.withDefault(false),
+      ),
+    },
+    Effect.fn(`sandbox services ${name}`)(function* ({ sandbox, service, yes }) {
+      const sbx = yield* SbxClient;
+      const sandboxDetails = yield* sandboxNamed(
+        sandbox,
+        yield* sbx.call(sbx.client.sandbox.list()),
+      );
+      const sandboxParams = { sandboxId: sandboxDetails.id };
+      const serviceResourceDetails = yield* serviceResourceNamed(
+        service,
+        yield* sbx.call(sbx.client.serviceResource.list({ params: sandboxParams })),
+      );
+      if (!yes) {
+        yield* Console.log(
+          `${CONFIRMATIONS[name]} ${serviceResourceDetails.name}${CONFIRMATION_ENDINGS[name]}`,
+        );
+        return;
+      }
+      const params = { ...sandboxParams, serviceResourceId: serviceResourceDetails.id };
+      if (name === "reset") yield* sbx.call(sbx.client.serviceResource.reset({ params }));
+      if (name === "delete") yield* sbx.call(sbx.client.serviceResource.remove({ params }));
+      yield* Console.log(`${doing} ${serviceResourceDetails.name} of ${sandboxDetails.sshHost}.`);
+    }),
+  ).pipe(
+    Command.withDescription(`${verb} a service's resource of a sandbox`),
+    Command.provide(SbxClient.layer),
+  );
+
+const servicesCommand = Command.make("services").pipe(
+  Command.withDescription("What services made for a sandbox, such as its database branch"),
+  Command.withSubcommands([
+    servicesListCommand,
+    serviceActionCommand("reset", "Reset", "Resetting"),
+    serviceActionCommand("delete", "Delete", "Deleting"),
+  ]),
+);
+
+export const sandboxCommand = Command.make("sandbox").pipe(
+  Command.withDescription("The organization's sandboxes"),
+  Command.withSubcommands([
+    listCommand,
+    createCommand,
+    actionCommand("pause", "Pausing", "Pause a running sandbox"),
+    actionCommand("resume", "Waking up", "Wake a paused sandbox"),
+    restartCommand,
+    deleteCommand,
+    idleTimeoutCommand,
+    historyCommand,
+    servicesCommand,
+    sshCommand,
+    forwardCommand,
+    logsCommand,
+    openCommand,
+  ]),
+);

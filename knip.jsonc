@@ -1,0 +1,44 @@
+// Files nothing imports and exports no other file imports fail tools/dead-code-checks.
+// Knip finds most entry points itself (package.json bins, exports and scripts, Vite and
+// TanStack Router's routes, Vitest's tests); these are the ones it can't see.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["files", "exports", "types"],
+  "ignore": [
+    // The Effect repository as a subtree, read for reference only.
+    ".repos/**",
+    // Skills' own scripts, copied as they are.
+    ".claude/**",
+    // Experiments kept as notes, not code that runs.
+    "docs/spikes/**",
+    // Written by TanStack Router's plugin.
+    "**/routeTree.gen.ts",
+  ],
+  "workspaces": {
+    ".": {
+      // Run with `bun scripts/<name>.ts` from package.json and by hand.
+      "entry": ["vite.config.ts", "scripts/*.ts"],
+    },
+    "apps/controllers": {
+      // Each is compiled into its own binary by the build script.
+      "entry": ["src/main.ts", "src/dispatch.ts", "src/controller/devin/outposts.ts"],
+    },
+    "apps/docs": {
+      // Its Vite config needs fumadocs' generated source to load, so knip reads it as a file.
+      "vite": false,
+      "entry": ["vite.config.ts", "src/router.tsx", "src/routes/**/*.{ts,tsx}"],
+    },
+    "apps/server": {
+      // `db:migrate` runs initialize.ts; drizzle-kit reads its config.
+      "entry": ["src/database/initialize.ts", "drizzle.config.ts"],
+    },
+    "apps/site": {
+      // The Vite config loads it with ssrLoadModule to prerender each page.
+      "entry": ["src/prerender.tsx"],
+    },
+    "deploy/cloudflare": {
+      // The build bundles ingress/worker.ts; dev.ts and alchemy.run.ts are run by the scripts.
+      "entry": ["build.ts", "dev.ts", "alchemy.run.ts", "ingress/worker.ts"],
+    },
+  },
+}

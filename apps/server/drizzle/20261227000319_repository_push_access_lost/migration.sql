@@ -1,0 +1,1 @@
+ALTER TABLE "repositories" ADD COLUMN "push_access_lost_at" timestamp with time zone;

@@ -1,0 +1,1 @@
+ALTER TABLE "images" ADD COLUMN "refresh" boolean DEFAULT false NOT NULL;

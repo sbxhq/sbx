@@ -1,0 +1,83 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "apps/controllers"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "apps/site"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "deploy/cloudflare"
+    },
+    {
+      "path": "packages/contract"
+    },
+    {
+      "path": "packages/email"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "scripts"
+    },
+    {
+      "path": "tools/oracles"
+    },
+    {
+      "path": "tools/oxlint-plugin-sbx"
+    },
+    {
+      "path": "tools/api-checks"
+    },
+    {
+      "path": "tools/catalog-checks"
+    },
+    {
+      "path": "tools/dead-code-checks"
+    },
+    {
+      "path": "tools/docs-checks"
+    },
+    {
+      "path": "tools/duplicate-checks"
+    },
+    {
+      "path": "tools/email-checks"
+    },
+    {
+      "path": "tools/env-checks"
+    },
+    {
+      "path": "tools/ontology-checks"
+    },
+    {
+      "path": "tools/sandbox-model"
+    },
+    {
+      "path": "tools/service-plan"
+    },
+    {
+      "path": "tools/schema-checks"
+    },
+    {
+      "path": "tools/shell-checks"
+    },
+    {
+      "path": "tools/ui-casing-checks"
+    },
+    {
+      "path": "tools/vendor-checks"
+    }
+  ]
+}

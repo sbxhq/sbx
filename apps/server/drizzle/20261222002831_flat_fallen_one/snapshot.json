@@ -1,0 +1,201 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "af293eb6-9efb-424a-a33d-d2652f466399",
+  "prevIds": [
+    "371b142f-95c7-404c-9532-7051de35e6ce"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "is_default"
+      ],
+      "writes": [
+        "s|col|public.connections.is_default",
+        "n|col|public.connections.is_default",
+        "e|col|public.connections.is_default"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "repository_id"
+      ],
+      "writes": [
+        "s|colprop|public.sandboxes.repository_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.repository_id"
+      ],
+      "sqlHash": "d51791f607cf4c74"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "branch"
+      ],
+      "writes": [
+        "s|colprop|public.sandboxes.branch.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.branch"
+      ],
+      "sqlHash": "be3e785bdca8a4d4"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_one_default_per_organization"
+      ],
+      "writes": [
+        "s|idx|public.connections_one_default_per_organization",
+        "n|idx|public.connections_one_default_per_organization",
+        "e|idx|public.connections_one_default_per_organization",
+        "n|rel|public.connections_one_default_per_organization"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_branch_with_repository",
+        "n|ck|public.sandboxes.sandboxes_branch_with_repository",
+        "e|ck|public.sandboxes.sandboxes_branch_with_repository",
+        "n|con|public.sandboxes.sandboxes_branch_with_repository"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.repository_id",
+        "n|col|public.sandboxes.branch"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_pull_request_with_repository",
+        "n|ck|public.sandboxes.sandboxes_pull_request_with_repository",
+        "e|ck|public.sandboxes.sandboxes_pull_request_with_repository",
+        "n|con|public.sandboxes.sandboxes_pull_request_with_repository"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.repository_id",
+        "n|col|public.sandboxes.pull_request_number"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "is_default",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_one_default_per_organization",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"is_default\"",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_branch_with_repository",
+        "value": "(\"repository_id\" is null) = (\"branch\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_pull_request_with_repository",
+        "value": "\"repository_id\" is not null or \"pull_request_number\" is null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"repository_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"branch\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

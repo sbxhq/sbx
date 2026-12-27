@@ -1,0 +1,20 @@
+// Cloudflare's Workers Builds deploys this Worker on every push to main that changes apps/site,
+// packages/ui or packages/contract; its build settings live in the dashboard (deploy/cloudflare/README.md).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sbx-site",
+  "compatibility_date": "2026-12-10",
+  // Only /ingest/* reaches the script, which forwards analytics to PostHog; the rest is assets.
+  "main": "src/ingest-proxy.ts",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/ingest/*"],
+  },
+  "routes": [
+    { "pattern": "getsbx.com", "custom_domain": true },
+    { "pattern": "www.getsbx.com", "custom_domain": true },
+  ],
+}

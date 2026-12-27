@@ -1,0 +1,327 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "802bb797-8b14-4d20-b5c7-e1712006efb5",
+  "prevIds": [
+    "8ad0783e-7aff-4c90-b5fc-2abe66ae6b6b",
+    "6630e871-7a61-4f50-9c36-d2000df6109c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.agent_sessions",
+        "n|tbl|public.agent_sessions",
+        "e|tbl|public.agent_sessions",
+        "n|rel|public.agent_sessions",
+        "n|type|public.agent_sessions",
+        "n|rel|public.agent_sessions_pkey",
+        "n|rel|public.agent_sessions_one_per_vendor_session",
+        "n|rel|public.agent_sessions_one_per_sandbox"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_sessions"
+      ],
+      "writes": [
+        "s|fk|public.agent_sessions.agent_sessions_organization_id_organizations_id_fkey",
+        "n|fk|public.agent_sessions.agent_sessions_organization_id_organizations_id_fkey",
+        "e|fk|public.agent_sessions.agent_sessions_organization_id_organizations_id_fkey",
+        "n|con|public.agent_sessions.agent_sessions_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_sessions",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.agent_sessions.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_sessions"
+      ],
+      "writes": [
+        "s|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "n|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "e|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "n|con|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_sessions",
+        "n|sch|public",
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_sessions.agent_account_id",
+        "n|col|public.agent_accounts.id",
+        "e|uniqueness|public.agent_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_sessions"
+      ],
+      "writes": [
+        "s|fk|public.agent_sessions.agent_sessions_sandbox_id_sandboxes_id_fkey",
+        "n|fk|public.agent_sessions.agent_sessions_sandbox_id_sandboxes_id_fkey",
+        "e|fk|public.agent_sessions.agent_sessions_sandbox_id_sandboxes_id_fkey",
+        "n|con|public.agent_sessions.agent_sessions_sandbox_id_sandboxes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_sessions",
+        "n|sch|public",
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.agent_sessions.sandbox_id",
+        "n|col|public.sandboxes.id",
+        "e|uniqueness|public.sandboxes.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "agent_sessions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "vendor_session_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "sandbox_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agent_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "agent_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_sandbox_id_sandboxes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "sandbox_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "sandboxes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_one_per_vendor_session",
+        "nameExplicit": true,
+        "columns": [
+          "agent_account_id",
+          "vendor_session_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_sessions",
+        "name": "agent_sessions_one_per_sandbox",
+        "nameExplicit": true,
+        "columns": [
+          "sandbox_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

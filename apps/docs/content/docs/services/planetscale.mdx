@@ -1,0 +1,57 @@
+---
+title: PlanetScale
+description: A PlanetScale branch per sandbox, with your schema.
+---
+
+| Each sandbox gets         | Starts with          | Options  |
+| ------------------------- | -------------------- | -------- |
+| A branch of your database | Your schema, no data | `parent` |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create a [service token](https://planetscale.com/docs/api/service-tokens) with `read_databases` on the organization and access to the database.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to PlanetScale and paste its ID and token. Pick the organization and database, then click **Connect PlanetScale**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  db: { service: planetscale }
+env:
+  DATABASE_URL: ${services.db.url}
+```
+
+| Output     | Value                             |
+| ---------- | --------------------------------- |
+| `url`      | Connection URL, with the password |
+| `host`     | Host                              |
+| `database` | Database name                     |
+| `username` | User the URL connects as          |
+| `password` | A password made for this sandbox  |
+
+## Options
+
+| Option   | What it does                                              | Example                     |
+| -------- | --------------------------------------------------------- | --------------------------- |
+| `parent` | The branch to start from. Defaults to the default branch. | `with: { parent: staging }` |
+
+<Callout title="Good to know">
+
+- A branch takes about two minutes to be ready.
+- Without `read_databases` on the organization, the token looks refused.
+
+</Callout>

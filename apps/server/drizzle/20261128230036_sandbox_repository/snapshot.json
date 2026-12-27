@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e02ca520-9672-4c07-8692-488284802b2b",
+  "prevIds": [
+    "c5f5bfab-0c09-4fc2-83e0-7250ca47b8bf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "repository_id"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.repository_id",
+        "n|col|public.sandboxes.repository_id",
+        "e|col|public.sandboxes.repository_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|fk|public.sandboxes.sandboxes_repository_id_repositories_id_fkey",
+        "n|fk|public.sandboxes.sandboxes_repository_id_repositories_id_fkey",
+        "e|fk|public.sandboxes.sandboxes_repository_id_repositories_id_fkey",
+        "n|con|public.sandboxes.sandboxes_repository_id_repositories_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.sandboxes.repository_id",
+        "n|col|public.repositories.id",
+        "e|uniqueness|public.repositories.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "repository_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_repository_id_repositories_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "repository_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "repositories",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

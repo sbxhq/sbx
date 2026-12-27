@@ -1,0 +1,49 @@
+---
+title: Tinybird
+description: A Tinybird branch per sandbox.
+---
+
+| Each sandbox gets          | Starts with                  | Options |
+| -------------------------- | ---------------------------- | ------- |
+| A branch of your workspace | Empty, or the last partition | `data`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Copy your workspace's [admin token](https://www.tinybird.co/docs/classic/administration/auth-tokens).
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Tinybird and paste the key. Pick the workspace's region, then click **Connect Tinybird**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  analytics: { service: tinybird }
+env:
+  TINYBIRD_HOST: ${services.analytics.host}
+  TINYBIRD_TOKEN: ${services.analytics.token}
+```
+
+| Output      | Value                    |
+| ----------- | ------------------------ |
+| `host`      | API host                 |
+| `workspace` | The branch's name        |
+| `token`     | The branch's admin token |
+
+## Options
+
+| Option | What it does                                                                           | Example                          |
+| ------ | -------------------------------------------------------------------------------------- | -------------------------------- |
+| `data` | `none` (default) or `last-partition`, to copy the last partition of every Data Source. | `with: { data: last-partition }` |

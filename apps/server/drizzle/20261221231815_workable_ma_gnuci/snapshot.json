@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1e40f0ab-15f1-40be-9a8d-e914abb1ecb6",
+  "prevIds": [
+    "c9347e5c-6c8b-4cc0-ab66-c291e7b34dbb"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_sessions",
+        "agent_account_id"
+      ],
+      "writes": [
+        "s|colprop|public.agent_sessions.agent_account_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.agent_sessions",
+        "n|sch|public",
+        "n|col|public.agent_sessions.agent_account_id"
+      ],
+      "sqlHash": "62514be67d2cecbc"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "agent_sessions"
+      ],
+      "writes": [
+        "s|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "n|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "e|fk|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey",
+        "n|con|public.agent_sessions.agent_sessions_agent_account_id_agent_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.agent_sessions",
+        "n|sch|public",
+        "n|tbl|public.agent_accounts",
+        "n|sch|public",
+        "n|col|public.agent_sessions.agent_account_id",
+        "n|col|public.agent_accounts.id",
+        "e|uniqueness|public.agent_accounts.id"
+      ],
+      "sqlHash": "d1895f5d27b41b1c"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"agent_sessions\",\"agent_account_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"agent_sessions\",\"agent_sessions_agent_account_id_agent_accounts_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

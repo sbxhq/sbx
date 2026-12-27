@@ -1,0 +1,113 @@
+---
+title: Recipes
+description: How sbx builds and runs your app, from a Dockerfile and an sbx.yaml.
+---
+
+A recipe tells sbx how to build and run your app. It's a `Dockerfile` and an `sbx.yaml`.
+
+<AnnotatedRecipe
+  files={[
+    {
+      name: "Dockerfile",
+      parts: [
+        ["FROM sbx", "sbx's base image"],
+        ["RUN mise use --global node@22 pnpm@9", "Your runtimes and tools"],
+      ],
+    },
+    {
+      name: "sbx.yaml",
+      parts: [
+        ["prepare: pnpm install --frozen-lockfile", "Once, into the template"],
+        ["setup: pnpm db:migrate", "Every start, before the app"],
+        [
+          "processes:\n  web:\n    run: pnpm dev --host 0.0.0.0\n    ports:\n      app: { port: 3000, health: / }",
+          "Your app, and the port it serves",
+        ],
+        ["services:\n  db: { service: neon }", "Its own database branch"],
+        [
+          "env:\n  DATABASE_URL: ${services.db.url}\n  APP_URL: ${previews.app.url}",
+          "Filled in for each sandbox",
+        ],
+      ],
+    },
+  ]}
+/>
+
+## Write it with your agent
+
+Paste the [setup prompt](/docs/quick-start#paste-the-setup-prompt-into-your-agent) into your coding agent, in your checkout. It writes the recipe, checks it and saves it to sbx. Or edit it on the repository's **Recipe** tab.
+
+<Screenshot
+  name="recipe"
+  alt="The Recipe tab of acme/web: sbx.yaml in the editor, and its template ready."
+/>
+
+## How a sandbox starts
+
+<RecipeFlow />
+
+## sbx.yaml
+
+| Key              | What it does                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `size`           | `small` (2 vCPU, 4 GB), `medium` (4 vCPU, 8 GB, default) or `large` (8 vCPU, 16 GB). |
+| `prepare`        | Runs once into the template. No services or secrets. Installs and builds.            |
+| `setup`          | Runs on every start, with `env` and services. Migrations. 30 minutes at most.        |
+| `processes`      | Long-running commands by name, with the `ports` they listen on.                      |
+| `health_timeout` | Seconds the ports have to answer. 120 by default.                                    |
+| `services`       | A resource per sandbox. See [Services](/docs/services).                              |
+| `env`            | Environment variables for `setup`, the processes and every shell.                    |
+
+### Ports
+
+| Field     | What it does                                                                |
+| --------- | --------------------------------------------------------------------------- |
+| `port`    | The port number.                                                            |
+| `health`  | A path that answers once the app is up. Without it, a connection is enough. |
+| `preview` | `false` keeps the port out of previews.                                     |
+
+The port's name is its preview's name. Ports 29022 to 29024 are sbx's.
+
+### References
+
+A `${…}` in `env` becomes each sandbox's own value.
+
+| Reference                     | Becomes                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `${services.<name>.<output>}` | An output of a [service](/docs/services).                                 |
+| `${previews.<port>.url}`      | The preview's URL.                                                        |
+| `${previews.<port>.host}`     | The preview's host.                                                       |
+| `${variables.<NAME>}`         | An [environment variable](/docs/environment-variables) of the repository. |
+| `${sandbox.id}`               | The sandbox's ID.                                                         |
+| `${sandbox.branch}`           | The sandbox's branch.                                                     |
+
+Write `$${` for a literal `${`.
+
+## Dockerfile
+
+- Start with `FROM sbx`: Ubuntu 24.04 with git, the GitHub CLI, mise and build tools.
+- Then only `RUN`, `ENV` and `WORKDIR`. No `COPY`: your code isn't there yet.
+- Runtimes: `RUN mise use --global node@22`. Versions in `mise.toml` or `.tool-versions` install on their own.
+- System packages: `RUN sudo apt-get update && sudo apt-get install -y libvips-dev`.
+- No secrets. Every member can read the recipe.
+
+## Templates
+
+sbx builds a template per repository, from the recipe and the default branch. Sandboxes start from it.
+
+| Status                   | Do                                    |
+| ------------------------ | ------------------------------------- |
+| Ready                    | Nothing.                              |
+| Behind `main`            | **Refresh**, or wait for the nightly. |
+| The recipe changed since | **Rebuild**.                          |
+| The last build failed    | Read its log, fix, **Rebuild**.       |
+
+<Callout title="Good to know">
+
+- `setup` runs again on restarts and some resumes. Make it safe to repeat.
+- Put slow installs in `prepare`. A Rust app's `setup` went from minutes to 38 seconds.
+- Your dev server must listen on `0.0.0.0` and accept any `Host`. See [Previews](/docs/previews).
+- Point URL settings like `BETTER_AUTH_URL` at `${previews.<port>.url}`, not `localhost`.
+- Until the template is built, sandboxes run the Dockerfile first, which is slower.
+
+</Callout>

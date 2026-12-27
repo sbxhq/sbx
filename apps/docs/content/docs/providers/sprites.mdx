@@ -1,0 +1,46 @@
+---
+title: Sprites
+description: Connect Sprites to sbx, and how its pause and idle sleep work.
+---
+
+| Pause keeps     | After a resume    | Events           | You are      |
+| --------------- | ----------------- | ---------------- | ------------ |
+| Memory and disk | App still running | None, sbx checks | `user`, sudo |
+
+## Connect
+
+Sprites needs a Fly.io organization on Sprites 2.
+
+<Steps>
+<Step>
+
+### Create a root token
+
+In Fly.io, open `fly.io/dashboard/<organization>/sprites/tokens` and [create a root token](https://docs.fly.io/sprites/sprites-2/scoped-tokens#create-a-root-token-in-the-dashboard). Don't set an expiry or narrow it: sbx makes a short-lived token from it for each preview.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Sprites, paste the token as the **API key** and click **Connect Sprites**.
+
+<Screenshot name="connect-sprites" alt="The Connect Sprites dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on Sprites. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- An idle sprite sleeps on its own and wakes on the next request. sbx doesn't count that as a pause.
+- Sprites runs only in Virginia (`iad`) for now, with no EU region.
+- Fly.io's Free plan allows 3 sprites. sbx's template uses one, which leaves room for 2 sandboxes.
+
+</Callout>

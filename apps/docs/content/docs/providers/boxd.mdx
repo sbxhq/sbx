@@ -1,0 +1,45 @@
+---
+title: boxd
+description: Connect boxd to sbx, the key it needs, and what a pause keeps.
+---
+
+<Experimental provider="boxd" />
+
+| Pause keeps     | After a resume    | Events           | You are      |
+| --------------- | ----------------- | ---------------- | ------------ |
+| Memory and disk | App still running | None, sbx checks | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create a member API key
+
+At [app.boxd.sh/keys](https://app.boxd.sh/keys), create a member [API key](https://docs.boxd.sh/cli/authentication#api-keys), not an organization key, and copy it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to boxd, paste the key and click **Connect boxd**.
+
+<Screenshot name="connect-boxd" alt="The Connect boxd dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on boxd. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- Previews don't work on boxd yet.
+- boxd replaces the `Authorization` header, so an app that uses bearer auth doesn't get it in a preview.
+
+</Callout>

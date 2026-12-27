@@ -1,0 +1,55 @@
+---
+title: OpenRouter
+description: An OpenRouter API key per sandbox, with a credit limit.
+---
+
+| Each sandbox gets | Starts with       | Options               |
+| ----------------- | ----------------- | --------------------- |
+| An API key        | The limit you set | `limit`, `limitReset` |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create a management key at [openrouter.ai/settings/management-keys](https://openrouter.ai/settings/management-keys).
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to OpenRouter and paste the key, then click **Connect OpenRouter**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  ai: { service: openrouter, with: { limit: 5, limitReset: monthly } }
+env:
+  OPENROUTER_API_KEY: ${services.ai.key}
+  OPENAI_BASE_URL: ${services.ai.baseUrl}
+```
+
+| Output    | Value                                  |
+| --------- | -------------------------------------- |
+| `key`     | The sandbox's API key                  |
+| `baseUrl` | OpenRouter's OpenAI-compatible API URL |
+
+## Options
+
+| Option       | What it does                                         | Example                         |
+| ------------ | ---------------------------------------------------- | ------------------------------- |
+| `limit`      | Required. The key's credit limit in US dollars.      | `with: { limit: 5 }`            |
+| `limitReset` | `daily`, `weekly` or `monthly`. Never when left out. | `with: { limitReset: monthly }` |
+
+<Callout title="Good to know">
+
+- The limit caps what the key spends, but your account's balance still pays for it.
+
+</Callout>

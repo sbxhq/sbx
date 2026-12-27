@@ -1,0 +1,42 @@
+---
+title: Zed
+description: Open an sbx sandbox in Zed over SSH.
+---
+
+| Needs | Deep link | Open it                       |
+| ----- | --------- | ----------------------------- |
+| Zed   | `zed://`  | `sbx open <sandbox> --in zed` |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Open the sandbox
+
+Run `sbx open <sandbox> --in zed`. Zed opens the checkout in a new window.
+
+</Step>
+</Steps>
+
+## Deep link
+
+```text
+zed://ssh/<host><checkout>
+```
+
+For example:
+
+```text
+zed://ssh/web-fix-login-qqmrdj.sbx/home/user/web
+```
+
+The host is in the sandbox's **Connect** dialog, and the checkout is `/home/user/<repository>`.
+
+<Callout title="Good to know">
+
+- Zed starts its own server in the sandbox the first time it connects.
+
+</Callout>

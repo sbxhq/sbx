@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d40432b6-4f10-4d0f-9291-6966b9e5ed79",
+  "prevIds": [
+    "ab99437d-f3f2-4b66-832d-6c79b7a7b718"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "github_id"
+      ],
+      "writes": [
+        "s|col|public.repositories.github_id",
+        "n|col|public.repositories.github_id",
+        "e|col|public.repositories.github_id"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "github_installation_id"
+      ],
+      "writes": [
+        "s|col|public.repositories.github_installation_id",
+        "n|col|public.repositories.github_installation_id",
+        "e|col|public.repositories.github_installation_id"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "repositories",
+        "repositories_one_per_organization_by_github_id"
+      ],
+      "writes": [
+        "s|idx|public.repositories_one_per_organization_by_github_id",
+        "n|idx|public.repositories_one_per_organization_by_github_id",
+        "e|idx|public.repositories_one_per_organization_by_github_id",
+        "n|rel|public.repositories_one_per_organization_by_github_id"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.repositories.organization_id",
+        "n|col|public.repositories.github_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "github_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "github_installation_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "repositories_one_per_organization_by_github_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "github_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

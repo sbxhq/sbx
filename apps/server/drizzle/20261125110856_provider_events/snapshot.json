@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d844dedc-8111-41fe-bae3-079e1d66b73e",
+  "prevIds": [
+    "c84ba1b3-1790-4283-adb5-64126ba3045f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandbox_events",
+        "provider_event_id"
+      ],
+      "writes": [
+        "s|col|public.sandbox_events.provider_event_id",
+        "n|col|public.sandbox_events.provider_event_id",
+        "e|col|public.sandbox_events.provider_event_id"
+      ],
+      "reads": [
+        "n|tbl|public.sandbox_events",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandbox_events",
+        "name": "provider_event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "repositories" ADD COLUMN "preview_access" text DEFAULT 'public' NOT NULL;--> statement-breakpoint
+ALTER TABLE "repositories" ADD CONSTRAINT "repositories_preview_access" CHECK ("preview_access" in ('public', 'organization'));

@@ -1,0 +1,21 @@
+// The docs are static files on getsbx.com/docs, beside the landing site (apps/site), which has the
+// rest of getsbx.com as a custom domain; these routes run before it. A route matches the whole URL,
+// query string included, and only a trailing * matches one, so /docs* is the one pattern that also
+// takes /docs?utm_source=…; it takes paths like /docsfoo too, which the landing site doesn't have. TanStack Start keeps its cache of
+// prerendered loader data at /__tsr, a path it fixes, so that comes here too.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sbx-docs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./.output/public",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+  "routes": [
+    { "pattern": "getsbx.com/docs*", "zone_name": "getsbx.com" },
+    { "pattern": "getsbx.com/__tsr/*", "zone_name": "getsbx.com" },
+  ],
+}

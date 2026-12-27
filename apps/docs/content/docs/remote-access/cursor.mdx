@@ -1,0 +1,44 @@
+---
+title: Cursor
+description: Open an sbx sandbox in Cursor over SSH.
+---
+
+| Needs  | Deep link   | Open it                          |
+| ------ | ----------- | -------------------------------- |
+| Cursor | `cursor://` | `sbx open <sandbox> --in cursor` |
+
+Set up SSH once first: see [Remote access](/docs/remote-access).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Open the sandbox
+
+Run `sbx open <sandbox> --in cursor`. Cursor opens the checkout in a new window.
+
+</Step>
+</Steps>
+
+Or by hand: run **Remote-SSH: Connect to Host** from the command palette and pick `web-fix-login-qqmrdj.sbx`.
+
+## Deep link
+
+```text
+cursor://vscode-remote/ssh-remote+<host><checkout>
+```
+
+For example:
+
+```text
+cursor://vscode-remote/ssh-remote+web-fix-login-qqmrdj.sbx/home/user/web
+```
+
+The host is in the sandbox's **Connect** dialog, and the checkout is `/home/user/<repository>`.
+
+<Callout title="Good to know">
+
+- Cursor's agent works in the sandbox, next to your running app.
+
+</Callout>

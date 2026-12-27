@@ -1,0 +1,91 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "20025de8-03e0-484f-b431-fff330482c67",
+  "prevIds": [
+    "c8457367-9837-42a5-b1e5-74d181f885be"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "runtime"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.runtime",
+        "n|col|public.sandboxes.runtime",
+        "s|col|public.sandboxes.runtime_provider",
+        "n|col|public.sandboxes.runtime_provider"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_runtime",
+        "n|ck|public.sandboxes.sandboxes_runtime",
+        "n|con|public.sandboxes.sandboxes_runtime",
+        "s|ck|public.sandboxes.sandboxes_runtime_provider",
+        "n|ck|public.sandboxes.sandboxes_runtime_provider",
+        "n|con|public.sandboxes.sandboxes_runtime_provider"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "e|col|public.sandboxes.runtime_provider"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_runtime_provider"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.runtime_provider"
+      ],
+      "sqlHash": "368f49f36441cd55"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"sandboxes\",\"runtime\"]",
+      "set": {
+        "name": "runtime_provider"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_runtime\"]",
+      "set": {
+        "name": "sandboxes_runtime_provider"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_runtime_provider\"]",
+      "set": {
+        "value": "\"runtime_provider\" in ('e2b', 'boat', 'memory')"
+      }
+    }
+  ]
+}

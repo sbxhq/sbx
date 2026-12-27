@@ -1,0 +1,126 @@
+import type { CaptureResult, PostHog } from "posthog-js";
+
+/** sbx's PostHog project. The key is public: every page that runs PostHog sends it. */
+const POSTHOG_PROJECT_KEY: string = "phc_wiovMKkPgJFBbb8fUHhDo5ur4wkqzsdWX9U8iLcny6Ug";
+/** The landing page's Worker forwards this path to PostHog (apps/site/src/ingest-proxy.ts). */
+const POSTHOG_HOST = "https://getsbx.com/ingest";
+
+/**
+ * Only production's own pages ask: never staging, a preview, a developer's machine or the landing
+ * page's build, which renders it without a window. Nobody is asked until the project's key is set.
+ */
+export const analyticsRuns =
+  POSTHOG_PROJECT_KEY !== "" &&
+  typeof window !== "undefined" &&
+  /^((www|app)\.)?getsbx\.com$/.test(window.location.hostname);
+
+/** Kept on getsbx.com itself, so one answer covers the landing page and the app. */
+const CONSENT_COOKIE = "sbx_analytics";
+const CONSENT_COOKIE_DOMAIN = "getsbx.com";
+
+type ConsentAnswer = "accepted" | "declined";
+
+const storedAnswer = (): ConsentAnswer | undefined => {
+  const cookie = document.cookie
+    .split("; ")
+    .find((entry) => entry.startsWith(`${CONSENT_COOKIE}=`));
+  if (cookie === `${CONSENT_COOKIE}=accepted`) return "accepted";
+  if (cookie === `${CONSENT_COOKIE}=declined`) return "declined";
+  return undefined;
+};
+
+/**
+ * Links that sign someone in or prove an address: a password reset's token, an invitation's key,
+ * an agent link, a device code, Polar's customer session. PostHog keeps every page's URL, so they
+ * never reach it. A signed-out visitor's `redirect` holds the page they came from, encoded, so it
+ * goes whole.
+ */
+const SECRET_PARAMETERS = ["token", "key", "user_code", "customer_session_token", "redirect"];
+const SECRET_IN_URL = new RegExp(
+  `(\\/agent-links\\/)[^/?#\\s"]+|([?&](?:${SECRET_PARAMETERS.join("|")})=)[^&#\\s"]*`,
+  "g",
+);
+
+const withoutSecrets = (event: CaptureResult | null) => {
+  if (event === null) return null;
+  for (const properties of [event.properties, event.$set, event.$set_once]) {
+    if (properties === undefined) continue;
+    for (const [name, value] of Object.entries(properties)) {
+      if (typeof value !== "string") continue;
+      properties[name] = value.replace(
+        SECRET_IN_URL,
+        (_match, path?: string, parameter?: string) => `${path ?? parameter ?? ""}redacted`,
+      );
+    }
+  }
+  return event;
+};
+
+let posthog: Promise<PostHog> | undefined;
+let signedInUserId: string | undefined;
+
+/** PostHog's script is fetched only once someone accepts, so nothing of it runs before. */
+const startPostHog = () => {
+  posthog ??= import("posthog-js").then((module) => {
+    module.posthog.init(POSTHOG_PROJECT_KEY, {
+      api_host: POSTHOG_HOST,
+      ui_host: "https://us.posthog.com",
+      defaults: "2026-08-30",
+      person_profiles: "identified_only",
+      disable_session_recording: true,
+      cross_subdomain_cookie: true,
+      before_send: withoutSecrets,
+      // What PostHog sends without `before_send`: the first URL it saw, with each flags request
+      // and in the person's properties. sbx uses no flags, and PostHog masks these parameters in
+      // the URLs it records itself.
+      advanced_disable_flags: true,
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: SECRET_PARAMETERS,
+    });
+    if (signedInUserId !== undefined) module.posthog.identify(signedInUserId);
+    return module.posthog;
+  });
+};
+
+let consent = { asking: analyticsRuns && storedAnswer() === undefined };
+const listeners = new Set<() => void>();
+
+const setAsking = (asking: boolean) => {
+  consent = { asking };
+  for (const listener of listeners) listener();
+};
+
+export const subscribeToConsent = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const consentSnapshot = () => consent;
+
+export const openCookieSettings = () => setAsking(analyticsRuns);
+
+export const answerConsent = (consentAnswer: ConsentAnswer) => {
+  document.cookie = `${CONSENT_COOKIE}=${consentAnswer}; Domain=${CONSENT_COOKIE_DOMAIN}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
+  setAsking(false);
+  if (consentAnswer === "accepted") {
+    startPostHog();
+    return;
+  }
+  // Withdrawing consent stops PostHog and drops the identifier it stored.
+  void posthog?.then((client) => {
+    client.opt_out_capturing();
+    client.set_config({ disable_persistence: true });
+  });
+};
+
+export const identifyAnalyticsUser = (userId: string) => {
+  signedInUserId = userId;
+  void posthog?.then((client) => client.identify(userId));
+};
+
+export const forgetAnalyticsUser = () => {
+  signedInUserId = undefined;
+  void posthog?.then((client) => client.reset());
+};
+
+if (analyticsRuns && storedAnswer() === "accepted") startPostHog();

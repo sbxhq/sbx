@@ -1,0 +1,53 @@
+---
+title: Doppler
+description: A Doppler branch config per sandbox.
+---
+
+| Each sandbox gets | Starts with                | Options |
+| ----------------- | -------------------------- | ------- |
+| A branch config   | Your secrets, kept in sync | None    |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a key
+
+Create a service account with access to the project, and a token for it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Doppler and paste the key. Pick the project and environment, then click **Connect Doppler**.
+
+</Step>
+</Steps>
+
+## Use it
+
+```yaml
+services:
+  secrets: { service: doppler }
+env:
+  DOPPLER_TOKEN: ${services.secrets.token}
+```
+
+| Output    | Value                           |
+| --------- | ------------------------------- |
+| `token`   | Reads the sandbox's config only |
+| `project` | Your project                    |
+| `config`  | The sandbox's branch config     |
+
+## Options
+
+None.
+
+<Callout title="Good to know">
+
+- A config inherits the environment's secrets, so a change there reaches every sandbox. Override a secret in one sandbox's config.
+- Doppler limits configs per environment: 10 on the Developer plan.
+
+</Callout>

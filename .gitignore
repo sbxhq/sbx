@@ -1,0 +1,21 @@
+node_modules
+dist
+.vite-plus
+# Alchemy's local logs and version check; its state lives in the Cloudflare account
+.alchemy
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+deploy/infisical.env
+deploy/infisical-admin.env
+
+# Amp orb portals, written by amp orb services
+.amp/portals/*
+
+# Tracked here but never public: Effect's source (a subtree for agents to read) and Interface
+# Craft's skills (a members' copy). Ignoring a tracked file changes nothing in this repository;
+# in sbxhq/sbx, which syncs from it without them, it keeps them out.
+.repos/
+.claude/skills/interface-craft/
+.claude/skills/link-previews/

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8f01982e-f092-443c-88d0-61969061a03f",
+  "prevIds": [
+    "75ae2aba-098e-45d1-9639-0c6bfa501cdb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "push_access_lost_at"
+      ],
+      "writes": [
+        "s|col|public.repositories.push_access_lost_at",
+        "n|col|public.repositories.push_access_lost_at",
+        "e|col|public.repositories.push_access_lost_at"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "repositories",
+        "name": "push_access_lost_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

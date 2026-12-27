@@ -1,0 +1,23 @@
+{
+  "name": "@sbx/oracles",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gaps": "oracle-gaps --package ../.. --config tools/oracles/vitest.config.ts --seed 1"
+  },
+  "dependencies": {
+    "@distilled.cloud/core": "catalog:",
+    "@distilled.cloud/polar": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@sbx/contract": "workspace:*",
+    "@sbx/server": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@tanstack/oracles": "catalog:",
+    "@types/node": "catalog:",
+    "fast-check": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  }
+}

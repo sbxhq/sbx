@@ -1,0 +1,2 @@
+ALTER TABLE "agent_sessions" ALTER COLUMN "agent_account_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "agent_sessions" DROP CONSTRAINT "agent_sessions_agent_account_id_agent_accounts_id_fkey", ADD CONSTRAINT "agent_sessions_agent_account_id_agent_accounts_id_fkey" FOREIGN KEY ("agent_account_id") REFERENCES "agent_accounts"("id") ON DELETE SET NULL;

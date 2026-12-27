@@ -1,0 +1,75 @@
+name: deploy-production
+
+# Production deploys a tag, `app-v<version>` on a commit of `main` that staging already runs:
+# `git tag app-v0.1.0 && git push origin app-v0.1.0`. Pushing the tag is the approval. It makes no
+# GitHub release, so it never triggers `release-cli` or becomes the repository's Latest release;
+# `cli-v*` is the CLI's and `v*` the old sbx's in sbxhq/sbx.
+on:
+  push:
+    tags: ["app-v*"]
+
+jobs:
+  deploy-production:
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      checks: read
+      id-token: write
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      # Production only takes a revision that passed `check` on `main` and that staging already runs.
+      - name: Check that staging deployed this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for job in check deploy-staging; do
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$job" --jq '.check_runs[0].conclusion // "missing"')
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::$job is $conclusion for $GITHUB_SHA; tag a commit of main that staging deployed."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Find production's Infisical project
+        id: configuration
+        run: jq -r '"project=\(.productionDeployProjectId)", "domain=\(.domain)", "identity=\(.productionDeployIdentityId)"' .infisical.json >> "$GITHUB_OUTPUT"
+      # Production's variables live in a project of their own, which only this environment's OIDC
+      # token reaches; staging's identity can't read them.
+      - name: Read production's variables from Infisical
+        uses: Infisical/secrets-action@v1.0.18
+        with:
+          method: oidc
+          identity-id: ${{ steps.configuration.outputs.identity }}
+          project-id: ${{ steps.configuration.outputs.project }}
+          domain: ${{ steps.configuration.outputs.domain }}
+          env-slug: prod
+      - name: Migrate the database
+        working-directory: apps/server
+        run: |
+          : "${SBX_DATABASE_URL:?Missing the production database URL}"
+          bun --no-env-file src/database/initialize.ts
+      - name: Deploy production with Alchemy
+        working-directory: deploy/cloudflare
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing the production deploy token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing the production account id}"
+          bun run deploy --stage production --yes
+      # A new custom domain answers only once Cloudflare has issued its certificate, which took over
+      # a minute on the first deploy.
+      - name: Check the deployed app
+        run: |
+          curl --retry 30 --retry-all-errors --retry-delay 10 --max-time 60 -fsS "$BETTER_AUTH_URL/health" | jq -e '.database == "ok"'
+          curl -fsS "$BETTER_AUTH_URL/api/auth/ok" | jq -e '.ok == true'
+          curl -fsS "$BETTER_AUTH_URL/sign-in" | grep -q 'id="root"'

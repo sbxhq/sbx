@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sbx — Branch your environment, not just your code</title>
+    <meta
+      name="description"
+      content="sbx builds your repository once and gives every cloud agent, pull request and person a running copy of the app, with its own database, secrets and preview link."
+    />
+    <link rel="canonical" href="https://getsbx.com/" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta property="og:title" content="sbx — Branch your environment, not just your code" />
+    <meta
+      property="og:description"
+      content="A full running copy of your app for every cloud agent."
+    />
+    <meta property="og:url" content="https://getsbx.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="sbx" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://getsbx.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="sbx: Branch your environment, not just your code" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#fdfdfd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
+    <link rel="alternate" type="text/markdown" href="/index.md" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://getsbx.com/#organization",
+            "name": "sbx",
+            "url": "https://getsbx.com/",
+            "logo": "https://getsbx.com/icon-512.png",
+            "email": "support@getsbx.com",
+            "sameAs": ["https://github.com/sbxhq/sbx"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://getsbx.com/#website",
+            "name": "sbx",
+            "url": "https://getsbx.com/",
+            "publisher": { "@id": "https://getsbx.com/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "sbx",
+            "url": "https://getsbx.com/",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Web, macOS, Linux",
+            "description": "sbx builds your repository once and gives every cloud agent, pull request and person a running copy of the app, with its own database, secrets and preview link.",
+            "publisher": { "@id": "https://getsbx.com/#organization" },
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "Free",
+                "price": "0",
+                "priceCurrency": "USD",
+                "url": "https://getsbx.com/#pricing"
+              },
+              {
+                "@type": "Offer",
+                "name": "Pro",
+                "price": "7.99",
+                "priceCurrency": "USD",
+                "url": "https://getsbx.com/#pricing"
+              },
+              {
+                "@type": "Offer",
+                "name": "Team",
+                "price": "12.99",
+                "priceCurrency": "USD",
+                "url": "https://getsbx.com/#pricing"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script>
+      if (matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.add("dark");
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

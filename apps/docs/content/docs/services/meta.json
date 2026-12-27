@@ -1,0 +1,20 @@
+{
+  "title": "Services",
+  "pages": [
+    "index",
+    "neon",
+    "planetscale",
+    "supabase",
+    "turso",
+    "d1",
+    "upstash",
+    "r2",
+    "opensearch",
+    "meilisearch",
+    "turbopuffer",
+    "tinybird",
+    "openrouter",
+    "infisical",
+    "doppler"
+  ]
+}

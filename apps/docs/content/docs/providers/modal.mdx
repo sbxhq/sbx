@@ -1,0 +1,49 @@
+---
+title: Modal
+description: Connect Modal to sbx, how its pause works, and running as root.
+---
+
+| Pause keeps         | After a resume   | Events           | You are |
+| ------------------- | ---------------- | ---------------- | ------- |
+| Memory, in a new VM | App starts again | None, sbx checks | `root`  |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Get a token
+
+At [modal.com/settings/tokens](https://modal.com/settings/tokens), create a token. Modal shows a **Token ID** and a **Token secret**.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Modal, paste both parts and click **Connect Modal**.
+
+<Screenshot
+  name="connect-modal"
+  alt="The Connect Modal dialog, asking for a token ID and a token secret."
+/>
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on Modal. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- Modal can't pause in place. A pause snapshots memory and ends the VM, and a resume restores it into a new VM without your app's processes, so sbx runs `setup` again and starts them.
+- Resumes are the slowest here: 13 to 33 seconds to a working preview in our tests.
+- You are `root`, since Modal blocks `sudo` for other users. `HOME` is still `/home/user`, and your checkout is in `/home/user/<repository>`, but a plain shell starts in `/root`.
+- Modal ends a sandbox after 24 hours. sbx's idle pause comes long before.
+- All your team's sandboxes are in one Modal App named `sbx`.
+
+</Callout>

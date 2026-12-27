@@ -1,0 +1,55 @@
+---
+title: Overview
+description: Work in an sbx sandbox from T3 Code, Claude, Codex, VS Code, Cursor, Zed or a terminal agent.
+---
+
+Every sandbox is an SSH host. Apps on your machine work in it over SSH, with your checkout and the running app.
+
+<RemoteAccess />
+
+## Set up SSH once
+
+<Steps>
+<Step>
+
+### Sign in with the CLI
+
+```sh
+sbx login https://app.getsbx.com
+```
+
+</Step>
+<Step>
+
+### Add your sandboxes to SSH
+
+`sbx sandbox create` adds each sandbox it starts to `~/.ssh/config`, like `web-fix-login-qqmrdj.sbx`. For sandboxes started on the web, run:
+
+```sh
+sbx ssh-config
+```
+
+</Step>
+</Steps>
+
+## Apps
+
+| App                                             | Open a sandbox                   |
+| ----------------------------------------------- | -------------------------------- |
+| [T3 Code](/docs/remote-access/t3-code)          | Add an SSH environment           |
+| [Claude desktop](/docs/remote-access/claude)    | `sbx open <sandbox> --in claude` |
+| [Codex](/docs/remote-access/codex)              | Add an SSH connection            |
+| [VS Code](/docs/remote-access/vscode)           | `sbx open <sandbox> --in code`   |
+| [Cursor](/docs/remote-access/cursor)            | `sbx open <sandbox> --in cursor` |
+| [Zed](/docs/remote-access/zed)                  | `sbx open <sandbox> --in zed`    |
+| [Terminal agents](/docs/remote-access/terminal) | `sbx open <sandbox>`             |
+
+Any other app that speaks SSH works with the sandbox's host.
+
+<Callout title="Good to know">
+
+- Only the person who started a sandbox can get in.
+- Connecting wakes a paused sandbox.
+- An open connection that sends nothing doesn't keep a sandbox awake. See [Idle pause](/docs/sandboxes#idle-pause).
+
+</Callout>
