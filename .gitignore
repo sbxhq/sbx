@@ -13,9 +13,8 @@ deploy/infisical-admin.env
 # Amp orb portals, written by amp orb services
 .amp/portals/*
 
-# Tracked here but never public: Effect's source (a subtree for agents to read) and Interface
-# Craft's skills (a members' copy). Ignoring a tracked file changes nothing in this repository;
-# in sbxhq/sbx, which syncs from it without them, it keeps them out.
+# Kept on your machine, never committed: Effect's source for agents to read (`bun run effect:source`)
+# and Interface Craft's skills (a members' copy).
 .repos/
 .claude/skills/interface-craft/
 .claude/skills/link-previews/

@@ -221,15 +221,15 @@ action, logging in through GitHub's OIDC token as the identity `.infisical.json`
 
 Production deploys a tag: `app-v<version>` on a commit of `main` that staging already runs, with
 `git tag app-v0.1.0 <commit> && git push origin app-v0.1.0`, which starts
-`.github/workflows/deploy-production.yml`. Pushing the tag is the approval. The repository's
-`production` environment only takes `app-v*` tags, and the job refuses a commit whose `check` and
+`.github/workflows/deploy-production.yml`. The repository's `production` environment only takes
+`app-v*` tags and waits for the owner to approve the deployment in GitHub, and the job refuses a commit whose `check` and
 `deploy-staging` didn't succeed. It runs the same steps as staging with `--stage production`,
 reading `sbx-deploy-prod`'s `prod` environment as `productionDeployIdentityId`. A deploy makes no
 GitHub release, so it never runs `release-cli` (which builds only `cli-v*` releases) or becomes
 the repository's Latest release; `v*` tags in `sbxhq/sbx` are the old sbx's. To roll back, push a
 new tag on an older commit of `main`, or revert on `main` and tag the revert once staging took it.
 
-Each deploy identity trusts only its own environment of both repositories, by GitHub's immutable
+Each deploy identity trusts only its own environment of `sbxhq/sbx`, by GitHub's immutable
 subject (`repo:<owner>@<id>/<repo>@<id>:environment:<name>`).
 
 ## The landing page

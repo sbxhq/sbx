@@ -20,7 +20,7 @@ import {
 const path = (relative: string) => Url.fileURLToPath(new URL(`../../${relative}`, import.meta.url));
 
 const root = readManifest(path("package.json"));
-const effectSubtreeManifest = path(".repos/effect/packages/effect/package.json");
+const effectSourceManifest = path(".repos/effect/packages/effect/package.json");
 const catalog = root.workspaces?.catalog ?? {};
 
 const isDistilled = (name: string) => name.startsWith("@distilled.cloud/");
@@ -50,12 +50,12 @@ describe("dependency catalog", () => {
     expect(offVersion(catalog, isDistilled, version)).toEqual([]);
   });
 
-  // sbxhq/sbx, the public copy of this repository, leaves the subtree out, so there is nothing to
-  // compare with; here it is tracked and the check always runs.
-  it.skipIf(!Fs.existsSync(effectSubtreeManifest))(
-    "Effect and its packages are at the version of the .repos/effect subtree",
+  // The clone is gitignored (`bun run effect:source` makes it), so CI and a fresh checkout have
+  // nothing to compare with.
+  it.skipIf(!Fs.existsSync(effectSourceManifest))(
+    "Effect and its packages are at the version of the .repos/effect clone",
     () => {
-      const version = readManifest(effectSubtreeManifest).version;
+      const version = readManifest(effectSourceManifest).version;
       expect(offVersion(catalog, isEffect, version ?? "")).toEqual([]);
       expect(offVersion(root.overrides ?? {}, isEffect, version ?? "")).toEqual([]);
     },

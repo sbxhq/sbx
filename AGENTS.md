@@ -34,10 +34,9 @@ Every pull request shows its change, not only describes it:
 - **A change to the web app** has screenshots of each screen and state it touches (empty,
   filled, error, dialog open), taken from the running app at `deviceScaleFactor: 2`, light
   and dark. They go in the pull request description; push the images to the `pr-assets`
-  branch (`pr-assets/<branch>/<name>.png`) and link them, so none land on `main`. The
-  repository is private, so link
-  `https://github.com/Batuhan1999/sbx-next/blob/pr-assets/pr-assets/<branch>/<name>.png?raw=true`,
-  which GitHub loads with the reader's session; a `raw.githubusercontent.com` link shows nothing. Run
+  branch (`pr-assets/<branch>/<name>.png`) and link them, so none land on `main`:
+  `https://github.com/sbxhq/sbx/blob/pr-assets/pr-assets/<branch>/<name>.png?raw=true`. A
+  contributor without push access drags the images into the description instead. Run
   `interface-craft`'s Design Critique on those screenshots and fix what it finds before
   opening the pull request; the description says what it found and what changed.
 - **A change to the architecture** (a new feature folder, table, service, workflow, provider,
@@ -56,11 +55,10 @@ and follow the links in the file when required. If you need to learn more about
 particular Effect APIs and concepts that the guide doesn't cover, search the source in
 `node_modules/effect/src`.
 
-The whole Effect repository, at the exact version we install, is in `.repos/effect` (a git
-subtree): read `LLMS.md`, `ai-docs/` and `packages/*/src` there to see how Effect itself is
-written, and follow those patterns. Never edit it. When the `effect` version in the catalog
-changes, move the subtree to the same tag:
-`git subtree pull --prefix=.repos/effect https://github.com/Effect-TS/effect effect@<version> --squash`.
+The whole Effect repository, at the exact version we install, goes in `.repos/effect`:
+`bun run effect:source` clones it (gitignored, so it is never committed) and replaces it when the
+catalog's `effect` version changes. Read `LLMS.md`, `ai-docs/` and `packages/*/src` there to see
+how Effect itself is written, and follow those patterns. Never edit it.
 
 Never write an Effect API from memory; check it exists.
 
@@ -891,7 +889,8 @@ and Better Auth's `better-auth-best-practices`, `better-auth-email-and-password`
 `better-auth-organization`, `better-auth-security`. Use the one for the library you touch.
 
 For the web app's interface, `.claude/skills/` also holds Interface Craft's skills (installed from
-`@interfacecraft/install`, a members' copy: keep the repository private): `interface-craft`
+`@interfacecraft/install`, a members' copy that `.gitignore` keeps out of the repository: install
+it yourself if you are a member, and never commit it): `interface-craft`
 (Storyboard Animation, DialKit, DialKit Timeline, Design Critique) and `link-previews`. Use
 `interface-craft` whenever you build or change a screen in `apps/web` or `packages/ui`: write
 multi-stage animations as storyboards. Its guidance yields to the rules above (shadcn

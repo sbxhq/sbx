@@ -130,7 +130,8 @@
     "test": "vp test run",
     "dev": "bun scripts/configuration.ts dev -- bun run --filter '@sbx/cloudflare' --filter '@sbx/web' dev",
     "infra:up": "bun scripts/infra-up.ts",
-    "github:app": "bun scripts/github-app.ts"
+    "github:app": "bun scripts/github-app.ts",
+    "effect:source": "bun scripts/effect-source.ts"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",

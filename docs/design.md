@@ -5529,11 +5529,11 @@ SaaS-style (owner, 2026-11-20), built on **[Better Auth](https://www.better-auth
 
 ## Where it is built
 
-The private GitHub repository `Batuhan1999/sbx-next`, checked out at
-`~/Documents/Dev/sbx-next`. Every change goes through a pull request the owner reviews.
-The old repository, now `sbxhq/sbx` (GitHub redirects `Batuhan1999/sbx`), stays as it is and
-only gets fixes the live instance needs. At cutover this tree replaces its `main` in one PR, so
-its URL, issues and release channel stay; the live box then moves as planned (settings script).
+The public GitHub repository `sbxhq/sbx` (GitHub redirects `Batuhan1999/sbx`). Every change
+goes through a pull request the owner reviews. The rewrite was built in the private
+`Batuhan1999/sbx-next`, now archived, and replaced this repository's `main` in one pull request
+(#75), so its URL, issues and release channel stayed. A push to `main` deploys staging, and an
+`app-v*` tag deploys production after the owner approves it.
 
 The CLI looks for its releases in `sbxhq/sbx` (`CLI_RELEASES_REPOSITORY`), by their `cli-v`
 tags, so the old `v0.1.x` releases there never match.
