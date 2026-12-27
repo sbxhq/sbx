@@ -3797,7 +3797,8 @@ repository is public, so it needs no `gh`:
 ### Which sbx this is, and updating it
 
 Every compiled `sbx` carries what it was built from, stamped in by `bun build --define`: a release
-(`.github/workflows/release-cli.yml`) its tag and commit, a checkout's build
+(`.github/workflows/release-cli.yml`, run by pushing a `cli-v*` tag, which publishes the
+release with its binaries) its tag and commit, a checkout's build
 (`bun run --filter @sbx/cli build`) its commit. `sbx --version` prints `sbx v0.1.0 (8655c78)` for a
 release, `(8655c78, local build)` for a checkout's and `(dev)` when Bun runs the source, so two builds
 of one `package.json` version no longer look alike.
