@@ -67,3 +67,16 @@ export const memberRemovalRefusalOf = (memberRemoval: {
   }
   return null;
 };
+
+/**
+ * Why the person can't hand the team to this member, or null when they can: only an owner hands it
+ * over, to someone else in it, so the team gets an owner as it loses one.
+ */
+export const ownershipTransferRefusalOf = (ownershipTransfer: {
+  readonly self: boolean;
+  readonly newOwnerInTeam: boolean;
+}) => {
+  if (ownershipTransfer.self) return "You're its owner already.";
+  if (!ownershipTransfer.newOwnerInTeam) return "They aren't in this team any more.";
+  return null;
+};

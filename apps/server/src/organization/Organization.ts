@@ -8,6 +8,7 @@ import {
   OrganizationNotFound,
   type OwnershipTransfer,
   OwnershipTransferRefused,
+  ownershipTransferRefusalOf,
   type OrganizationId,
   type OrganizationRole,
   planRenews,
@@ -242,14 +243,13 @@ export class Organization extends Context.Service<Organization>()(
               action: "manageOwners",
             });
           }
-          if (ownershipTransfer.userId === userId) {
-            return yield* new OwnershipTransferRefused({ message: "You're its owner already." });
-          }
-          if (!memberRoles.some((memberRole) => memberRole.userId === ownershipTransfer.userId)) {
-            return yield* new OwnershipTransferRefused({
-              message: "They aren't in this team any more.",
-            });
-          }
+          const refusal = ownershipTransferRefusalOf({
+            self: ownershipTransfer.userId === userId,
+            newOwnerInTeam: memberRoles.some(
+              (memberRole) => memberRole.userId === ownershipTransfer.userId,
+            ),
+          });
+          if (refusal !== null) return yield* new OwnershipTransferRefused({ message: refusal });
           yield* authStore.setRole(organizationId, ownershipTransfer.userId, "owner");
           yield* authStore.setRole(organizationId, userId, "admin");
         }).pipe(outbox.withTransaction);

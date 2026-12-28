@@ -1,3 +1,4 @@
+export * from "./account/accountDeletion.ts";
 export * from "./account/AccountApi.ts";
 export * from "./account/cli.ts";
 export * from "./account/errors.ts";

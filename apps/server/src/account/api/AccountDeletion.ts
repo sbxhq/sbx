@@ -1,9 +1,9 @@
 import {
   AccountDeletionLinkInvalid,
   AccountDeletionRefused,
+  accountDeletionRefusalOf,
   type CurrentUser,
-  PLAN_NAMES,
-  planRenews,
+  paidPlanRefusalOf,
   type UserId,
 } from "@sbx/contract";
 import * as Context from "effect/Context";
@@ -42,18 +42,19 @@ export class AccountDeletion extends Context.Service<AccountDeletion>()(
         const personalOrganizationIds = memberOf
           .filter((organization) => organization.personal)
           .map((organization) => organization.id);
-        let paidPlanRefusal: string | null = null;
-        for (const organizationId of personalOrganizationIds) {
-          const subscription = yield* billingPlan.currentSubscription(organizationId);
-          if (subscription === null || !planRenews(subscription)) continue;
-          paidPlanRefusal = `Your personal organization still pays for ${PLAN_NAMES[subscription.plan]}. Cancel it under Plan and billing first; you can delete your account right after.`;
-        }
-        return { teams, personalOrganizationIds, paidPlanRefusal };
+        const personalPlans = yield* Effect.forEach(personalOrganizationIds, (organizationId) =>
+          billingPlan.currentSubscription(organizationId),
+        );
+        return {
+          teams,
+          personalOrganizationIds,
+          personalPlans: personalPlans.filter((personalPlan) => personalPlan !== null),
+        };
       });
 
       const check = Effect.fn("AccountDeletion.check")(function* (userId: UserId) {
-        const { teams, paidPlanRefusal } = yield* planFor(userId);
-        return { teams, refusal: paidPlanRefusal };
+        const { teams, personalPlans } = yield* planFor(userId);
+        return { teams, refusal: paidPlanRefusalOf(personalPlans) };
       });
 
       /**
@@ -70,15 +71,12 @@ export class AccountDeletion extends Context.Service<AccountDeletion>()(
             "This link has expired or was already used. Ask for a new one under Settings, in Profile.",
         });
         if ((yield* auth.deletionTokenOwner(token)) !== userId) return yield* invalidLink;
-        const { teams, personalOrganizationIds, paidPlanRefusal } = yield* planFor(userId);
-        if (teams.length > 0) {
-          return yield* new AccountDeletionRefused({
-            message: `You are still in ${teams.map((team) => team.name).join(", ")}. Leave each team first, or delete the ones you are the last member of.`,
-          });
-        }
-        if (paidPlanRefusal !== null) {
-          return yield* new AccountDeletionRefused({ message: paidPlanRefusal });
-        }
+        const { teams, personalOrganizationIds, personalPlans } = yield* planFor(userId);
+        const refusal = accountDeletionRefusalOf({
+          teamNames: teams.map((team) => team.name),
+          personalPlans,
+        });
+        if (refusal !== null) return yield* new AccountDeletionRefused({ message: refusal });
         // Their controllers stop now; the rows would otherwise go with the user, keys left behind.
         yield* agentAccount.removeAccountsOf({ userId });
         yield* Effect.forEach(personalOrganizationIds, organizationDeletionRequest.request, {
