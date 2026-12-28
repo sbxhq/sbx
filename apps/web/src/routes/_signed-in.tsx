@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_signed-in")({
       context.queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
     }
-    identifyAnalyticsUser(session.data.user.id);
+    identifyAnalyticsUser(session.data.user);
     return { session: session.data };
   },
   // What the sidebar shows, read while the page's code loads. Billing is read for everyone, so

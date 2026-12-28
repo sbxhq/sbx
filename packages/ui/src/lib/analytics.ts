@@ -57,7 +57,12 @@ const withoutSecrets = (event: CaptureResult | null) => {
 };
 
 let posthog: Promise<PostHog> | undefined;
-let signedInUserId: string | undefined;
+/** Who is signed in: PostHog keys a person by the id, which never changes, and shows their email. */
+type AnalyticsUser = { readonly id: string; readonly email: string; readonly name: string };
+let signedInUser: AnalyticsUser | undefined;
+
+const identify = (postHog: PostHog, analyticsUser: AnalyticsUser) =>
+  postHog.identify(analyticsUser.id, { email: analyticsUser.email, name: analyticsUser.name });
 
 /** PostHog's script is fetched only once someone accepts, so nothing of it runs before. */
 const startPostHog = () => {
@@ -77,7 +82,7 @@ const startPostHog = () => {
       mask_personal_data_properties: true,
       custom_personal_data_properties: SECRET_PARAMETERS,
     });
-    if (signedInUserId !== undefined) module.posthog.identify(signedInUserId);
+    if (signedInUser !== undefined) identify(module.posthog, signedInUser);
     return module.posthog;
   });
 };
@@ -113,13 +118,13 @@ export const answerConsent = (consentAnswer: ConsentAnswer) => {
   });
 };
 
-export const identifyAnalyticsUser = (userId: string) => {
-  signedInUserId = userId;
-  void posthog?.then((client) => client.identify(userId));
+export const identifyAnalyticsUser = (analyticsUser: AnalyticsUser) => {
+  signedInUser = analyticsUser;
+  void posthog?.then((client) => identify(client, analyticsUser));
 };
 
 export const forgetAnalyticsUser = () => {
-  signedInUserId = undefined;
+  signedInUser = undefined;
   void posthog?.then((client) => client.reset());
 };
 
