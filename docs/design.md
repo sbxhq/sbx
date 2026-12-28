@@ -5047,10 +5047,10 @@ person's own coding agent (`sbx recipe prompt`), on every plan and without a lim
 its own subscription; joining a team costs the person nothing. An Enterprise plan (several teams on
 one bill, SSO) comes later.
 
-A person's own organization starts on a 14-day Pro trial without a card, as a Polar subscription:
+A person's own organization starts on a 7-day Pro trial without a card, as a Polar subscription:
 the Pro product's trial is set in Polar with "Require credit card up front" off. Creating the
 personal organization queues a `BillingTrial` job (the hourly reconcile queues one for every
-personal organization younger than 14 days without a subscription, in case it wasn't). The job
+personal organization younger than 7 days without a subscription, in case it wasn't). The job
 makes the Polar customer and calls Create Subscription on Pro, which Polar allows for a paid product
 without a card from API version 2027-01, the version sbx sends on every call; Polar refuses a customer who
 had a trial before. The subscription is `trialing` and recorded like any other. When it ends without

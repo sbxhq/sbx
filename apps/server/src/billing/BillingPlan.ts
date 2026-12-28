@@ -35,7 +35,7 @@ const FEATURE_NAMES: { readonly [Feature in PlanFeature]: string } = {
  * How long after it is made a personal organization can still start its trial: the trial's own
  * length is the Pro product's, set in Polar.
  */
-const TRIAL_WINDOW_DAYS = 14;
+const TRIAL_WINDOW_DAYS = 7;
 
 const plural = (count: number, one: string, many: string) => {
   if (count === 1) return `${count} ${one}`;

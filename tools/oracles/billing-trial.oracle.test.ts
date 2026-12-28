@@ -6,26 +6,26 @@
  *
  * ```ts
  * startTrial(personal, made 3 days ago, no subscription) // → Polar asked for Pro by the month; the row Pro, trialing
- * startTrial(personal, made 14 days ago)                // → nothing asked: the trial window has passed
+ * startTrial(personal, made 7 days ago)                // → nothing asked: the trial window has passed
  * startTrial(team)                                      // → nothing asked: a team is bought, never trialed
  * startTrial(personal) while Polar lists the trial late  // → fails, and its retry records the trial
  * queueTrial(personal)                                   // → one BillingTrial job in billing:<id>, keyed by the organization
  * ```
  *
- * A personal organization made 13 days and 23 hours ago still gets its trial; one made exactly 14
+ * A personal organization made 6 days and 23 hours ago still gets its trial; one made exactly 7
  * days ago doesn't. And when Polar has made the trial but its customer state doesn't list it yet,
  * does the job record Free and stop, or fail so that it runs again?
  *
- * Three parts decide it. The window is the 14 days after the personal organization was made. The
+ * Three parts decide it. The window is the 7 days after the personal organization was made. The
  * offer is Pro by the month while Polar sells it (an archived product is no offer). Polar's answer
  * is the trial it made, a refusal because the customer had one or has a subscription, or a trial
  * its customer state lists only later.
  *
  * For every organization, moment and Polar answer, the job asks Polar for a Pro subscription by the
- * month exactly when the organization is personal, younger than 14 days, has no recorded
+ * month exactly when the organization is personal, younger than 7 days, has no recorded
  * subscription and Pro by the month is on sale, and makes the Polar customer first exactly when
  * Polar has none (design.md, Billing: "the hourly reconcile queues one for every personal
- * organization younger than 14 days without a subscription … The job makes the Polar customer and
+ * organization younger than 7 days without a subscription … The job makes the Polar customer and
  * calls Create Subscription on Pro"). For every such job, afterwards the row is what Polar's state
  * then says; a trial Polar made but doesn't list yet fails the job, and its retry, which Polar
  * refuses, records the trial (BillingPlan.ts, startTrial: "Polar refuses a customer who had a trial,
@@ -36,7 +36,7 @@
  * The model reads the plan alone. The driver runs the real `BillingPlan` and `Polar` on a test clock
  * at the history's moment, with Polar faked at its HTTP API: it records each call, answers as the
  * history says, refuses a trial to a customer with a subscription, and lists a made trial at once or
- * only on the retry. Histories vary the kind, the age in hours (concentrated at 14 days), a recorded
+ * only on the retry. Histories vary the kind, the age in hours (concentrated at 7 days), a recorded
  * subscription, the Polar customer, whether Pro by the month is on sale and Polar's answer.
  *
  * Limits: which organizations the reconcile sends the job for is `AuthStore`'s query and
@@ -62,7 +62,7 @@ import {
   type TrialAnswer,
 } from "./billing-harness.ts";
 
-const WINDOW_HOURS = 14 * 24;
+const WINDOW_HOURS = 7 * 24;
 
 const historyArbitrary = fc.record({
   kind: fc.constantFrom("personal", "team"),
@@ -266,7 +266,7 @@ const reachedStates = (trialHistory: TrialHistory) => {
   if (asksPolar(trialHistory)) states.push("a trial asked for");
   if (asksPolar(trialHistory) && before === null) states.push("a customer made first");
   if (trialHistory.kind === "personal" && trialHistory.createdHoursAgo === WINDOW_HOURS) {
-    states.push("exactly 14 days old");
+    states.push("exactly 7 days old");
   }
   if (trialHistory.kind === "personal" && trialHistory.createdHoursAgo === WINDOW_HOURS - 1) {
     states.push("the window's last hour");
@@ -299,7 +299,7 @@ const reachedStates = (trialHistory: TrialHistory) => {
 const ALL_STATES = [
   "a trial asked for",
   "a customer made first",
-  "exactly 14 days old",
+  "exactly 7 days old",
   "the window's last hour",
   "a young team",
   "already subscribed",
@@ -328,8 +328,8 @@ const constructed = [
     }),
   },
   {
-    name: "exactly 14 days old",
-    enters: ["exactly 14 days old"],
+    name: "exactly 7 days old",
+    enters: ["exactly 7 days old"],
     build: (trialHistory: TrialHistory): TrialHistory => ({
       ...asked(trialHistory),
       createdHoursAgo: WINDOW_HOURS,
@@ -421,9 +421,9 @@ oracleProperty({
   owns: OWNS,
   law: {
     statement:
-      "For every organization, moment and Polar customer, the trial job asks Polar for a Pro subscription by the month exactly when the organization is personal, younger than 14 days, has no recorded subscription, and Pro by the month is on sale; and it makes the Polar customer first exactly when Polar has none.",
+      "For every organization, moment and Polar customer, the trial job asks Polar for a Pro subscription by the month exactly when the organization is personal, younger than 7 days, has no recorded subscription, and Pro by the month is on sale; and it makes the Polar customer first exactly when Polar has none.",
     authority:
-      "docs/design.md, Billing: 'A person's own organization starts on a 14-day Pro trial without a card'; 'the hourly reconcile queues one for every personal organization younger than 14 days without a subscription'; 'The job makes the Polar customer and calls Create Subscription on Pro'; 'A team has no trial, since it is bought'. BillingPlan.ts, startTrial: 'Pro without a card … for a personal organization in its trial window that has none'; TRIAL_WINDOW_DAYS = 14.",
+      "docs/design.md, Billing: 'A person's own organization starts on a 7-day Pro trial without a card'; 'the hourly reconcile queues one for every personal organization younger than 7 days without a subscription'; 'The job makes the Polar customer and calls Create Subscription on Pro'; 'A team has no trial, since it is bought'. BillingPlan.ts, startTrial: 'Pro without a card … for a personal organization in its trial window that has none'; TRIAL_WINDOW_DAYS = 7.",
     limits:
       "Which monthly Pro product is chosen among several on sale is not varied: there is one.",
   },

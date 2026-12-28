@@ -53,7 +53,7 @@ or run inside a sandbox as a self-hosted runner of their vendor.
 
 ### Hosted, at getsbx.com
 
-1. Sign up at [getsbx.com](https://getsbx.com) and try Pro free for 14 days, no card needed.
+1. Sign up at [getsbx.com](https://getsbx.com) and try Pro free for 7 days, no card needed.
 2. Follow **Get started**: connect a provider with its API key, add a repository from GitHub, and
    copy the prompt it gives you into your coding agent in a checkout of that repository. The agent
    installs the CLI, writes the recipe, saves it and starts your first sandbox.

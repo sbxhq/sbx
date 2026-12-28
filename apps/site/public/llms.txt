@@ -14,7 +14,7 @@ What a sandbox has:
 
 Idle sandboxes pause and wake up when you come back. On Pro and Team, every pull request gets a sandbox, with its preview link in a comment. Any coding agent that can use a terminal or SSH works in a sandbox, such as Claude Code and Amp.
 
-Plans: Free ($0, no time limit), Pro ($7.99 a month) and Team ($12.99 a month, 3 seats, then $5 each). Pro and Team start with a 14-day trial. Compute is billed by your own provider.
+Plans: Free ($0, no time limit), Pro ($7.99 a month) and Team ($12.99 a month, 3 seats, then $5 each). Pro and Team start with a 7-day trial. Compute is billed by your own provider.
 
 ## Product
 

@@ -377,12 +377,12 @@ const customerStateJson = (
   active_meters: [],
 });
 
-/** A trial as Polar makes it: Pro by the month, trialing for 14 days. */
+/** A trial as Polar makes it: Pro by the month, trialing for 7 days. */
 export const TRIAL_SUBSCRIPTION: SubscriptionSpec = {
   productId: "product-pro-month",
   status: "trialing",
   seats: null,
-  periodEndDays: 14,
+  periodEndDays: 7,
   cancelAtPeriodEnd: false,
   namesTeam: false,
 };
