@@ -14,12 +14,14 @@ import { ChevronLeftIcon } from "lucide-react";
 import { useAllows } from "../account/use-allows.ts";
 import { useCurrentAccount } from "../account/use-current-account.ts";
 import { PERSONAL_SECTIONS, type SettingsEntry, TEAM_SECTIONS } from "./settings-sections.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * Settings take the sidebar over, as in Linear: one way back on top, the team's sections, then
  * yours. Billing shows only to who manages it, People only in a team.
  */
 export function SettingsSidebar() {
+  const slug = useSlug();
   const currentAccount = useCurrentAccount();
   const billing = useAllows("manageBilling");
   const { section } = useParams({ strict: false });
@@ -60,7 +62,10 @@ export function SettingsSidebar() {
                     <SidebarMenuButton
                       isActive={settingsEntry.section === section}
                       render={
-                        <Link to="/settings/$section" params={{ section: settingsEntry.section }} />
+                        <Link
+                          to="/$slug/settings/$section"
+                          params={{ slug, section: settingsEntry.section }}
+                        />
                       }
                     >
                       <settingsEntry.icon aria-hidden="true" />

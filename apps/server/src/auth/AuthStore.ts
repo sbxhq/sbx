@@ -1,10 +1,22 @@
-import { type InvitationId, newId, type OrganizationId, UserId } from "@sbx/contract";
+import {
+  type InvitationId,
+  MAX_SLUG_ATTEMPTS,
+  newId,
+  type OrganizationId,
+  OrganizationSlugTaken,
+  SLUG_SUFFIXES,
+  slugCandidateOf,
+  teamSlugBaseOf,
+  UserId,
+} from "@sbx/contract";
 import { and, asc, count, desc, eq, gt } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { SqlClient } from "effect/sql/SqlClient";
 
@@ -25,6 +37,7 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
         .select({
           id: organizations.id,
           name: organizations.name,
+          slug: organizations.slug,
           personal: organizations.personal,
         })
         .from(members)
@@ -145,18 +158,37 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
           .from(users)
           .where(eq(users.id, team.ownerUserId));
         if (owner === undefined) return false;
-        const created = yield* database
-          .insert(organizations)
-          .values({
-            id: team.organizationId,
-            name: team.name,
-            slug: team.organizationId,
-            personal: false,
-            createdAt,
-          })
-          .onConflictDoNothing()
-          .returning({ id: organizations.id });
-        if (created.length === 0) return true;
+        const exists = database
+          .select({ id: organizations.id })
+          .from(organizations)
+          .where(eq(organizations.id, team.organizationId))
+          .pipe(Effect.map((existingTeams) => existingTeams.length > 0));
+        if (yield* exists) return true;
+        const slugBase = teamSlugBaseOf(team.name);
+        // A row that conflicts is skipped: one with this id is a sync that got here first, and a
+        // taken slug gets another suffix on the next try.
+        for (let attempt = 0; attempt <= MAX_SLUG_ATTEMPTS; attempt += 1) {
+          const created = yield* database
+            .insert(organizations)
+            .values({
+              id: team.organizationId,
+              name: team.name,
+              slug: slugCandidateOf(
+                slugBase,
+                attempt,
+                yield* Random.nextIntBetween(0, SLUG_SUFFIXES, { halfOpen: true }),
+              ),
+              personal: false,
+              createdAt,
+            })
+            .onConflictDoNothing()
+            .returning({ id: organizations.id });
+          if (created.length > 0) break;
+          if (yield* exists) return true;
+          if (attempt === MAX_SLUG_ATTEMPTS) {
+            return yield* Effect.die(new Error(`No free slug for ${slugBase}.`));
+          }
+        }
         yield* database.insert(members).values({
           id: newId("member"),
           organizationId: team.organizationId,
@@ -168,7 +200,34 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
       }).pipe(client.withTransaction, Effect.orDie);
     });
 
+    /**
+     * Fails when another organization has the slug; the same slug again changes nothing. The
+     * unique index decides, so two organizations taking one slug at once can't both have it: the
+     * update that loses fails, and the slug's holder says why.
+     */
+    const changeSlug = Effect.fn("AuthStore.changeSlug")(function* (
+      organizationId: OrganizationId,
+      slug: string,
+    ) {
+      const slugUpdate = yield* database
+        .update(organizations)
+        .set({ slug })
+        .where(eq(organizations.id, organizationId))
+        .pipe(Effect.result);
+      if (Result.isSuccess(slugUpdate)) return;
+      const [holder] = yield* database
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.slug, slug))
+        .pipe(Effect.orDie);
+      if (holder !== undefined && holder.id !== organizationId) {
+        return yield* new OrganizationSlugTaken({ message: `${slug} is taken. Try another.` });
+      }
+      return yield* Effect.die(slugUpdate.failure);
+    });
+
     return {
+      changeSlug,
       organizationsOf,
       pendingInvitation,
       lockOrganization,

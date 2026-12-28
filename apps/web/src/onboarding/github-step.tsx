@@ -7,6 +7,7 @@ import { CheckIcon } from "lucide-react";
 import { useGitHubApp } from "../account/use-github-app.ts";
 import { useLinkGitHub } from "../account/use-link-github.ts";
 import { useLinkedGitHubAccount } from "../account/use-linked-github-account.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 import { githubInstallUrl } from "../repositories/github-install-url.ts";
 import { githubRepositoriesQuery } from "../repositories/repository-picker.tsx";
 import { GitHubMark } from "../shared/github-mark.tsx";
@@ -20,9 +21,10 @@ import { SkeletonRows } from "../shared/skeleton-rows.tsx";
  * back to Get started.
  */
 export function GitHubStep() {
+  const slug = useSlug();
   const githubApp = useGitHubApp();
   const linked = useLinkedGitHubAccount(true);
-  const linkGitHub = useLinkGitHub("/get-started");
+  const linkGitHub = useLinkGitHub(`/${slug}/get-started`);
   const reached = useQuery({ ...githubRepositoriesQuery(""), enabled: Boolean(linked.data) });
   const installed = reached.data?.some((match) => match.installationId !== null) === true;
   let appLine = "Not installed";
@@ -72,7 +74,7 @@ export function GitHubStep() {
             variant="outline"
             disabled={!linked.data}
             nativeButton={false}
-            render={<a href={githubInstallUrl(githubApp.data.slug, "/get-started")} />}
+            render={<a href={githubInstallUrl(githubApp.data.slug, `/${slug}/get-started`)} />}
           >
             Install
           </Button>

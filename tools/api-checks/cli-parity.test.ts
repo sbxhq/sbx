@@ -27,6 +27,10 @@ const WEB_ONLY = new Map([
     "invitation.preview",
     "inviting people stays in the web app (AGENTS.md); the invitation email's link opens it",
   ],
+  [
+    "organization.changeSlug",
+    "changing an organization's slug is a one-off step, in Settings → General",
+  ],
   ["process.list", "sbx logs lists a sandbox's processes over SSH, from process-compose"],
   ["repository.get", "the CLI finds a repository by name in repository.list"],
   ["repository.listBranches", "sbx sandbox create takes --branch as typed, new branches too"],

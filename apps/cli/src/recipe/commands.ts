@@ -72,7 +72,7 @@ const promptCommand = Command.make(
         repositoryDetails,
         repositoryRecipe,
         serviceAccounts.map(({ serviceId }) => serviceId),
-        sbx.url.origin,
+        yield* sbx.organizationUrl,
       ),
     );
   }),
@@ -122,7 +122,7 @@ const saveCommand = Command.make(
         payload: recipeFiles,
       }),
     );
-    const repositoryPage = repositoryPageOf(repositoryDetails, sbx.url);
+    const repositoryPage = repositoryPageOf(repositoryDetails, yield* sbx.organizationUrl);
     yield* Console.log(
       `Saved the recipe of ${fullNameOf(repositoryDetails)}: ${repositoryPage.href}`,
     );
@@ -178,7 +178,7 @@ const templateCommand = Command.make(
     );
     const repositoryDetails = yield* repositoryNamed(repository, repositories);
     const fullName = fullNameOf(repositoryDetails);
-    const repositoryPage = repositoryPageOf(repositoryDetails, sbx.url);
+    const repositoryPage = repositoryPageOf(repositoryDetails, yield* sbx.organizationUrl);
     const params = { repositoryId: repositoryDetails.id };
     const templateDetails = yield* sbx.call(sbx.client.repository.template({ params }));
     if (templateDetails === null) {

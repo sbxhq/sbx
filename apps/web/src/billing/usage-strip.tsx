@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useAllows } from "../account/use-allows.ts";
 import { useNow } from "../shared/use-now.ts";
 import { useBilling } from "./use-billing.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -16,6 +17,7 @@ const DAY = 24 * 60 * 60 * 1000;
  * days left, and the way past them.
  */
 export function UsageStrip() {
+  const slug = useSlug();
   const { allowed } = useAllows("manageBilling");
   const billing = useBilling({ enabled: allowed });
   const now = useNow(false);
@@ -43,7 +45,7 @@ export function UsageStrip() {
           size="sm"
           variant="outline"
           nativeButton={false}
-          render={<Link to="/settings/$section" params={{ section: "billing" }} />}
+          render={<Link to="/$slug/settings/$section" params={{ slug, section: "billing" }} />}
         >
           Upgrade
         </Button>

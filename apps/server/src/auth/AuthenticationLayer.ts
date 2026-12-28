@@ -2,7 +2,9 @@ import {
   allows,
   Authentication,
   CurrentUser,
+  ORGANIZATION_HEADER,
   OrganizationId,
+  OrganizationNotFound,
   RequiredAction,
   RoleNotAllowed,
   Unauthorized,
@@ -46,6 +48,20 @@ export const AuthenticationLayer = Layer.effect(
       return { organizationId: fallback, role: fallbackRole };
     });
 
+    /**
+     * The organization the request names and the person's role in it; null when it names none. One
+     * they aren't a member of is not found, never the session's instead, so a page never shows
+     * another organization's data under its own address.
+     */
+    const membershipIn = Effect.fnUntraced(function* (userId: UserId, named: string | undefined) {
+      if (named === undefined) return null;
+      const notFound = new OrganizationNotFound({ message: "You're not a member of this team." });
+      if (!isOrganizationId(named)) return yield* notFound;
+      const namedRole = yield* auth.roleIn(userId, named);
+      if (namedRole === null) return yield* notFound;
+      return { organizationId: named, role: namedRole };
+    });
+
     return Authentication.of(
       Effect.fn("Authentication")(function* (httpEffect, { endpoint }) {
         const request = yield* HttpServerRequest.HttpServerRequest;
@@ -53,10 +69,9 @@ export const AuthenticationLayer = Layer.effect(
         if (authSession === null) return yield* new Unauthorized({ message: "Sign in first." });
         const userId = authSession.user.id;
         if (!isUserId(userId)) return yield* new Unauthorized({ message: "Sign in first." });
-        const { organizationId, role } = yield* membershipOf(
-          userId,
-          authSession.session.activeOrganizationId,
-        );
+        const { organizationId, role } =
+          (yield* membershipIn(userId, request.headers[ORGANIZATION_HEADER])) ??
+          (yield* membershipOf(userId, authSession.session.activeOrganizationId));
         const requiredAction = Context.getOption(endpoint.annotations, RequiredAction);
         if (Option.isSome(requiredAction) && !allows(role, requiredAction.value)) {
           return yield* new RoleNotAllowed({

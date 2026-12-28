@@ -86,7 +86,9 @@ const addCommand = Command.make(
       }),
     );
     const fullName = fullNameOf(repositoryDetails);
-    yield* Console.log(`Added ${fullName}: ${repositoryPageOf(repositoryDetails, sbx.url).href}`);
+    yield* Console.log(
+      `Added ${fullName}: ${repositoryPageOf(repositoryDetails, yield* sbx.organizationUrl).href}`,
+    );
     if (connectionId === null) {
       yield* Console.log(
         "It has no connection yet, so it can't start sandboxes. Connect a provider in the web app first.",

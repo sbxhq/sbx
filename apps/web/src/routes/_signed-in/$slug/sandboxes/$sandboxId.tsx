@@ -3,15 +3,15 @@ import { noop } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 
-import { agentVendorsQuery } from "../../../agents/use-agent-vendors.ts";
-import { connectionsQuery } from "../../../connections/use-connections.ts";
-import { deadLettersQuery } from "../../../dead-letters/use-dead-letters.ts";
-import { prefetchMembers } from "../../../people/use-members.ts";
-import { SandboxPage } from "../../../sandboxes/sandbox-page.tsx";
-import { sandboxHistoryQuery, sandboxQuery } from "../../../sandboxes/use-sandbox.ts";
-import { sandboxResourcesQuery } from "../../../sandboxes/use-sandbox-resources.ts";
+import { agentVendorsQuery } from "../../../../agents/use-agent-vendors.ts";
+import { connectionsQuery } from "../../../../connections/use-connections.ts";
+import { deadLettersQuery } from "../../../../dead-letters/use-dead-letters.ts";
+import { prefetchMembers } from "../../../../people/use-members.ts";
+import { SandboxPage } from "../../../../sandboxes/sandbox-page.tsx";
+import { sandboxHistoryQuery, sandboxQuery } from "../../../../sandboxes/use-sandbox.ts";
+import { sandboxResourcesQuery } from "../../../../sandboxes/use-sandbox-resources.ts";
 
-export const Route = createFileRoute("/_signed-in/sandboxes/$sandboxId")({
+export const Route = createFileRoute("/_signed-in/$slug/sandboxes/$sandboxId")({
   params: {
     parse: (params) => ({ sandboxId: Schema.decodeSync(SandboxId)(params.sandboxId) }),
   },

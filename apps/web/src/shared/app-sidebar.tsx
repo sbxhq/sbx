@@ -39,6 +39,7 @@ import { OrganizationSwitcher } from "../organizations/organization-switcher.tsx
 import { useRepositories } from "../repositories/use-repositories.ts";
 import { useSandboxes } from "../sandboxes/use-sandboxes.ts";
 import { isTheme, useTheme } from "./theme-provider.tsx";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * Where you are, then what you work on, and at the bottom settings, the theme and signing out.
@@ -46,6 +47,7 @@ import { isTheme, useTheme } from "./theme-provider.tsx";
  * them.
  */
 export function AppSidebar() {
+  const slug = useSlug();
   const matchRoute = useMatchRoute();
   const sandboxes = useSandboxes();
   const repositories = useRepositories();
@@ -60,8 +62,10 @@ export function AppSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={Boolean(matchRoute({ to: "/sandboxes", fuzzy: true }))}
-                  render={<Link to="/sandboxes" />}
+                  isActive={Boolean(
+                    matchRoute({ to: "/$slug/sandboxes", params: { slug }, fuzzy: true }),
+                  )}
+                  render={<Link to="/$slug/sandboxes" params={{ slug }} />}
                 >
                   <BoxIcon aria-hidden="true" />
                   <span>Sandboxes</span>
@@ -70,8 +74,10 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={Boolean(matchRoute({ to: "/repositories", fuzzy: true }))}
-                  render={<Link to="/repositories" />}
+                  isActive={Boolean(
+                    matchRoute({ to: "/$slug/repositories", params: { slug }, fuzzy: true }),
+                  )}
+                  render={<Link to="/$slug/repositories" params={{ slug }} />}
                 >
                   <FolderGit2Icon aria-hidden="true" />
                   <span>Repositories</span>
@@ -88,8 +94,10 @@ export function AppSidebar() {
           <SidebarMenu className="flex-1">
             <SidebarMenuItem>
               <SidebarMenuButton
-                isActive={Boolean(matchRoute({ to: "/settings", fuzzy: true }))}
-                render={<Link to="/settings" />}
+                isActive={Boolean(
+                  matchRoute({ to: "/$slug/settings", params: { slug }, fuzzy: true }),
+                )}
+                render={<Link to="/$slug/settings" params={{ slug }} />}
               >
                 <SettingsIcon aria-hidden="true" />
                 <span>Settings</span>

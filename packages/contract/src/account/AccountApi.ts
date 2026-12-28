@@ -19,16 +19,24 @@ export class CurrentUser extends Context.Service<
   }
 >()("@sbx/contract/account/CurrentUser") {}
 
+/**
+ * The organization a request is in, by id, when it names one: the web app's tab sends the one its
+ * URL names, so two tabs on two organizations each read their own. Without it, the session's.
+ */
+export const ORGANIZATION_HEADER = "x-sbx-organization";
+
 export class Authentication extends HttpApiMiddleware.Service<
   Authentication,
   { provides: CurrentUser }
 >()("@sbx/contract/account/Authentication", {
-  error: [Unauthorized, RoleNotAllowed],
+  error: [Unauthorized, RoleNotAllowed, OrganizationNotFound],
 }) {}
 
 export const OrganizationSummary = Schema.Struct({
   id: OrganizationId,
   name: Schema.String,
+  /** Its pages' first path part; a string, so a name reserved later still reads. */
+  slug: Schema.String,
   personal: Schema.Boolean,
   plan: Plan,
 });

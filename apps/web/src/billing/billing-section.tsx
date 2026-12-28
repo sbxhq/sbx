@@ -76,7 +76,7 @@ const PRO_ADDS = [
 
 /** The plan as its limits, each a bar, then renewing it and the way up. Only for who pays. */
 export function BillingSection() {
-  const { checkout } = useSearch({ from: "/_signed-in/settings/$section" });
+  const { checkout } = useSearch({ from: "/_signed-in/$slug/settings/$section" });
   const billing = useBilling({ awaitingSubscription: checkout === "succeeded" });
   const currentAccount = useCurrentAccount();
   const personal = currentAccount.data?.currentOrganization.personal ?? true;

@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/** A settings section, by the last part of its path: `/settings/<section>`. */
+/** A settings section, by the last part of its path: `/<slug>/settings/<section>`. */
 export const SettingsSection = Schema.Literals([
   "general",
   "providers",

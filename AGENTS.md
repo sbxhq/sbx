@@ -201,22 +201,22 @@ composes components from a feature folder (`sbx/thin-route-files`). Each `.tsx` 
 one component, named after the file (`people-card.tsx` exports `PeopleCard`); a small component
 that only it uses stays unexported in the same file (`sbx/one-exported-component`):
 
-| Folder               | Holds                                                                                                                                                                                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/account/`       | Better Auth client (`auth-client.ts`), sign-in and sign-up forms, Continue with GitHub, the Profile and CLI sign-ins sections of the settings, approving `sbx login`                                                                               |
-| `src/people/`        | the People section of the settings: its rows, row menu and invite dialog                                                                                                                                                                           |
-| `src/invitations/`   | joining from an invitation link, answering one, the invitation cards in the sidebar                                                                                                                                                                |
-| `src/organizations/` | the organization switcher at the top of the sidebar, whose menu also holds the account (settings, theme, signing out), creating a team, entering an organization; the General section of the settings (the team's name, where agent sandboxes run) |
-| `src/sandboxes/`     | the Sandboxes page and a sandbox's page, their rows, status, menus and Connect dialog                                                                                                                                                              |
-| `src/repositories/`  | the Repositories page, adding one, its tabs, its template card, its Environment Variables and Pull requests cards, the recipe editor (CodeMirror, issues on their lines) and its language servers (Web Workers)                                    |
-| `src/connections/`   | the Providers section of the settings: its rows and the one form that adds and manages a connection                                                                                                                                                |
-| `src/services/`      | the Services section of the settings: each offered service, and the form that adds an account (key, detected settings, pickers) and manages it                                                                                                     |
-| `src/billing/`       | the Plan and billing section of the settings: the organization's plan, its usage, and the plans to pay for; the usage strip in the sidebar                                                                                                         |
-| `src/dead-letters/`  | cleanups sbx couldn't finish, retried or dismissed where they happened: on their sandbox's page, or under Providers and Services once the sandbox is gone                                                                                          |
-| `src/agents/`        | the Coding agents section of the settings: a person's own agent accounts, adding and removing one, and the session types to add at the vendor                                                                                                      |
-| `src/onboarding/`    | Get started, `/get-started`: its steps beside a picture of each, and the Setup guide that follows the agent's setup on every page                                                                                                                  |
-| `src/settings/`      | the settings page, `/settings/$section`: its sidebar of the team's and the person's sections, and the section it shows                                                                                                                             |
-| `src/shared/`        | the typed API client, app sidebar and nav, form helpers, confirm dialog, theme                                                                                                                                                                     |
+| Folder               | Holds                                                                                                                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/account/`       | Better Auth client (`auth-client.ts`), sign-in and sign-up forms, Continue with GitHub, the Profile and CLI sign-ins sections of the settings, approving `sbx login`                                                                                                |
+| `src/people/`        | the People section of the settings: its rows, row menu and invite dialog                                                                                                                                                                                            |
+| `src/invitations/`   | joining from an invitation link, answering one, the invitation cards in the sidebar                                                                                                                                                                                 |
+| `src/organizations/` | the organization switcher at the top of the sidebar, whose menu also holds the account (settings, theme, signing out), creating a team, entering an organization; the General section of the settings (the organization's name and slug, where agent sandboxes run) |
+| `src/sandboxes/`     | the Sandboxes page and a sandbox's page, their rows, status, menus and Connect dialog                                                                                                                                                                               |
+| `src/repositories/`  | the Repositories page, adding one, its tabs, its template card, its Environment Variables and Pull requests cards, the recipe editor (CodeMirror, issues on their lines) and its language servers (Web Workers)                                                     |
+| `src/connections/`   | the Providers section of the settings: its rows and the one form that adds and manages a connection                                                                                                                                                                 |
+| `src/services/`      | the Services section of the settings: each offered service, and the form that adds an account (key, detected settings, pickers) and manages it                                                                                                                      |
+| `src/billing/`       | the Plan and billing section of the settings: the organization's plan, its usage, and the plans to pay for; the usage strip in the sidebar                                                                                                                          |
+| `src/dead-letters/`  | cleanups sbx couldn't finish, retried or dismissed where they happened: on their sandbox's page, or under Providers and Services once the sandbox is gone                                                                                                           |
+| `src/agents/`        | the Coding agents section of the settings: a person's own agent accounts, adding and removing one, and the session types to add at the vendor                                                                                                                       |
+| `src/onboarding/`    | Get started, `/get-started`: its steps beside a picture of each, and the Setup guide that follows the agent's setup on every page                                                                                                                                   |
+| `src/settings/`      | the settings page, `/settings/$section`: its sidebar of the team's and the person's sections, and the section it shows                                                                                                                                              |
+| `src/shared/`        | the typed API client, app sidebar and nav, form helpers, confirm dialog, theme                                                                                                                                                                                      |
 
 Forms use TanStack Form (`@tanstack/react-form`) and validate with Effect Schema through
 `Schema.toStandardSchemaV1`. Field rules that are part of the domain (`EmailAddress`,
@@ -257,10 +257,19 @@ an account that signs in with GitHub),
 `/invitations/$invitationId` (the link in the invitation email: join with the invited address
 fixed, or sign in and answer), `/device` (approving `sbx login`: the code in its link, or typed
 in), and behind the pathless `_signed-in` layout, which sends
-signed-out visitors to `/sign-in`: `/` (opens `/sandboxes`, or `/get-started` while the team has
-no sandbox), `/get-started`, `/sandboxes` and `/sandboxes/$sandboxId`, `/repositories` and
-`/repositories/$repositoryId`, and `/settings/$section` (`settings/settings-sections.ts` lists the
-sections; `/settings` opens the first), reached from the organization switcher's menu.
+signed-out visitors to `/sign-in`: `/` (opens the person's personal organization), and
+every organization's pages under its slug, `$slug` (`organizations/open-organization.ts` makes it
+the tab's organization, which every API call names, and the session's): `/$slug` (opens
+`sandboxes`, or `get-started` while the team has no sandbox), `/$slug/get-started`,
+`/$slug/sandboxes` and `/$slug/sandboxes/$sandboxId`, `/$slug/repositories` and
+`/$slug/repositories/$repositoryId`, and `/$slug/settings/$section` (`settings/settings-sections.ts`
+lists the sections; `/$slug/settings` opens the first), reached from the organization switcher's
+menu. A link takes the slug from `useSlug`. A path that starts with a page's name instead
+of a slug (`/sandboxes/…`, `/settings/profile`) opens that page in the session's organization
+(`openOrganization`), so a link that names no organization needs no route of its own. A new
+top-level page, and a new page under `$slug`, needs its name in the contract's `ReservedSlug`
+(`tools/api-checks/reserved-slugs.test.ts`). The design is in `docs/design.md`, "An organization in
+every URL".
 
 ## UI text casing
 

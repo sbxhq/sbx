@@ -3,12 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { useConnections } from "../connections/use-connections.ts";
 import { RepositoryPicker } from "./repository-picker.tsx";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /** Picks a repository on GitHub, then opens its page, where its setup starts. */
 export function AddRepositoryDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const slug = useSlug();
   const navigate = useNavigate();
   const connections = useConnections();
   return (
@@ -19,11 +21,11 @@ export function AddRepositoryDialog(props: {
         </DialogHeader>
         <RepositoryPicker
           connectionId={connections.data?.[0]?.id ?? null}
-          returnPath="/repositories?add=repository"
+          returnPath={`/${slug}/repositories?add=repository`}
           onAdded={async (repository) => {
             await navigate({
-              to: "/repositories/$repositoryId",
-              params: { repositoryId: repository.id },
+              to: "/$slug/repositories/$repositoryId",
+              params: { slug, repositoryId: repository.id },
             });
             props.onOpenChange(false);
           }}

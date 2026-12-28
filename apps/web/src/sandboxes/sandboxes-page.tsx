@@ -20,6 +20,7 @@ import { NewSandboxDialog } from "./new-sandbox-dialog.tsx";
 import { SandboxRows } from "./sandbox-rows.tsx";
 import { SandboxSkeletonRows } from "./sandbox-skeleton-rows.tsx";
 import { useSandboxes } from "./use-sandboxes.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 type Group = { repository: RepositoryDetails | undefined; sandboxes: Array<SandboxDetails> };
 
@@ -56,6 +57,7 @@ const nameOf = (group: Group) => {
  * New sandbox sits in the bar; with none yet, the first row says what comes first.
  */
 export function SandboxesPage() {
+  const slug = useSlug();
   const sandboxes = useSandboxes();
   const currentAccount = useCurrentAccount();
   const repositories = useRepositories();
@@ -109,8 +111,8 @@ export function SandboxesPage() {
             <SectionHeader title={nameOf(group)}>
               {group.repository !== undefined && (
                 <Link
-                  to="/repositories/$repositoryId"
-                  params={{ repositoryId: group.repository.id }}
+                  to="/$slug/repositories/$repositoryId"
+                  params={{ slug, repositoryId: group.repository.id }}
                   className="ix-link text-sm text-muted-foreground"
                 >
                   Open repository
@@ -128,10 +130,15 @@ export function SandboxesPage() {
 
 /** No sandbox yet: Get started walks through the first one, whatever is missing. */
 function FirstSandbox(props: { setUp: boolean }) {
+  const slug = useSlug();
   if (props.setUp) return <RowMessage title="No sandboxes yet" />;
   return (
     <RowMessage title="No sandboxes yet">
-      <Button variant="outline" nativeButton={false} render={<Link to="/get-started" />}>
+      <Button
+        variant="outline"
+        nativeButton={false}
+        render={<Link to="/$slug/get-started" params={{ slug }} />}
+      >
         Get started
       </Button>
     </RowMessage>

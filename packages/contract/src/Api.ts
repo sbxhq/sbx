@@ -8,6 +8,7 @@ import { DeadLetterApi } from "./dead-letter/DeadLetterApi.ts";
 import { GitHubApi } from "./github/GitHubApi.ts";
 import { HealthApi } from "./health/HealthApi.ts";
 import { InvitationApi } from "./invitation/InvitationApi.ts";
+import { OrganizationApi } from "./organization/OrganizationApi.ts";
 import { ConnectionApi } from "./connection/ConnectionApi.ts";
 import { ProcessApi } from "./process/ProcessApi.ts";
 import { RepositoryApi } from "./repository/RepositoryApi.ts";
@@ -20,6 +21,7 @@ import { WebhookApi } from "./webhook/WebhookApi.ts";
 export class Api extends HttpApi.make("sbx")
   .add(HealthApi)
   .add(AccountApi)
+  .add(OrganizationApi)
   .add(GitHubApi)
   .add(InvitationApi)
   .add(ConnectionApi)

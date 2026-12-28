@@ -1,15 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { sandboxesQuery } from "../../sandboxes/use-sandboxes.ts";
+import { currentAccountQuery } from "../../account/use-current-account.ts";
 
-/**
- * `/` has no page: it opens the sandboxes, or Get started while the team has none. The layout
- * already reads the list, so this waits only for that read.
- */
+/** `/` opens the person's own workspace, whichever team they were last in. */
 export const Route = createFileRoute("/_signed-in/")({
   beforeLoad: async ({ context }) => {
-    const sandboxes = await context.queryClient.query({ ...sandboxesQuery, staleTime: "static" });
-    if (sandboxes.length === 0) throw redirect({ to: "/get-started", replace: true });
-    throw redirect({ to: "/sandboxes", replace: true });
+    const currentAccount = await context.queryClient.query({
+      ...currentAccountQuery,
+      staleTime: "static",
+    });
+    const personal =
+      currentAccount.organizations.find((organization) => organization.personal) ??
+      currentAccount.currentOrganization;
+    throw redirect({ to: "/$slug", params: { slug: personal.slug }, replace: true });
   },
 });

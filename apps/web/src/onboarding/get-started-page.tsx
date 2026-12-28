@@ -27,6 +27,7 @@ import { RepositoryStep } from "./repository-step.tsx";
 import { startSetup, useSetupRepository } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
 import { StepVisual } from "./step-visual.tsx";
+import { useSlug } from "../organizations/use-slug.ts";
 
 const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
   provider: "Connect a provider",
@@ -44,6 +45,7 @@ const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
  * setup on every other page.
  */
 export function GetStartedPage() {
+  const slug = useSlug();
   const navigate = useNavigate();
   const connections = useConnections();
   const repositories = useRepositories();
@@ -114,10 +116,10 @@ export function GetStartedPage() {
       return;
     }
     if (running !== undefined) {
-      void navigate({ to: "/sandboxes/$sandboxId", params: { sandboxId: running.id } });
+      void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId: running.id } });
       return;
     }
-    void navigate({ to: "/sandboxes" });
+    void navigate({ to: "/$slug/sandboxes", params: { slug } });
   };
   let title = STEP_TITLES[step];
   if (step === "sandbox" && running !== undefined) title = "Your sandbox is running";
@@ -131,7 +133,11 @@ export function GetStartedPage() {
       <div className="flex flex-col gap-10 p-6 md:p-10">
         <header className="flex items-center justify-between gap-3 [&>a]:mb-0">
           <SbxWordmark />
-          <Link to="/sandboxes" className="ix-link text-sm text-muted-foreground">
+          <Link
+            to="/$slug/sandboxes"
+            params={{ slug }}
+            className="ix-link text-sm text-muted-foreground"
+          >
             Skip for now
           </Link>
         </header>

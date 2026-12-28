@@ -29,10 +29,14 @@ import {
   GitHubLinkBroken,
   GitHubNotLinked,
   InvitationId,
+  MAX_SLUG_ATTEMPTS,
   newId,
   OrganizationId,
   type OrganizationRole,
+  personalSlugBaseOf,
   roleOf,
+  SLUG_SUFFIXES,
+  slugCandidateOf,
   UserId,
 } from "@sbx/contract";
 import {
@@ -171,13 +175,16 @@ const makeAuth = (options: {
   };
 
   // One lock per person, so two sign-ins at once can't both create a personal organization.
-  const ensurePersonalOrganization = async (user: { id: string; name: string }) => {
+  const ensurePersonalOrganization = async (user: { id: string; name: string; email: string }) => {
     let created = false;
     const personalOrganizationId = await database.transaction(async (transaction) => {
       // oxlint-disable-next-line sbx/no-raw-sql -- a lock on the user's row would also wait for Better Auth's writes to it, which can be the transaction running this hook; this lock waits only for another call of this function
       await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}))`);
       const [personalMembership] = await transaction
-        .select({ organizationId: authSchema.members.organizationId })
+        .select({
+          organizationId: authSchema.members.organizationId,
+          slug: authSchema.organizations.slug,
+        })
         .from(authSchema.members)
         .innerJoin(
           authSchema.organizations,
@@ -187,16 +194,54 @@ const makeAuth = (options: {
           and(eq(authSchema.members.userId, user.id), eq(authSchema.organizations.personal, true)),
         )
         .limit(1);
-      if (personalMembership !== undefined) return personalMembership.organizationId;
+      const slugBase = personalSlugBaseOf(user);
+      // One made while a slug was its organization's id (by a Worker still on older code while
+      // `workspace_slugs` had already run) gets a readable one at its person's next sign-in.
+      const replaceIdSlug = async (
+        organizationId: OrganizationId,
+        attempt: number,
+      ): Promise<void> => {
+        const slug = slugCandidateOf(slugBase, attempt, Crypto.randomInt(SLUG_SUFFIXES));
+        const [holder] = await transaction
+          .select({ id: authSchema.organizations.id })
+          .from(authSchema.organizations)
+          .where(eq(authSchema.organizations.slug, slug));
+        if (holder === undefined) {
+          await transaction
+            .update(authSchema.organizations)
+            .set({ slug })
+            .where(eq(authSchema.organizations.id, organizationId));
+          return;
+        }
+        if (attempt >= MAX_SLUG_ATTEMPTS) throw new Error(`No free slug for ${slugBase}.`);
+        await replaceIdSlug(organizationId, attempt + 1);
+      };
+      if (personalMembership !== undefined) {
+        if (personalMembership.slug === personalMembership.organizationId) {
+          await replaceIdSlug(decodeOrganizationId(personalMembership.organizationId), 0);
+        }
+        return personalMembership.organizationId;
+      }
       const organizationId = decodeOrganizationId(newId("organization"));
       const createdAt = new Date();
-      await transaction.insert(authSchema.organizations).values({
-        id: organizationId,
-        name: user.name,
-        slug: organizationId,
-        personal: true,
-        createdAt,
-      });
+      // A taken slug skips the row, and the next try has another suffix.
+      const insertWithSlug = async (attempt: number): Promise<void> => {
+        const inserted = await transaction
+          .insert(authSchema.organizations)
+          .values({
+            id: organizationId,
+            name: user.name,
+            slug: slugCandidateOf(slugBase, attempt, Crypto.randomInt(SLUG_SUFFIXES)),
+            personal: true,
+            createdAt,
+          })
+          .onConflictDoNothing({ target: authSchema.organizations.slug })
+          .returning({ id: authSchema.organizations.id });
+        if (inserted.length > 0) return;
+        if (attempt >= MAX_SLUG_ATTEMPTS) throw new Error(`No free slug for ${slugBase}.`);
+        await insertWithSlug(attempt + 1);
+      };
+      await insertWithSlug(0);
       await transaction.insert(authSchema.members).values({
         id: newId("member"),
         organizationId,
@@ -227,6 +272,7 @@ const makeAuth = (options: {
     const [user] = await database
       .select({
         name: authSchema.users.name,
+        email: authSchema.users.email,
         lastActiveOrganizationId: authSchema.users.lastActiveOrganizationId,
         stillMember: authSchema.members.id,
       })
@@ -243,6 +289,7 @@ const makeAuth = (options: {
     const personalOrganizationId = await ensurePersonalOrganization({
       id: userId,
       name: user.name,
+      email: user.email,
     });
     if (user.lastActiveOrganizationId !== null && user.stillMember !== null) {
       return user.lastActiveOrganizationId;
@@ -508,7 +555,11 @@ const makeAuth = (options: {
             if (owner === null) return;
             await options.sendNotice({
               to: owner.email,
-              ...(await gitHubLinkedEmail({ appUrl, name: owner.name, at: new Date() })),
+              ...(await gitHubLinkedEmail({
+                appUrl,
+                name: owner.name,
+                at: new Date(),
+              })),
             });
           },
         },
@@ -579,6 +630,14 @@ const makeAuth = (options: {
           // Accepting an invitation adds the member without `beforeAddMember`.
           beforeAcceptInvitation: async ({ organization: joining }) => {
             await keepWithinPlan(joining.id);
+          },
+          // A slug is changed only through sbx's API, which checks it (`Organization.changeSlug`).
+          beforeUpdateOrganization: async ({ organization: changes }) => {
+            if (changes.slug !== undefined) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Change its slug in Settings → General.",
+              });
+            }
           },
           beforeDeleteOrganization: async ({ organization: deleting }) => {
             await keepPersonalPrivate(deleting.id, "A personal organization can't be deleted.");

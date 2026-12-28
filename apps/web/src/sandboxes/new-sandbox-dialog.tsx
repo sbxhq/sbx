@@ -49,6 +49,7 @@ import { submitForm } from "../shared/submit-form.ts";
 import { showSandbox } from "./show-sandbox.ts";
 import { sandboxesQuery, useSandboxes } from "./use-sandboxes.ts";
 import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 const PAUSE_AFTER = [
   { value: 15, label: "15 min unused" },
@@ -83,6 +84,7 @@ export function NewSandboxDialog(props: {
   repositories: ReadonlyArray<RepositoryDetails>;
   repositoryId?: RepositoryId;
 }) {
+  const slug = useSlug();
   const queryClient = useQueryClient();
   const sandboxNameOf = useSandboxNameOf();
   const navigate = useNavigate();
@@ -111,7 +113,7 @@ export function NewSandboxDialog(props: {
     // The plan's usage counts running sandboxes.
     void queryClient.invalidateQueries({ queryKey: billingQuery.queryKey });
     props.onOpenChange(false);
-    await navigate({ to: "/sandboxes/$sandboxId", params: { sandboxId: sandbox.id } });
+    await navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId: sandbox.id } });
   };
   const form = useForm({
     defaultValues: {

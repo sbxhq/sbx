@@ -788,6 +788,7 @@ export const authStoreLayer = (billingWorld: BillingWorld) =>
   Layer.succeed(
     AuthStore,
     AuthStore.of({
+      changeSlug: unused,
       organizationsOf: unused,
       pendingInvitation: unused,
       memberIdsOf: unused,

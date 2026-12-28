@@ -1,4 +1,4 @@
-import { type OrganizationId, PLAN_NAMES } from "@sbx/contract";
+import { PLAN_NAMES } from "@sbx/contract";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,7 @@ import { Initial, StripButton } from "@sbx/ui/components/strip";
 import { Text } from "@sbx/ui/components/text";
 import { Badge } from "@sbx/ui/components/badge";
 import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,20 +22,20 @@ import { errorMessage } from "../account/auth-client.ts";
 import { useCurrentAccount } from "../account/use-current-account.ts";
 import { useInvitationsToMe } from "../invitations/use-invitations-to-me.ts";
 import { CreateTeamDialog } from "./create-team-dialog.tsx";
-import { useEnterOrganization } from "./use-enter-organization.ts";
 
 /**
  * Where you are, at the top of the sidebar: your personal account or a team, with its plan, and a
  * count of the teams that invited you. Its menu lists where you can go, once there is more than your
- * own account, and creating a team. Switching drops everything cached for the one you left.
+ * own account, and creating a team. Switching opens the other one's address, which drops
+ * everything cached for the one you left (`openOrganization`).
  */
 export function OrganizationSwitcher() {
-  const enterOrganization = useEnterOrganization();
+  const navigate = useNavigate();
   const currentAccount = useCurrentAccount();
   const invitations = useInvitationsToMe();
   const [creatingTeam, setCreatingTeam] = useState(false);
   const switchOrganization = useMutation({
-    mutationFn: (organizationId: OrganizationId) => enterOrganization(organizationId),
+    mutationFn: (slug: string) => navigate({ to: "/$slug", params: { slug } }),
     onError: (error) => toast.error(`Couldn't switch: ${errorMessage(error)}`),
   });
   const current = currentAccount.data?.currentOrganization;
@@ -47,7 +48,7 @@ export function OrganizationSwitcher() {
       key={organization.id}
       disabled={switchOrganization.isPending}
       onClick={() => {
-        if (organization.id !== current?.id) switchOrganization.mutate(organization.id);
+        if (organization.id !== current?.id) switchOrganization.mutate(organization.slug);
       }}
     >
       <Initial name={organization.name} />

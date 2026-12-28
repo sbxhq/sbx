@@ -5322,7 +5322,9 @@ asks a role, a viewer is one more column in the table above. The owner decided t
 
 ```
  every request
-   Authentication ── session, active organization ─▶ the member's row ─▶ roleOf ─▶ CurrentUser { …, role }
+   Authentication ── x-sbx-organization, else the session's active organization
+                     ─▶ the member's row ─▶ roleOf ─▶ CurrentUser { …, role }
+     a named organization the person isn't in ─▶ OrganizationNotFound (404)
      a session whose organization the person left, or that was deleted ─▶ their last or personal one
      the endpoint's RequiredAction annotation, if any ─▶ allows(role, action)? no ─▶ RoleNotAllowed (403)
 
@@ -5377,6 +5379,63 @@ asks a role, a viewer is one more column in the table above. The owner decided t
 - Members act only on their own and pull requests' sandboxes; admins on everyone's.
 - Existing teams: the earliest member stays owner; every other owner and pending invitation
   becomes admin.
+
+## An organization in every URL (built 2026-12-28)
+
+Every signed-in page is under its organization's slug, one shape for a personal organization and a
+team, as Vercel has it: `/<slug>/sandboxes`, `/<slug>/sandboxes/<id>`,
+`/<slug>/repositories/…`, `/<slug>/settings/<section>`, `/<slug>/get-started`. Pages that belong to
+no organization stay where they were (`/sign-in`, `/device`, `/invitations/…`, `/agent-links/…`).
+The URL says which organization a page shows, so two tabs show two teams, and a link names its team.
+
+```
+ a URL ─▶ the router (apps/web/src/routes)
+   /                     ─▶ /<the person's personal organization's slug>
+   /<slug>/…             ─▶ _signed-in/$slug beforeLoad: openOrganization(slug)
+       slug is a page's name (/sandboxes/…, /settings/…: a link from before; all reserved)
+                         ─▶ /<this tab's or the session's slug>/sandboxes/…, search and hash kept
+       account.me's organizations, read again once when none has the slug
+         none            ─▶ notFound ─▶ the root's NotFoundPage (a team you aren't in looks the same)
+         this tab's already ─▶ the page
+         another         ─▶ viewOrganization(id): this tab's API calls name it from now on
+                            queryClient.clear(): what was cached was the other organization's
+                            organization.setActive(id) when the session has another,
+                            so the CLI and links from before open it too
+                         ─▶ the page, in AppShell
+
+ this tab's API call ── x-sbx-organization: <organization id> ─▶ Authentication (above)
+   another tab's setActive changes the session, never what this tab's calls name
+```
+
+- **The tab, not the session, decides.** Better Auth keeps one active organization per session, and
+  every tab shares the session. The web app sends the organization its URL names in a header of its
+  own, by id, so a slug changed elsewhere never sends a call to another team; the session's active
+  organization only says where the CLI and the links from before go; `/` always opens the
+  person's own workspace.
+- **Slugs are generated and unique** (`organizations.slug`): a personal organization's from the
+  person's name, else what comes before the @ of their email; a team's from its name (`slugBaseOf`:
+  lowercase, accents dropped, `a-z0-9-`, at most 40 characters). A taken or reserved one gets a
+  suffix of three random characters (`batuhan-4f2`). The migration `workspace_slugs` gave existing
+  organizations theirs by the same rule. Renaming a team keeps its slug.
+- **Reserved names.** `ReservedSlug` in the contract lists every first path segment sbx uses itself
+  and some kept for later; `tools/api-checks/reserved-slugs.test.ts` fails when a top-level route of
+  the web app, a file it serves at its root, or a path of the server isn't in it.
+- **Changing it.** An organization's admins (a personal organization's person) change its slug in
+  Settings → General, below its name
+  (`PUT /api/organizations/:organizationId/slug`, `Organization.changeSlug`, which checks the
+  person's role in the organization the path names, `changeSlug` in `roles.ts`). `OrganizationSlug`
+  checks its shape and reserved names, `OrganizationSlugTaken` (409) another organization's.
+  Better Auth's own update refuses a slug, so this is the one way. Links to the old slug stop
+  working; a page under it moves to the new one.
+- **Links into the app** carry the slug: the web app's (`useSlug`), the CLI's
+  (`SbxClient.organizationUrl`, from `account.me`) and the recipe prompt's. A link that names no
+  organization (`/settings/profile` in a security notice, Polar's return to Plan and billing, the note a
+  sandbox gets about linking GitHub) starts with a page's name, which no slug can be, and opens that
+  page in the session's organization: no route is kept for it, and a slug changed later never breaks
+  it.
+- **A personal organization whose slug is still its id** (made by a Worker on older code after
+  `workspace_slugs` ran) gets a readable one at its person's next sign-in
+  (`ensurePersonalOrganization`).
 
 ## Data model
 

@@ -1,5 +1,5 @@
 import type { RepositoryDetails } from "@sbx/contract";
 
-/** The repository's page in the web app. */
-export const repositoryPageOf = (repositoryDetails: RepositoryDetails, appUrl: URL) =>
-  new URL(`/repositories/${repositoryDetails.id}`, appUrl);
+/** The repository's page in the web app, under its organization's pages (`SbxClient.organizationUrl`). */
+export const repositoryPageOf = (repositoryDetails: RepositoryDetails, organizationUrl: string) =>
+  new URL(`${organizationUrl}/repositories/${repositoryDetails.id}`);

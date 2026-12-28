@@ -32,6 +32,7 @@ import { agentAccountsQuery } from "../agents/use-agent-accounts.ts";
 import { agentVendorsQuery } from "../agents/use-agent-vendors.ts";
 import { githubInstallUrl } from "./github-install-url.ts";
 import { repositoriesQuery, useRepositories } from "./use-repositories.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /** The text once typing has stopped for a moment, so each key doesn't ask GitHub. */
 const useSettled = (value: string) => {
@@ -67,6 +68,7 @@ export function RepositoryPicker(props: {
   returnPath: string;
   onAdded: (repository: RepositoryDetails) => Promise<unknown>;
 }) {
+  const slug = useSlug();
   const queryClient = useQueryClient();
   const repositories = useRepositories();
   const linked = useLinkedGitHubAccount(true);
@@ -206,7 +208,10 @@ export function RepositoryPicker(props: {
                   variant="ghost"
                   nativeButton={false}
                   render={
-                    <Link to="/repositories/$repositoryId" params={{ repositoryId: added.id }} />
+                    <Link
+                      to="/$slug/repositories/$repositoryId"
+                      params={{ slug, repositoryId: added.id }}
+                    />
                   }
                 >
                   Open

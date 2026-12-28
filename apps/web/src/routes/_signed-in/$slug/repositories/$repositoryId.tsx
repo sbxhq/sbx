@@ -3,26 +3,26 @@ import { noop } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 
-import { apiKeysQuery } from "../../../account/use-api-keys.ts";
-import { agentAccountsQuery } from "../../../agents/use-agent-accounts.ts";
-import { agentVendorsQuery } from "../../../agents/use-agent-vendors.ts";
-import { connectionsQuery } from "../../../connections/use-connections.ts";
-import { prefetchMembers } from "../../../people/use-members.ts";
-import { RepositoryPage } from "../../../repositories/repository-page.tsx";
+import { apiKeysQuery } from "../../../../account/use-api-keys.ts";
+import { agentAccountsQuery } from "../../../../agents/use-agent-accounts.ts";
+import { agentVendorsQuery } from "../../../../agents/use-agent-vendors.ts";
+import { connectionsQuery } from "../../../../connections/use-connections.ts";
+import { prefetchMembers } from "../../../../people/use-members.ts";
+import { RepositoryPage } from "../../../../repositories/repository-page.tsx";
 import {
   openTabOf,
   RepositorySearch,
   type RepositoryTab,
-} from "../../../repositories/repository-search.ts";
-import { recipeQuery } from "../../../repositories/use-recipe.ts";
-import { repositoriesQuery } from "../../../repositories/use-repositories.ts";
-import { repositoryQuery } from "../../../repositories/use-repository.ts";
-import { repositoryVariablesQuery } from "../../../repositories/use-repository-variables.ts";
-import { templateQuery } from "../../../repositories/use-template.ts";
-import { serviceAccountsQuery } from "../../../services/use-service-accounts.ts";
-import { servicesQuery } from "../../../services/use-services.ts";
+} from "../../../../repositories/repository-search.ts";
+import { recipeQuery } from "../../../../repositories/use-recipe.ts";
+import { repositoriesQuery } from "../../../../repositories/use-repositories.ts";
+import { repositoryQuery } from "../../../../repositories/use-repository.ts";
+import { repositoryVariablesQuery } from "../../../../repositories/use-repository-variables.ts";
+import { templateQuery } from "../../../../repositories/use-template.ts";
+import { serviceAccountsQuery } from "../../../../services/use-service-accounts.ts";
+import { servicesQuery } from "../../../../services/use-services.ts";
 
-export const Route = createFileRoute("/_signed-in/repositories/$repositoryId")({
+export const Route = createFileRoute("/_signed-in/$slug/repositories/$repositoryId")({
   params: {
     parse: (params) => ({ repositoryId: Schema.decodeSync(RepositoryId)(params.repositoryId) }),
   },
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_signed-in/repositories/$repositoryId")({
       }
       if (repositoryTab === "recipe") {
         void queryClient.query(templateQuery(repositoryId)).catch(noop);
-        void import("../../../repositories/recipe-editor.tsx");
+        void import("../../../../repositories/recipe-editor.tsx");
       }
       if (repositoryTab === "setup") {
         void queryClient.query(servicesQuery).catch(noop);

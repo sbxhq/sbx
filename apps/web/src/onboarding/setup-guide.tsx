@@ -10,6 +10,7 @@ import { ProgressRing } from "./progress-ring.tsx";
 import { dismissSetup, useSetupRepository } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
 import { useSetupProgress } from "./use-setup-progress.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * Stripe's setup guide: a button in the corner of every signed-in page, its ring filling as the
@@ -18,10 +19,11 @@ import { useSetupProgress } from "./use-setup-progress.ts";
  * the page, so the button stays out of the way there.
  */
 export function SetupGuide() {
+  const slug = useSlug();
   const setupRepository = useSetupRepository();
   const repositories = useRepositories();
   const matchRoute = useMatchRoute();
-  const onGetStarted = Boolean(matchRoute({ to: "/get-started" }));
+  const onGetStarted = Boolean(matchRoute({ to: "/$slug/get-started", params: { slug } }));
   const known = repositories.data?.some(
     (repository) => repository.id === setupRepository?.repositoryId,
   );
@@ -32,6 +34,7 @@ export function SetupGuide() {
 }
 
 function GuideButton(props: { repositoryId: RepositoryId }) {
+  const slug = useSlug();
   const [open, setOpen] = useState(false);
   const progress = useSetupProgress(props.repositoryId);
   // Shown once it knows how far the setup is, so the ring never counts up from a guess.
@@ -69,7 +72,8 @@ function GuideButton(props: { repositoryId: RepositoryId }) {
             <SetupStatus repositoryId={props.repositoryId} onLeave={() => setOpen(false)} />
             <div className="flex items-center justify-between gap-3">
               <Link
-                to="/get-started"
+                to="/$slug/get-started"
+                params={{ slug }}
                 className="ix-link text-sm text-muted-foreground"
                 onClick={() => setOpen(false)}
               >

@@ -45,7 +45,12 @@ export class SbxClient extends Context.Service<SbxClient>()("@sbx/cli/SbxClient"
         }),
       );
 
-    return { client, url, apiKey, call };
+    /** The web app's pages of the organization the key is in: `https://<app>/<slug>`. */
+    const organizationUrl = call(client.account.me()).pipe(
+      Effect.map((me) => `${url.origin}/${me.currentOrganization.slug}`),
+    );
+
+    return { client, url, apiKey, call, organizationUrl };
   }),
 }) {
   static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(Credentials.layer));

@@ -13,9 +13,11 @@ import { SettingLabel } from "../shared/setting-label.tsx";
 import { SettingRow } from "../shared/setting-row.tsx";
 import { SettingSelect } from "../shared/setting-select.tsx";
 import { connectionsQuery, useConnections } from "./use-connections.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /** Where an agent's sandbox runs when sbx doesn't know its repository. */
 export function DefaultConnectionRow() {
+  const slug = useSlug();
   const queryClient = useQueryClient();
   const connections = useConnections();
   const manage = useAllows("manageConnections");
@@ -31,7 +33,7 @@ export function DefaultConnectionRow() {
         <Button
           variant="outline"
           nativeButton={false}
-          render={<Link to="/settings/$section" params={{ section: "providers" }} />}
+          render={<Link to="/$slug/settings/$section" params={{ slug, section: "providers" }} />}
         >
           Open providers
         </Button>

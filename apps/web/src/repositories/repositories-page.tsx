@@ -26,12 +26,14 @@ import { RepositoryPicker } from "./repository-picker.tsx";
 import type { RepositoryTab } from "./repository-search.ts";
 import { setupOf } from "./setup-of.ts";
 import { useRepositories } from "./use-repositories.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * What the team makes sandboxes of, each with whether it's set up. With none yet the page is the
  * GitHub picker, since adding one is the first step to a sandbox.
  */
 export function RepositoriesPage(props: { adding: boolean }) {
+  const slug = useSlug();
   const repositories = useRepositories();
   const sandboxes = useSandboxes();
   const connections = useConnections();
@@ -58,17 +60,21 @@ export function RepositoriesPage(props: { adding: boolean }) {
         {none && (
           <Section>
             <SectionHeader title="Add your first repository">
-              <Link to="/get-started" className="ix-link text-sm text-muted-foreground">
+              <Link
+                to="/$slug/get-started"
+                params={{ slug }}
+                className="ix-link text-sm text-muted-foreground"
+              >
                 Get started
               </Link>
             </SectionHeader>
             <RepositoryPicker
               connectionId={connections.data?.[0]?.id ?? null}
-              returnPath="/repositories"
+              returnPath={`/${slug}/repositories`}
               onAdded={(repository) =>
                 navigate({
-                  to: "/repositories/$repositoryId",
-                  params: { repositoryId: repository.id },
+                  to: "/$slug/repositories/$repositoryId",
+                  params: { slug, repositoryId: repository.id },
                 })
               }
             />
@@ -111,8 +117,8 @@ export function RepositoriesPage(props: { adding: boolean }) {
                     {...rowLink(index)}
                     render={
                       <Link
-                        to="/repositories/$repositoryId"
-                        params={{ repositoryId: repository.id }}
+                        to="/$slug/repositories/$repositoryId"
+                        params={{ slug, repositoryId: repository.id }}
                         search={search}
                       />
                     }

@@ -41,7 +41,7 @@ const listCommand = Command.make(
     }
     if (connections.length === 0) {
       yield* Console.log(
-        `No connections. Add one under Settings → Providers: ${new URL("/settings/providers", sbx.url).href}`,
+        `No connections. Add one under Settings → Providers: ${yield* sbx.organizationUrl}/settings/providers`,
       );
       return;
     }

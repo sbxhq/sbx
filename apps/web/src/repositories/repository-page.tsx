@@ -30,6 +30,7 @@ import { setupOf } from "./setup-of.ts";
 import { TemplateSection } from "./template-section.tsx";
 import { useRepository } from "./use-repository.ts";
 import { VariablesEditor } from "./variables-editor.tsx";
+import { useSlug } from "../organizations/use-slug.ts";
 
 // The editor brings CodeMirror and the recipe's checker, most of this page's code: it loads when
 // its tab is about to open, not with the page.
@@ -52,6 +53,7 @@ export function RepositoryPage(props: {
   repositoryId: RepositoryId;
   tab: RepositoryTab | undefined;
 }) {
+  const slug = useSlug();
   const navigate = useNavigate();
   const repository = useRepository(props.repositoryId);
   const sandboxes = useSandboxes();
@@ -67,8 +69,8 @@ export function RepositoryPage(props: {
   if (settingUp) tabs = [{ value: "setup", label: "Set up" }, ...TABS];
   const openTab = (repositoryTab: RepositoryTab) =>
     void navigate({
-      to: "/repositories/$repositoryId",
-      params: { repositoryId: props.repositoryId },
+      to: "/$slug/repositories/$repositoryId",
+      params: { slug, repositoryId: props.repositoryId },
       search: { tab: repositoryTab },
     });
   const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
@@ -100,8 +102,8 @@ export function RepositoryPage(props: {
           label: each.label,
           current: each.value === tab,
           link: {
-            to: "/repositories/$repositoryId",
-            params: { repositoryId: props.repositoryId },
+            to: "/$slug/repositories/$repositoryId",
+            params: { slug, repositoryId: props.repositoryId },
             search: { tab: each.value },
           },
         }))}
@@ -121,7 +123,11 @@ export function RepositoryPage(props: {
         {repository.error instanceof RepositoryNotFound && (
           <Tray>
             <RowMessage title="This repository is gone">
-              <Button variant="outline" nativeButton={false} render={<Link to="/repositories" />}>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link to="/$slug/repositories" params={{ slug }} />}
+              >
                 All repositories
               </Button>
             </RowMessage>

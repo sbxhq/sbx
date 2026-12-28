@@ -39,6 +39,7 @@ import { connectionIdOf, NOT_CONNECTED } from "./connection-items.ts";
 import { repositoriesQuery } from "./use-repositories.ts";
 import { repositoryQuery } from "./use-repository.ts";
 import { repositoryVariablesQuery } from "./use-repository-variables.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 const ACCESS_ITEMS = [
   { value: PreviewAccesses.Public, label: "Anyone with the link" },
@@ -65,6 +66,7 @@ type SettingChange =
  * message, if sbx refuses it.
  */
 export function RepositorySettings(props: { repository: RepositoryDetails }) {
+  const slug = useSlug();
   const { repository } = props;
   const queryClient = useQueryClient();
   const connections = useConnections();
@@ -145,7 +147,7 @@ export function RepositorySettings(props: { repository: RepositoryDetails }) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link to="/settings/$section" params={{ section: "profile" }} />}
+              render={<Link to="/$slug/settings/$section" params={{ slug, section: "profile" }} />}
             >
               Link GitHub
             </Button>
@@ -208,6 +210,7 @@ export function RepositorySettings(props: { repository: RepositoryDetails }) {
 
 /** A paid feature on Free: which plan has it, and the way there for who pays. */
 function NeedsPro(props: { what: string }) {
+  const slug = useSlug();
   const manageBilling = useAllows("manageBilling");
   if (!manageBilling.allowed)
     return `${props.what} needs ${PLAN_NAMES[Plans.Pro]}. ${manageBilling.whoMay}`;
@@ -215,8 +218,8 @@ function NeedsPro(props: { what: string }) {
     <>
       {props.what} needs {PLAN_NAMES[Plans.Pro]}.{" "}
       <Link
-        to="/settings/$section"
-        params={{ section: "billing" }}
+        to="/$slug/settings/$section"
+        params={{ slug, section: "billing" }}
         className="ix-link text-foreground"
       >
         Upgrade
@@ -226,6 +229,7 @@ function NeedsPro(props: { what: string }) {
 }
 
 function DeleteRepository(props: { repository: RepositoryDetails; allowed: boolean }) {
+  const slug = useSlug();
   const { repository } = props;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -254,7 +258,7 @@ function DeleteRepository(props: { repository: RepositoryDetails; allowed: boole
             client.repository.remove({ params: { repositoryId: repository.id } }),
           );
           captureAnalyticsEvent("repository removed");
-          await navigate({ to: "/repositories" });
+          await navigate({ to: "/$slug/repositories", params: { slug } });
           queryClient.removeQueries({ queryKey: repositoryQuery(repository.id).queryKey });
           queryClient.removeQueries({ queryKey: repositoryVariablesQuery(repository.id).queryKey });
           await Promise.all([

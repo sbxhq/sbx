@@ -16,16 +16,18 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password.tsx'
 import { Route as SignInRouteImport } from './routes/sign-in.tsx'
 import { Route as SignUpRouteImport } from './routes/sign-up.tsx'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index.tsx'
-import { Route as SignedInGetStartedRouteImport } from './routes/_signed-in/get-started.tsx'
+import { Route as SignedInSlugRouteImport } from './routes/_signed-in/$slug.tsx'
 import { Route as AgentLinksTokenRouteImport } from './routes/agent-links/$token.tsx'
 import { Route as InvitationsInvitationIdRouteImport } from './routes/invitations/$invitationId.tsx'
-import { Route as SignedInRepositoriesIndexRouteImport } from './routes/_signed-in/repositories/index.tsx'
-import { Route as SignedInRepositoriesRepositoryIdRouteImport } from './routes/_signed-in/repositories/$repositoryId.tsx'
-import { Route as SignedInSandboxesIndexRouteImport } from './routes/_signed-in/sandboxes/index.tsx'
-import { Route as SignedInSandboxesSandboxIdRouteImport } from './routes/_signed-in/sandboxes/$sandboxId.tsx'
-import { Route as SignedInSettingsIndexRouteImport } from './routes/_signed-in/settings/index.tsx'
-import { Route as SignedInSettingsSectionRouteImport } from './routes/_signed-in/settings/$section.tsx'
-import { Route as SignedInSettingsApiKeysRouteImport } from './routes/_signed-in/settings/api-keys.tsx'
+import { Route as SignedInSlugIndexRouteImport } from './routes/_signed-in/$slug/index.tsx'
+import { Route as SignedInSlugGetStartedRouteImport } from './routes/_signed-in/$slug/get-started.tsx'
+import { Route as SignedInSlugRepositoriesIndexRouteImport } from './routes/_signed-in/$slug/repositories/index.tsx'
+import { Route as SignedInSlugRepositoriesRepositoryIdRouteImport } from './routes/_signed-in/$slug/repositories/$repositoryId.tsx'
+import { Route as SignedInSlugSandboxesIndexRouteImport } from './routes/_signed-in/$slug/sandboxes/index.tsx'
+import { Route as SignedInSlugSandboxesSandboxIdRouteImport } from './routes/_signed-in/$slug/sandboxes/$sandboxId.tsx'
+import { Route as SignedInSlugSettingsIndexRouteImport } from './routes/_signed-in/$slug/settings/index.tsx'
+import { Route as SignedInSlugSettingsSectionRouteImport } from './routes/_signed-in/$slug/settings/$section.tsx'
+import { Route as SignedInSlugSettingsApiKeysRouteImport } from './routes/_signed-in/$slug/settings/api-keys.tsx'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
@@ -61,9 +63,9 @@ const SignedInIndexRoute = SignedInIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignedInRoute,
 } as any)
-const SignedInGetStartedRoute = SignedInGetStartedRouteImport.update({
-  id: '/get-started',
-  path: '/get-started',
+const SignedInSlugRoute = SignedInSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => SignedInRoute,
 } as any)
 const AgentLinksTokenRoute = AgentLinksTokenRouteImport.update({
@@ -76,44 +78,58 @@ const InvitationsInvitationIdRoute = InvitationsInvitationIdRouteImport.update({
   path: '/invitations/$invitationId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignedInRepositoriesIndexRoute =
-  SignedInRepositoriesIndexRouteImport.update({
+const SignedInSlugIndexRoute = SignedInSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SignedInSlugRoute,
+} as any)
+const SignedInSlugGetStartedRoute = SignedInSlugGetStartedRouteImport.update({
+  id: '/get-started',
+  path: '/get-started',
+  getParentRoute: () => SignedInSlugRoute,
+} as any)
+const SignedInSlugRepositoriesIndexRoute =
+  SignedInSlugRepositoriesIndexRouteImport.update({
     id: '/repositories/',
     path: '/repositories/',
-    getParentRoute: () => SignedInRoute,
+    getParentRoute: () => SignedInSlugRoute,
   } as any)
-const SignedInRepositoriesRepositoryIdRoute =
-  SignedInRepositoriesRepositoryIdRouteImport.update({
+const SignedInSlugRepositoriesRepositoryIdRoute =
+  SignedInSlugRepositoriesRepositoryIdRouteImport.update({
     id: '/repositories/$repositoryId',
     path: '/repositories/$repositoryId',
-    getParentRoute: () => SignedInRoute,
+    getParentRoute: () => SignedInSlugRoute,
   } as any)
-const SignedInSandboxesIndexRoute = SignedInSandboxesIndexRouteImport.update({
-  id: '/sandboxes/',
-  path: '/sandboxes/',
-  getParentRoute: () => SignedInRoute,
-} as any)
-const SignedInSandboxesSandboxIdRoute =
-  SignedInSandboxesSandboxIdRouteImport.update({
+const SignedInSlugSandboxesIndexRoute =
+  SignedInSlugSandboxesIndexRouteImport.update({
+    id: '/sandboxes/',
+    path: '/sandboxes/',
+    getParentRoute: () => SignedInSlugRoute,
+  } as any)
+const SignedInSlugSandboxesSandboxIdRoute =
+  SignedInSlugSandboxesSandboxIdRouteImport.update({
     id: '/sandboxes/$sandboxId',
     path: '/sandboxes/$sandboxId',
-    getParentRoute: () => SignedInRoute,
+    getParentRoute: () => SignedInSlugRoute,
   } as any)
-const SignedInSettingsIndexRoute = SignedInSettingsIndexRouteImport.update({
-  id: '/settings/',
-  path: '/settings/',
-  getParentRoute: () => SignedInRoute,
-} as any)
-const SignedInSettingsSectionRoute = SignedInSettingsSectionRouteImport.update({
-  id: '/settings/$section',
-  path: '/settings/$section',
-  getParentRoute: () => SignedInRoute,
-} as any)
-const SignedInSettingsApiKeysRoute = SignedInSettingsApiKeysRouteImport.update({
-  id: '/settings/api-keys',
-  path: '/settings/api-keys',
-  getParentRoute: () => SignedInRoute,
-} as any)
+const SignedInSlugSettingsIndexRoute =
+  SignedInSlugSettingsIndexRouteImport.update({
+    id: '/settings/',
+    path: '/settings/',
+    getParentRoute: () => SignedInSlugRoute,
+  } as any)
+const SignedInSlugSettingsSectionRoute =
+  SignedInSlugSettingsSectionRouteImport.update({
+    id: '/settings/$section',
+    path: '/settings/$section',
+    getParentRoute: () => SignedInSlugRoute,
+  } as any)
+const SignedInSlugSettingsApiKeysRoute =
+  SignedInSlugSettingsApiKeysRouteImport.update({
+    id: '/settings/api-keys',
+    path: '/settings/api-keys',
+    getParentRoute: () => SignedInSlugRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -122,16 +138,18 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/get-started': typeof SignedInGetStartedRoute
+  '/$slug': typeof SignedInSlugRouteWithChildren
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
-  '/repositories/$repositoryId': typeof SignedInRepositoriesRepositoryIdRoute
-  '/sandboxes/$sandboxId': typeof SignedInSandboxesSandboxIdRoute
-  '/settings/$section': typeof SignedInSettingsSectionRoute
-  '/settings/api-keys': typeof SignedInSettingsApiKeysRoute
-  '/repositories/': typeof SignedInRepositoriesIndexRoute
-  '/sandboxes/': typeof SignedInSandboxesIndexRoute
-  '/settings/': typeof SignedInSettingsIndexRoute
+  '/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/$slug/': typeof SignedInSlugIndexRoute
+  '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
+  '/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
+  '/$slug/settings/$section': typeof SignedInSlugSettingsSectionRoute
+  '/$slug/settings/api-keys': typeof SignedInSlugSettingsApiKeysRoute
+  '/$slug/repositories/': typeof SignedInSlugRepositoriesIndexRoute
+  '/$slug/sandboxes/': typeof SignedInSlugSandboxesIndexRoute
+  '/$slug/settings/': typeof SignedInSlugSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
@@ -139,17 +157,18 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/get-started': typeof SignedInGetStartedRoute
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/': typeof SignedInIndexRoute
-  '/repositories/$repositoryId': typeof SignedInRepositoriesRepositoryIdRoute
-  '/sandboxes/$sandboxId': typeof SignedInSandboxesSandboxIdRoute
-  '/settings/$section': typeof SignedInSettingsSectionRoute
-  '/settings/api-keys': typeof SignedInSettingsApiKeysRoute
-  '/repositories': typeof SignedInRepositoriesIndexRoute
-  '/sandboxes': typeof SignedInSandboxesIndexRoute
-  '/settings': typeof SignedInSettingsIndexRoute
+  '/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/$slug': typeof SignedInSlugIndexRoute
+  '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
+  '/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
+  '/$slug/settings/$section': typeof SignedInSlugSettingsSectionRoute
+  '/$slug/settings/api-keys': typeof SignedInSlugSettingsApiKeysRoute
+  '/$slug/repositories': typeof SignedInSlugRepositoriesIndexRoute
+  '/$slug/sandboxes': typeof SignedInSlugSandboxesIndexRoute
+  '/$slug/settings': typeof SignedInSlugSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -159,17 +178,19 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/_signed-in/get-started': typeof SignedInGetStartedRoute
+  '/_signed-in/$slug': typeof SignedInSlugRouteWithChildren
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/_signed-in/': typeof SignedInIndexRoute
-  '/_signed-in/repositories/$repositoryId': typeof SignedInRepositoriesRepositoryIdRoute
-  '/_signed-in/sandboxes/$sandboxId': typeof SignedInSandboxesSandboxIdRoute
-  '/_signed-in/settings/$section': typeof SignedInSettingsSectionRoute
-  '/_signed-in/settings/api-keys': typeof SignedInSettingsApiKeysRoute
-  '/_signed-in/repositories/': typeof SignedInRepositoriesIndexRoute
-  '/_signed-in/sandboxes/': typeof SignedInSandboxesIndexRoute
-  '/_signed-in/settings/': typeof SignedInSettingsIndexRoute
+  '/_signed-in/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/_signed-in/$slug/': typeof SignedInSlugIndexRoute
+  '/_signed-in/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
+  '/_signed-in/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
+  '/_signed-in/$slug/settings/$section': typeof SignedInSlugSettingsSectionRoute
+  '/_signed-in/$slug/settings/api-keys': typeof SignedInSlugSettingsApiKeysRoute
+  '/_signed-in/$slug/repositories/': typeof SignedInSlugRepositoriesIndexRoute
+  '/_signed-in/$slug/sandboxes/': typeof SignedInSlugSandboxesIndexRoute
+  '/_signed-in/$slug/settings/': typeof SignedInSlugSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -180,16 +201,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
-    | '/get-started'
+    | '/$slug'
     | '/agent-links/$token'
     | '/invitations/$invitationId'
-    | '/repositories/$repositoryId'
-    | '/sandboxes/$sandboxId'
-    | '/settings/$section'
-    | '/settings/api-keys'
-    | '/repositories/'
-    | '/sandboxes/'
-    | '/settings/'
+    | '/$slug/get-started'
+    | '/$slug/'
+    | '/$slug/repositories/$repositoryId'
+    | '/$slug/sandboxes/$sandboxId'
+    | '/$slug/settings/$section'
+    | '/$slug/settings/api-keys'
+    | '/$slug/repositories/'
+    | '/$slug/sandboxes/'
+    | '/$slug/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/device'
@@ -197,17 +220,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
-    | '/get-started'
     | '/agent-links/$token'
     | '/invitations/$invitationId'
     | '/'
-    | '/repositories/$repositoryId'
-    | '/sandboxes/$sandboxId'
-    | '/settings/$section'
-    | '/settings/api-keys'
-    | '/repositories'
-    | '/sandboxes'
-    | '/settings'
+    | '/$slug/get-started'
+    | '/$slug'
+    | '/$slug/repositories/$repositoryId'
+    | '/$slug/sandboxes/$sandboxId'
+    | '/$slug/settings/$section'
+    | '/$slug/settings/api-keys'
+    | '/$slug/repositories'
+    | '/$slug/sandboxes'
+    | '/$slug/settings'
   id:
     | '__root__'
     | '/_signed-in'
@@ -216,17 +240,19 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
-    | '/_signed-in/get-started'
+    | '/_signed-in/$slug'
     | '/agent-links/$token'
     | '/invitations/$invitationId'
     | '/_signed-in/'
-    | '/_signed-in/repositories/$repositoryId'
-    | '/_signed-in/sandboxes/$sandboxId'
-    | '/_signed-in/settings/$section'
-    | '/_signed-in/settings/api-keys'
-    | '/_signed-in/repositories/'
-    | '/_signed-in/sandboxes/'
-    | '/_signed-in/settings/'
+    | '/_signed-in/$slug/get-started'
+    | '/_signed-in/$slug/'
+    | '/_signed-in/$slug/repositories/$repositoryId'
+    | '/_signed-in/$slug/sandboxes/$sandboxId'
+    | '/_signed-in/$slug/settings/$section'
+    | '/_signed-in/$slug/settings/api-keys'
+    | '/_signed-in/$slug/repositories/'
+    | '/_signed-in/$slug/sandboxes/'
+    | '/_signed-in/$slug/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -291,11 +317,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInIndexRouteImport
       parentRoute: typeof SignedInRoute
     }
-    '/_signed-in/get-started': {
-      id: '/_signed-in/get-started'
-      path: '/get-started'
-      fullPath: '/get-started'
-      preLoaderRoute: typeof SignedInGetStartedRouteImport
+    '/_signed-in/$slug': {
+      id: '/_signed-in/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SignedInSlugRouteImport
       parentRoute: typeof SignedInRoute
     }
     '/agent-links/$token': {
@@ -312,80 +338,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvitationsInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_signed-in/repositories/': {
-      id: '/_signed-in/repositories/'
+    '/_signed-in/$slug/': {
+      id: '/_signed-in/$slug/'
+      path: '/'
+      fullPath: '/$slug/'
+      preLoaderRoute: typeof SignedInSlugIndexRouteImport
+      parentRoute: typeof SignedInSlugRoute
+    }
+    '/_signed-in/$slug/get-started': {
+      id: '/_signed-in/$slug/get-started'
+      path: '/get-started'
+      fullPath: '/$slug/get-started'
+      preLoaderRoute: typeof SignedInSlugGetStartedRouteImport
+      parentRoute: typeof SignedInSlugRoute
+    }
+    '/_signed-in/$slug/repositories/': {
+      id: '/_signed-in/$slug/repositories/'
       path: '/repositories'
-      fullPath: '/repositories/'
-      preLoaderRoute: typeof SignedInRepositoriesIndexRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/repositories/'
+      preLoaderRoute: typeof SignedInSlugRepositoriesIndexRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/repositories/$repositoryId': {
-      id: '/_signed-in/repositories/$repositoryId'
+    '/_signed-in/$slug/repositories/$repositoryId': {
+      id: '/_signed-in/$slug/repositories/$repositoryId'
       path: '/repositories/$repositoryId'
-      fullPath: '/repositories/$repositoryId'
-      preLoaderRoute: typeof SignedInRepositoriesRepositoryIdRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/repositories/$repositoryId'
+      preLoaderRoute: typeof SignedInSlugRepositoriesRepositoryIdRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/sandboxes/': {
-      id: '/_signed-in/sandboxes/'
+    '/_signed-in/$slug/sandboxes/': {
+      id: '/_signed-in/$slug/sandboxes/'
       path: '/sandboxes'
-      fullPath: '/sandboxes/'
-      preLoaderRoute: typeof SignedInSandboxesIndexRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/sandboxes/'
+      preLoaderRoute: typeof SignedInSlugSandboxesIndexRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/sandboxes/$sandboxId': {
-      id: '/_signed-in/sandboxes/$sandboxId'
+    '/_signed-in/$slug/sandboxes/$sandboxId': {
+      id: '/_signed-in/$slug/sandboxes/$sandboxId'
       path: '/sandboxes/$sandboxId'
-      fullPath: '/sandboxes/$sandboxId'
-      preLoaderRoute: typeof SignedInSandboxesSandboxIdRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/sandboxes/$sandboxId'
+      preLoaderRoute: typeof SignedInSlugSandboxesSandboxIdRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/settings/': {
-      id: '/_signed-in/settings/'
+    '/_signed-in/$slug/settings/': {
+      id: '/_signed-in/$slug/settings/'
       path: '/settings'
-      fullPath: '/settings/'
-      preLoaderRoute: typeof SignedInSettingsIndexRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/settings/'
+      preLoaderRoute: typeof SignedInSlugSettingsIndexRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/settings/$section': {
-      id: '/_signed-in/settings/$section'
+    '/_signed-in/$slug/settings/$section': {
+      id: '/_signed-in/$slug/settings/$section'
       path: '/settings/$section'
-      fullPath: '/settings/$section'
-      preLoaderRoute: typeof SignedInSettingsSectionRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/settings/$section'
+      preLoaderRoute: typeof SignedInSlugSettingsSectionRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
-    '/_signed-in/settings/api-keys': {
-      id: '/_signed-in/settings/api-keys'
+    '/_signed-in/$slug/settings/api-keys': {
+      id: '/_signed-in/$slug/settings/api-keys'
       path: '/settings/api-keys'
-      fullPath: '/settings/api-keys'
-      preLoaderRoute: typeof SignedInSettingsApiKeysRouteImport
-      parentRoute: typeof SignedInRoute
+      fullPath: '/$slug/settings/api-keys'
+      preLoaderRoute: typeof SignedInSlugSettingsApiKeysRouteImport
+      parentRoute: typeof SignedInSlugRoute
     }
   }
 }
 
+interface SignedInSlugRouteChildren {
+  SignedInSlugGetStartedRoute: typeof SignedInSlugGetStartedRoute
+  SignedInSlugIndexRoute: typeof SignedInSlugIndexRoute
+  SignedInSlugRepositoriesRepositoryIdRoute: typeof SignedInSlugRepositoriesRepositoryIdRoute
+  SignedInSlugSandboxesSandboxIdRoute: typeof SignedInSlugSandboxesSandboxIdRoute
+  SignedInSlugSettingsSectionRoute: typeof SignedInSlugSettingsSectionRoute
+  SignedInSlugSettingsApiKeysRoute: typeof SignedInSlugSettingsApiKeysRoute
+  SignedInSlugRepositoriesIndexRoute: typeof SignedInSlugRepositoriesIndexRoute
+  SignedInSlugSandboxesIndexRoute: typeof SignedInSlugSandboxesIndexRoute
+  SignedInSlugSettingsIndexRoute: typeof SignedInSlugSettingsIndexRoute
+}
+
+const SignedInSlugRouteChildren: SignedInSlugRouteChildren = {
+  SignedInSlugGetStartedRoute: SignedInSlugGetStartedRoute,
+  SignedInSlugIndexRoute: SignedInSlugIndexRoute,
+  SignedInSlugRepositoriesRepositoryIdRoute:
+    SignedInSlugRepositoriesRepositoryIdRoute,
+  SignedInSlugSandboxesSandboxIdRoute: SignedInSlugSandboxesSandboxIdRoute,
+  SignedInSlugSettingsSectionRoute: SignedInSlugSettingsSectionRoute,
+  SignedInSlugSettingsApiKeysRoute: SignedInSlugSettingsApiKeysRoute,
+  SignedInSlugRepositoriesIndexRoute: SignedInSlugRepositoriesIndexRoute,
+  SignedInSlugSandboxesIndexRoute: SignedInSlugSandboxesIndexRoute,
+  SignedInSlugSettingsIndexRoute: SignedInSlugSettingsIndexRoute,
+}
+
+const SignedInSlugRouteWithChildren = SignedInSlugRoute._addFileChildren(
+  SignedInSlugRouteChildren,
+)
+
 interface SignedInRouteChildren {
-  SignedInGetStartedRoute: typeof SignedInGetStartedRoute
+  SignedInSlugRoute: typeof SignedInSlugRouteWithChildren
   SignedInIndexRoute: typeof SignedInIndexRoute
-  SignedInRepositoriesRepositoryIdRoute: typeof SignedInRepositoriesRepositoryIdRoute
-  SignedInSandboxesSandboxIdRoute: typeof SignedInSandboxesSandboxIdRoute
-  SignedInSettingsSectionRoute: typeof SignedInSettingsSectionRoute
-  SignedInSettingsApiKeysRoute: typeof SignedInSettingsApiKeysRoute
-  SignedInRepositoriesIndexRoute: typeof SignedInRepositoriesIndexRoute
-  SignedInSandboxesIndexRoute: typeof SignedInSandboxesIndexRoute
-  SignedInSettingsIndexRoute: typeof SignedInSettingsIndexRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
-  SignedInGetStartedRoute: SignedInGetStartedRoute,
+  SignedInSlugRoute: SignedInSlugRouteWithChildren,
   SignedInIndexRoute: SignedInIndexRoute,
-  SignedInRepositoriesRepositoryIdRoute: SignedInRepositoriesRepositoryIdRoute,
-  SignedInSandboxesSandboxIdRoute: SignedInSandboxesSandboxIdRoute,
-  SignedInSettingsSectionRoute: SignedInSettingsSectionRoute,
-  SignedInSettingsApiKeysRoute: SignedInSettingsApiKeysRoute,
-  SignedInRepositoriesIndexRoute: SignedInRepositoriesIndexRoute,
-  SignedInSandboxesIndexRoute: SignedInSandboxesIndexRoute,
-  SignedInSettingsIndexRoute: SignedInSettingsIndexRoute,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(

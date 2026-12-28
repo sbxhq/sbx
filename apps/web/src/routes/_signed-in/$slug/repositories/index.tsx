@@ -2,11 +2,11 @@ import { noop } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 
-import { pathInsideApp } from "../../../account/auth-client.ts";
-import { connectionsQuery } from "../../../connections/use-connections.ts";
-import { RepositoriesPage } from "../../../repositories/repositories-page.tsx";
+import { pathInsideApp } from "../../../../account/auth-client.ts";
+import { connectionsQuery } from "../../../../connections/use-connections.ts";
+import { RepositoriesPage } from "../../../../repositories/repositories-page.tsx";
 
-export const Route = createFileRoute("/_signed-in/repositories/")({
+export const Route = createFileRoute("/_signed-in/$slug/repositories/")({
   validateSearch: Schema.toStandardSchemaV1(
     Schema.Struct({
       /** Opens the add dialog, as when linking GitHub from it comes back. */
@@ -17,9 +17,12 @@ export const Route = createFileRoute("/_signed-in/repositories/")({
       state: Schema.optional(Schema.String),
     }),
   ),
-  beforeLoad: ({ search }) => {
+  beforeLoad: ({ search, params }) => {
     if (search.setup_action === undefined) return;
-    throw redirect({ href: pathInsideApp(search.state ?? "/repositories"), replace: true });
+    throw redirect({
+      href: pathInsideApp(search.state ?? `/${params.slug}/repositories`),
+      replace: true,
+    });
   },
   loader: ({ context }) => void context.queryClient.query(connectionsQuery).catch(noop),
   component: RepositoriesRoute,

@@ -2,18 +2,21 @@ import type { OrganizationId } from "@sbx/contract";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { authCall, authClient } from "../account/auth-client.ts";
+import { currentAccountQuery } from "../account/use-current-account.ts";
 
 /**
- * Makes an organization the one you work in and opens its home page. Everything cached belonged
- * to the one you left, so it goes.
+ * Opens an organization's home page, which makes it the one this tab and the session are in
+ * (`openOrganization`). Its slug is read again, as a team just joined isn't in the list yet.
  */
 export const useEnterOrganization = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return async (organizationId: OrganizationId) => {
-    await authCall(authClient.organization.setActive({ organizationId }));
-    queryClient.clear();
-    await navigate({ to: "/" });
+    const currentAccount = await queryClient.query({ ...currentAccountQuery, staleTime: 0 });
+    const entered = currentAccount.organizations.find(
+      (organization) => organization.id === organizationId,
+    );
+    if (entered === undefined) throw new Error("You're not a member of this team.");
+    await navigate({ to: "/$slug", params: { slug: entered.slug } });
   };
 };

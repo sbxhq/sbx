@@ -18,7 +18,7 @@ const listCommand = Command.make(
       servicesGuideOf(
         offeredServices.map(({ id }) => id),
         serviceAccounts.map(({ serviceId }) => serviceId),
-        sbx.url.origin,
+        yield* sbx.organizationUrl,
       ),
     );
   }),

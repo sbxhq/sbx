@@ -1,30 +1,30 @@
 import { allows } from "@sbx/contract";
 import { noop } from "@tanstack/react-query";
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, rootRouteId } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 
-import { apiKeysQuery } from "../../../account/use-api-keys.ts";
-import { currentAccountQuery } from "../../../account/use-current-account.ts";
-import { gitHubAppQuery } from "../../../account/use-github-app.ts";
-import { signInMethodsQuery } from "../../../account/use-sign-in-methods.ts";
-import { agentAccountsQuery } from "../../../agents/use-agent-accounts.ts";
-import { agentVendorsQuery } from "../../../agents/use-agent-vendors.ts";
-import { billingQuery } from "../../../billing/use-billing.ts";
-import { connectionsQuery } from "../../../connections/use-connections.ts";
-import { providersQuery } from "../../../connections/use-providers.ts";
-import { webhooksQuery } from "../../../connections/use-webhooks.ts";
-import { deadLettersQuery } from "../../../dead-letters/use-dead-letters.ts";
-import { prefetchMembers } from "../../../people/use-members.ts";
-import { serviceAccountsQuery } from "../../../services/use-service-accounts.ts";
-import { servicesQuery } from "../../../services/use-services.ts";
-import { isSettingsSection } from "../../../settings/settings-sections.ts";
-import { SettingsPage } from "../../../settings/settings-page.tsx";
-import { PagePending } from "../../../shared/page-pending.tsx";
+import { apiKeysQuery } from "../../../../account/use-api-keys.ts";
+import { currentAccountQuery } from "../../../../account/use-current-account.ts";
+import { gitHubAppQuery } from "../../../../account/use-github-app.ts";
+import { signInMethodsQuery } from "../../../../account/use-sign-in-methods.ts";
+import { agentAccountsQuery } from "../../../../agents/use-agent-accounts.ts";
+import { agentVendorsQuery } from "../../../../agents/use-agent-vendors.ts";
+import { billingQuery } from "../../../../billing/use-billing.ts";
+import { connectionsQuery } from "../../../../connections/use-connections.ts";
+import { providersQuery } from "../../../../connections/use-providers.ts";
+import { webhooksQuery } from "../../../../connections/use-webhooks.ts";
+import { deadLettersQuery } from "../../../../dead-letters/use-dead-letters.ts";
+import { prefetchMembers } from "../../../../people/use-members.ts";
+import { serviceAccountsQuery } from "../../../../services/use-service-accounts.ts";
+import { servicesQuery } from "../../../../services/use-services.ts";
+import { isSettingsSection } from "../../../../settings/settings-sections.ts";
+import { SettingsPage } from "../../../../settings/settings-page.tsx";
+import { PagePending } from "../../../../shared/page-pending.tsx";
 
-export const Route = createFileRoute("/_signed-in/settings/$section")({
+export const Route = createFileRoute("/_signed-in/$slug/settings/$section")({
   params: {
     parse: ({ section }) => {
-      if (!isSettingsSection(section)) throw notFound();
+      if (!isSettingsSection(section)) throw notFound({ routeId: rootRouteId });
       return { section };
     },
   },
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_signed-in/settings/$section")({
   // Each section's data, so a section opened from the settings' sidebar finds it read. The account
   // is awaited: the sidebar's sections depend on the role and the team, and drawn without them they
   // would move once it arrives. It's cached after the first visit.
-  loader: async ({ context: { queryClient }, params: { section } }) => {
+  loader: async ({ context: { queryClient }, params: { slug, section } }) => {
     if (section === "providers") {
       void queryClient.query(connectionsQuery).catch(noop);
       void queryClient.query(providersQuery).catch(noop);
@@ -69,7 +69,11 @@ export const Route = createFileRoute("/_signed-in/settings/$section")({
       (section !== "billing" || allows(currentAccount.role, "manageBilling")) &&
       (section !== "people" || !currentAccount.currentOrganization.personal);
     if (!shown) {
-      throw redirect({ to: "/settings/$section", params: { section: "providers" }, replace: true });
+      throw redirect({
+        to: "/$slug/settings/$section",
+        params: { slug, section: "providers" },
+        replace: true,
+      });
     }
   },
   // A first visit waits for the account; the shell draws the page's place meanwhile.

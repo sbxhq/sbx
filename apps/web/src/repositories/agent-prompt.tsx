@@ -8,19 +8,21 @@ import { CopyButton } from "../shared/copy-button.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { setupPromptOf } from "./setup-prompt-of.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * The prompt for the person's coding agent; every agent takes the same one. What follows the
  * prompt, such as Continue on Get started, comes as `children`.
  */
 export function AgentPrompt(props: { repository: RepositoryDetails; children?: React.ReactNode }) {
+  const slug = useSlug();
   const prompt = setupPromptOf(fullNameOf(props.repository), window.location.origin);
   return (
     <Section>
       <SectionHeader title="Prompt for your agent">
         <Link
-          to="/repositories/$repositoryId"
-          params={{ repositoryId: props.repository.id }}
+          to="/$slug/repositories/$repositoryId"
+          params={{ slug, repositoryId: props.repository.id }}
           search={{ tab: "recipe" }}
           className="ix-link text-sm text-muted-foreground"
         >

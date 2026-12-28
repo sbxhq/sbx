@@ -53,12 +53,14 @@ import { useSandbox, useSandboxHistory } from "./use-sandbox.ts";
 import { useSandboxAccess } from "./use-sandbox-access.ts";
 import { useSandboxAction } from "./use-sandbox-action.ts";
 import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * One sandbox, as Render lays out a service: what runs in the wide column (its state, previews,
  * processes), the facts beside it (how to get in, services, activity). One column on a phone.
  */
 export function SandboxPage(props: { sandboxId: SandboxId }) {
+  const slug = useSlug();
   const sandbox = useSandbox(props.sandboxId);
   const repositories = useRepositories();
   const repository = repositories.data?.find((each) => each.id === sandbox.data?.repositoryId);
@@ -83,7 +85,11 @@ export function SandboxPage(props: { sandboxId: SandboxId }) {
         {sandbox.error instanceof SandboxNotFound && (
           <Tray>
             <RowMessage title="This sandbox is gone">
-              <Button variant="outline" nativeButton={false} render={<Link to="/sandboxes" />}>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link to="/$slug/sandboxes" params={{ slug }} />}
+              >
                 All sandboxes
               </Button>
             </RowMessage>
@@ -116,11 +122,12 @@ function RepositoryLink(props: {
   repositoryId: RepositoryId | null | undefined;
   repository: LinkedRepository | undefined;
 }) {
+  const slug = useSlug();
   if (props.repository !== undefined) {
     return (
       <Link
-        to="/repositories/$repositoryId"
-        params={{ repositoryId: props.repository.id }}
+        to="/$slug/repositories/$repositoryId"
+        params={{ slug, repositoryId: props.repository.id }}
         className="truncate rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {fullNameOf(props.repository)}

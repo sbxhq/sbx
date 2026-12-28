@@ -15,6 +15,7 @@ import { AuthenticationLayer } from "../auth/AuthenticationLayer.ts";
 import { GitHubHandlers } from "../github/api/GitHubHandlers.ts";
 import { HealthHandlers } from "../health/HealthHandlers.ts";
 import { InvitationHandlers } from "../invitation/InvitationHandlers.ts";
+import { OrganizationHandlers } from "../organization/OrganizationHandlers.ts";
 import { ConnectionHandlers } from "../connection/ConnectionHandlers.ts";
 import { ServiceHandlers } from "../service/ServiceHandlers.ts";
 import { ServiceResourceHandlers } from "../service/api/ServiceResourceHandlers.ts";
@@ -31,6 +32,7 @@ const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/api/openapi.json" }
   Layer.provide([
     HealthHandlers,
     AccountHandlers,
+    OrganizationHandlers,
     GitHubHandlers,
     InvitationHandlers,
     ConnectionHandlers,

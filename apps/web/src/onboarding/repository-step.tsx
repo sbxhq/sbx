@@ -7,6 +7,7 @@ import {
 import { Button } from "@sbx/ui/components/button";
 import { Tray, TrayRow, TrayRowText } from "@sbx/ui/components/tray";
 
+import { useSlug } from "../organizations/use-slug.ts";
 import { RepositoryPicker } from "../repositories/repository-picker.tsx";
 import { RunsOn } from "../repositories/runs-on.tsx";
 
@@ -22,6 +23,7 @@ export function RepositoryStep(props: {
   onChoose: (repositoryId: RepositoryId) => void;
   onChange: () => void;
 }) {
+  const slug = useSlug();
   const { picked } = props;
   if (picked !== undefined && !props.changing) {
     return (
@@ -64,7 +66,7 @@ export function RepositoryStep(props: {
       )}
       <RepositoryPicker
         connectionId={props.connections[0]?.id ?? null}
-        returnPath="/get-started"
+        returnPath={`/${slug}/get-started`}
         onAdded={async (repository) => props.onChoose(repository.id)}
       />
     </div>

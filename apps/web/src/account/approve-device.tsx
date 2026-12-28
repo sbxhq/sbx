@@ -16,6 +16,7 @@ import { SignedOutMessage } from "../shared/signed-out-message.tsx";
 import { SignedOutActions } from "../shared/signed-out-actions.tsx";
 import { SignedOutIcon } from "../shared/signed-out-icon.tsx";
 import { authCall, errorMessage } from "./auth-client.ts";
+import { useCurrentAccount } from "./use-current-account.ts";
 import { SignedOutLoading } from "../shared/signed-out-loading.tsx";
 
 // Its own client: with this plugin Better Auth's types can't be named in an export.
@@ -35,6 +36,7 @@ export function ApproveDevice(props: {
 }) {
   const { userCode } = props;
   const setupRepository = useSetupRepository();
+  const currentAccount = useCurrentAccount();
   const deviceRequest = useQuery(deviceRequestQuery(userCode));
   const approveDevice = useMutation({
     mutationFn: () => authCall(deviceAuthClient.device.approve({ userCode })),
@@ -65,7 +67,8 @@ export function ApproveDevice(props: {
   }
   if (approveDevice.isSuccess || deviceRequest.data.status === "approved") {
     // During setup the agent signed in, so the person goes back to following it.
-    if (setupRepository !== null && !setupRepository.dismissed) {
+    const slug = currentAccount.data?.currentOrganization.slug;
+    if (setupRepository !== null && !setupRepository.dismissed && slug !== undefined) {
       return (
         <SignedOutMessage>
           <SignedOutIcon>
@@ -73,7 +76,10 @@ export function ApproveDevice(props: {
           </SignedOutIcon>
           <SignedOutHeading title="The CLI is signed in">Your agent carries on.</SignedOutHeading>
           <SignedOutActions>
-            <Button nativeButton={false} render={<Link to="/get-started" />}>
+            <Button
+              nativeButton={false}
+              render={<Link to="/$slug/get-started" params={{ slug }} />}
+            >
               Back to setup
             </Button>
           </SignedOutActions>

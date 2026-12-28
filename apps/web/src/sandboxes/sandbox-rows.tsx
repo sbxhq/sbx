@@ -17,6 +17,7 @@ import { SandboxSkeletonRows } from "./sandbox-skeleton-rows.tsx";
 import { sandboxStatusOf } from "./sandbox-status-of.ts";
 import { type SandboxAccess, useSandboxAccessOf } from "./use-sandbox-access.ts";
 import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /** Enough skeleton rows to fill a screen; more would only cost time. */
 const SKELETON_ROWS_AT_MOST = 12;
@@ -73,6 +74,7 @@ function SandboxRow(props: {
   link: ReturnType<ReturnType<typeof useRovingFocus>["rowLink"]>;
   menuTabIndex: number;
 }) {
+  const slug = useSlug();
   const { sandbox, access } = props;
   const status = sandboxStatusOf(sandbox, props.now);
   const sandboxNameOf = useSandboxNameOf();
@@ -80,7 +82,7 @@ function SandboxRow(props: {
     <TrayRow variant="link" lazy>
       <TrayRowLink
         {...props.link}
-        render={<Link to="/sandboxes/$sandboxId" params={{ sandboxId: sandbox.id }} />}
+        render={<Link to="/$slug/sandboxes/$sandboxId" params={{ slug, sandboxId: sandbox.id }} />}
       >
         <SandboxRowBlocks when={relativeTime(sandbox.createdAt, props.now)}>
           <SandboxRowName startedBy={access.startedBy}>

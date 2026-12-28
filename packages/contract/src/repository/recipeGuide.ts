@@ -19,7 +19,7 @@ const sizeList = Object.entries(SANDBOX_SIZES)
   )
   .join(", ");
 
-const servicesSettingsUrl = (appOrigin: string) => `${appOrigin}/settings/services`;
+const servicesSettingsUrl = (organizationUrl: string) => `${organizationUrl}/settings/services`;
 
 const cliSection = (appOrigin: string) => [
   "## Before you start: the sbx CLI",
@@ -90,10 +90,10 @@ const serviceEntry = (serviceId: ServiceId, hasAccount: boolean) => {
 export const servicesGuideOf = (
   offeredServiceIds: ReadonlyArray<ServiceId>,
   accountServiceIds: ReadonlyArray<ServiceId>,
-  appOrigin: string,
+  organizationUrl: string,
 ) =>
   [
-    `Each service makes a resource of its own for every sandbox, such as a database branch, from the organization's account, before \`setup\` runs; its outputs reach the app through \`env\`. A sandbox whose recipe names a service the organization has no account for fails to start until a person adds one under Settings → Services (${servicesSettingsUrl(appOrigin)}).`,
+    `Each service makes a resource of its own for every sandbox, such as a database branch, from the organization's account, before \`setup\` runs; its outputs reach the app through \`env\`. A sandbox whose recipe names a service the organization has no account for fails to start until a person adds one under Settings → Services (${servicesSettingsUrl(organizationUrl)}).`,
     "",
     ...offeredServiceIds.map((serviceId) =>
       serviceEntry(serviceId, accountServiceIds.includes(serviceId)),
@@ -149,9 +149,10 @@ const exampleOf = (exampleServiceId: ServiceId | undefined) => {
 
 /**
  * What an agent needs beyond the repository: how sbx runs a recipe and every service it offers.
- * `serviceIds` are the organization's accounts; `appOrigin` is sbx's web app, for its settings link.
+ * `serviceIds` are the organization's accounts; `organizationUrl` is its pages in sbx's web app,
+ * `https://<app>/<slug>`, for its settings link.
  */
-export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, appOrigin: string) =>
+export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, organizationUrl: string) =>
   [
     "## How sbx builds and runs a recipe",
     "",
@@ -199,7 +200,7 @@ export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, appOrigin: s
     "",
     "### Services",
     "",
-    servicesGuideOf(Object.values(Services), serviceIds, appOrigin),
+    servicesGuideOf(Object.values(Services), serviceIds, organizationUrl),
     "",
     "### An example",
     "",
@@ -232,8 +233,9 @@ export const recipePromptOf = (
   repositoryDetails: RepositoryDetails,
   repositoryRecipe: RepositoryRecipe,
   serviceIds: ReadonlyArray<ServiceId>,
-  appOrigin: string,
+  organizationUrl: string,
 ) => {
+  const appOrigin = new URL(organizationUrl).origin;
   const fullName = fullNameOf(repositoryDetails);
   let savedRecipe: ReadonlyArray<string> = [];
   if (repositoryRecipe.updatedAt !== null) savedRecipe = savedRecipeSection(repositoryRecipe);
@@ -285,9 +287,9 @@ export const recipePromptOf = (
     "",
     "## 5. Report",
     "",
-    `Give a table of the dependencies: each one, the file that shows it, and where it comes from in the recipe. Then list every change you made to the repository for sandboxes (a host or origin check, an address it binds), each with the setting in \`env\` that turns it on and the branch it is on, which the recipe needs merged. Then say what you assumed, what you couldn't tell, what doesn't work without the person's own credentials, and what they still have to do, such as adding a service account under Settings → Services (${servicesSettingsUrl(appOrigin)}) or setting the repository environment variables you named, each with where its value comes from (${appOrigin}/repositories/${repositoryDetails.id}?tab=variables).`,
+    `Give a table of the dependencies: each one, the file that shows it, and where it comes from in the recipe. Then list every change you made to the repository for sandboxes (a host or origin check, an address it binds), each with the setting in \`env\` that turns it on and the branch it is on, which the recipe needs merged. Then say what you assumed, what you couldn't tell, what doesn't work without the person's own credentials, and what they still have to do, such as adding a service account under Settings → Services (${servicesSettingsUrl(organizationUrl)}) or setting the repository environment variables you named, each with where its value comes from (${organizationUrl}/repositories/${repositoryDetails.id}?tab=variables).`,
     "",
     ...savedRecipe,
-    recipeGuideOf(serviceIds, appOrigin),
+    recipeGuideOf(serviceIds, organizationUrl),
   ].join("\n");
 };

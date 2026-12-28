@@ -17,9 +17,11 @@ import { SettingRow } from "../shared/setting-row.tsx";
 import { SettingSelect } from "../shared/setting-select.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";
 import { repositoriesQuery } from "./use-repositories.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /** Only providers the team connected; with none, the way to connect one. */
 export function RunsOn(props: { repository: RepositoryDetails }) {
+  const slug = useSlug();
   const queryClient = useQueryClient();
   const connections = useConnections();
   const changeConnection = useMutation({
@@ -51,7 +53,9 @@ export function RunsOn(props: { repository: RepositoryDetails }) {
             <Button
               variant="outline"
               nativeButton={false}
-              render={<Link to="/settings/$section" params={{ section: "providers" }} />}
+              render={
+                <Link to="/$slug/settings/$section" params={{ slug, section: "providers" }} />
+              }
             >
               Open providers
             </Button>

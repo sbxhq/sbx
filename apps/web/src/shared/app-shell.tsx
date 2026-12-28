@@ -4,6 +4,7 @@ import { Outlet, useMatchRoute } from "@tanstack/react-router";
 import { SetupGuide } from "../onboarding/setup-guide.tsx";
 import { SettingsSidebar } from "../settings/settings-sidebar.tsx";
 import { AppSidebar } from "./app-sidebar.tsx";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * Everything signed in: one sidebar on the sidebar's color and the page beside it on the page's,
@@ -11,11 +12,12 @@ import { AppSidebar } from "./app-sidebar.tsx";
  * no sidebar: it is a split pane of its own.
  */
 export function AppShell() {
+  const slug = useSlug();
   const matchRoute = useMatchRoute();
-  const inSettings = Boolean(matchRoute({ to: "/settings", fuzzy: true }));
+  const inSettings = Boolean(matchRoute({ to: "/$slug/settings", params: { slug }, fuzzy: true }));
   // The provider stays around Get started too, so a page that leaves or enters it never draws
   // its sidebar trigger outside one.
-  if (matchRoute({ to: "/get-started" })) {
+  if (matchRoute({ to: "/$slug/get-started", params: { slug } })) {
     return (
       <SidebarProvider>
         <Outlet />

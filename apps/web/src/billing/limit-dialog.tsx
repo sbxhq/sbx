@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import type * as React from "react";
 
 import { useAllows } from "../account/use-allows.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 export type LimitReached = {
   kind: "running-sandboxes" | "repositories";
@@ -55,6 +56,7 @@ export function LimitDialog(props: {
   onOpenChange: (open: boolean) => void;
   children?: React.ReactNode;
 }) {
+  const slug = useSlug();
   const manageBilling = useAllows("manageBilling");
   const { limitReached } = props;
   let detail = "";
@@ -66,7 +68,7 @@ export function LimitDialog(props: {
     upgrade = (
       <Button
         nativeButton={false}
-        render={<Link to="/settings/$section" params={{ section: "billing" }} />}
+        render={<Link to="/$slug/settings/$section" params={{ slug, section: "billing" }} />}
         onClick={() => props.onOpenChange(false)}
       >
         Upgrade to {PLAN_NAMES[nextPlan]}

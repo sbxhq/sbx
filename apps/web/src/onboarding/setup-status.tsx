@@ -14,6 +14,7 @@ import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
 import { ServiceAccountForm } from "../services/service-account-form.tsx";
 import { useNow } from "../shared/use-now.ts";
 import { type SetupPartId, useSetupProgress } from "./use-setup-progress.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * What the person's agent does, in order, as a timeline: done parts are one line, the first open
@@ -22,6 +23,7 @@ import { type SetupPartId, useSetupProgress } from "./use-setup-progress.ts";
  * popover around it when a link opens another page.
  */
 export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () => void }) {
+  const slug = useSlug();
   const progress = useSetupProgress(props.repositoryId);
   const now = useNow(false);
   const [starting, setStarting] = useState(false);
@@ -35,8 +37,8 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
       nativeButton={false}
       render={
         <Link
-          to="/sandboxes/$sandboxId"
-          params={{ sandboxId: sandbox.id }}
+          to="/$slug/sandboxes/$sandboxId"
+          params={{ slug, sandboxId: sandbox.id }}
           onClick={props.onLeave}
         />
       }
@@ -91,8 +93,8 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
 
   let selfServe: ReactNode = (
     <Link
-      to="/repositories/$repositoryId"
-      params={{ repositoryId: props.repositoryId }}
+      to="/$slug/repositories/$repositoryId"
+      params={{ slug, repositoryId: props.repositoryId }}
       search={{ tab: "recipe" }}
       onClick={props.onLeave}
       className="ix-link"

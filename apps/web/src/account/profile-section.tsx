@@ -2,28 +2,21 @@ import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { GitHubLinkBroken } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@sbx/ui/components/input-group";
 import { Input } from "@sbx/ui/components/input";
 import { Label } from "@sbx/ui/components/label";
 import { Tray, TrayRow } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
-import { CheckIcon } from "lucide-react";
 import type * as React from "react";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { LinkedEmailsSection } from "../agents/linked-emails-section.tsx";
 import { ConfirmDialog } from "../shared/confirm-dialog.tsx";
 import { RetryButton } from "../shared/retry-button.tsx";
 import { RowMessage } from "../shared/row-message.tsx";
 import { Section } from "../shared/section.tsx";
+import { SavingInput } from "../shared/saving-input.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { ApiKeysSection } from "./api-keys-section.tsx";
 import { authCall, authClient, errorMessage } from "./auth-client.ts";
@@ -34,6 +27,7 @@ import { useGitHubApp } from "./use-github-app.ts";
 import { useLinkGitHub } from "./use-link-github.ts";
 import { signInMethodsQuery, useSignInMethods } from "./use-sign-in-methods.ts";
 import { linkedGitHubAccountQuery, useLinkedGitHubAccount } from "./use-linked-github-account.ts";
+import { useSlug } from "../organizations/use-slug.ts";
 
 /**
  * Who you are to your teams and how you sign in, in one block, then your linked agent emails and
@@ -94,86 +88,29 @@ function ProfileRow(props: {
   );
 }
 
-/**
- * Your name: it saves when you leave the field or press Enter, as the repository's settings save
- * when picked; Escape puts it back. Its state shows inside the field, so nothing moves.
- */
+/** Your name, saved as you leave the field (`SavingInput`). */
 function NameRow(props: { name: string }) {
   const queryClient = useQueryClient();
-  const [name, setName] = useState(props.name);
-  const [saved, setSaved] = useState(false);
   const saveName = useMutation({
     mutationFn: (newName: string) => authCall(authClient.updateUser({ name: newName })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: currentAccountQuery.queryKey });
-      setSaved(true);
-    },
-    onError: (error) => {
-      setName(props.name);
-      toast.error(`Couldn't save your name: ${errorMessage(error)}`);
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: currentAccountQuery.queryKey }),
   });
-  // Escape blurs too; this keeps that blur from saving what it put back.
-  const cancelled = useRef(false);
-  const commit = () => {
-    if (cancelled.current) {
-      cancelled.current = false;
-      setName(props.name);
-      return;
-    }
-    const trimmed = name.trim();
-    if (trimmed === "" || trimmed === props.name) {
-      setName(props.name);
-      return;
-    }
-    setName(trimmed);
-    saveName.mutate(trimmed);
-  };
-  let state: React.ReactNode = null;
-  if (saveName.isPending) state = "Saving…";
-  if (saved && !saveName.isPending) {
-    state = (
-      <>
-        <CheckIcon aria-hidden="true" />
-        Saved
-      </>
-    );
-  }
   return (
     <ProfileRow label="Name" htmlFor="name">
-      <InputGroup className="w-full">
-        <InputGroupInput
-          id="name"
-          autoComplete="name"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setSaved(false);
-          }}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") {
-              cancelled.current = true;
-              event.currentTarget.blur();
-            }
-          }}
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupText aria-live="polite">{state}</InputGroupText>
-        </InputGroupAddon>
-      </InputGroup>
+      <SavingInput id="name" autoComplete="name" value={props.name} onSave={saveName.mutateAsync} />
     </ProfileRow>
   );
 }
 
 function GitHubRow() {
+  const slug = useSlug();
   const queryClient = useQueryClient();
-  const { error } = useSearch({ from: "/_signed-in/settings/$section" });
+  const { error } = useSearch({ from: "/_signed-in/$slug/settings/$section" });
   const linked = useLinkedGitHubAccount(true);
   const router = useRouter();
   const linkGitHub = useLinkGitHub(
-    router.buildLocation({ to: "/settings/$section", params: { section: "profile" } }).href,
+    router.buildLocation({ to: "/$slug/settings/$section", params: { slug, section: "profile" } })
+      .href,
   );
   const signInMethods = useSignInMethods();
   const [unlinking, setUnlinking] = useState(false);
