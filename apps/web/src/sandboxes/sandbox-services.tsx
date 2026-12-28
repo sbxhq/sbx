@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type SandboxId,
   type ServiceResourceDetails,
@@ -40,6 +41,11 @@ const STATUS: {
 
 type ResourceAction = { resource: ServiceResourceDetails; action: "delete" | "reset" };
 
+const resourceEvent = (action: ResourceAction["action"]) => {
+  if (action === "reset") return "service resource reset";
+  return "service resource deleted";
+};
+
 const confirmationOf = ({ resource, action }: ResourceAction) => {
   if (action === "reset") {
     return {
@@ -69,6 +75,7 @@ export function SandboxServices(props: { sandboxId: SandboxId; canChange: boolea
     const params = { params: { sandboxId: props.sandboxId, serviceResourceId: resource.id } };
     if (action === "reset") await runApi((client) => client.serviceResource.reset(params));
     if (action === "delete") await runApi((client) => client.serviceResource.remove(params));
+    captureAnalyticsEvent(resourceEvent(action), { service: resource.serviceId });
     await queryClient.invalidateQueries({
       queryKey: sandboxResourcesQuery(props.sandboxId).queryKey,
     });

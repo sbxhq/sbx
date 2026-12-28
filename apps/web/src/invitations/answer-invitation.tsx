@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import { FieldError } from "@sbx/ui/components/field";
@@ -34,6 +35,7 @@ export function AnswerInvitation(props: { invitationId: string; email: string })
   const acceptInvitation = async (organizationId: OrganizationId) => {
     setJoinFailure(null);
     await authCall(authClient.organization.acceptInvitation({ invitationId }));
+    captureAnalyticsEvent("invitation accepted", { from: "invitation link" });
     await enterOrganization(organizationId);
   };
   if (invitation.isPending) {
@@ -71,6 +73,7 @@ export function AnswerInvitation(props: { invitationId: string; email: string })
         confirmLabel="Decline"
         onConfirm={async () => {
           await authCall(authClient.organization.rejectInvitation({ invitationId }));
+          captureAnalyticsEvent("invitation declined");
           toast.success("Invitation declined");
           await queryClient.invalidateQueries({ queryKey: invitationsToMeQuery.queryKey });
           await navigate({ to: "/" });

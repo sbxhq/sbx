@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type ConnectionDetails,
   type ProviderDetails,
@@ -75,6 +76,7 @@ export function ConnectionRow(props: {
       runApi((client) =>
         client.connection.buildBaseImage({ params: { connectionId: connection.id } }),
       ),
+    onSuccess: () => captureAnalyticsEvent("base image built", { provider: connection.providerId }),
     onError: (error) => toast.error(`Couldn't start the build: ${errorMessage(error)}`),
     onSettled: () => queryClient.invalidateQueries({ queryKey: connectionsQuery.queryKey }),
   });
@@ -181,6 +183,7 @@ export function ConnectionRow(props: {
           await runApi((client) =>
             client.connection.remove({ params: { connectionId: connection.id } }),
           );
+          captureAnalyticsEvent("provider removed", { provider: connection.providerId });
           await queryClient.invalidateQueries({ queryKey: connectionsQuery.queryKey });
           await queryClient.invalidateQueries({ queryKey: webhooksQuery.queryKey });
         }}

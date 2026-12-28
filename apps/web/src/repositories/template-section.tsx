@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { ImageStatuses, type RepositoryId, fullNameOf } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Spinner } from "@sbx/ui/components/spinner";
@@ -19,6 +20,11 @@ import { templateQuery, useTemplate } from "./use-template.ts";
 const shortCommit = (commit: string | null) => commit?.slice(0, 7) ?? "";
 
 /** What every sandbox starts from: the recipe's steps, run once on the default branch. */
+const templateEvent = (refresh: boolean) => {
+  if (refresh) return "template refreshed";
+  return "template built";
+};
+
 export function TemplateSection(props: { repositoryId: RepositoryId }) {
   const queryClient = useQueryClient();
   const repository = useRepository(props.repositoryId);
@@ -29,6 +35,7 @@ export function TemplateSection(props: { repositoryId: RepositoryId }) {
     try {
       if (refresh) await runApi((client) => client.repository.refreshTemplate(params));
       if (!refresh) await runApi((client) => client.repository.buildTemplate(params));
+      captureAnalyticsEvent(templateEvent(refresh));
     } finally {
       await queryClient.invalidateQueries({ queryKey: templateQuery(props.repositoryId).queryKey });
     }

@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 /** Copies a value; its label says "Copied" for a moment, in the same width. */
-export function CopyButton(props: { value: string; label?: string; size?: "default" | "sm" }) {
+export function CopyButton(props: {
+  value: string;
+  label?: string;
+  size?: "default" | "sm";
+  onCopied?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -18,7 +23,10 @@ export function CopyButton(props: { value: string; label?: string; size?: "defau
       size={props.size ?? "default"}
       onClick={() => {
         navigator.clipboard.writeText(props.value).then(
-          () => setCopied(true),
+          () => {
+            setCopied(true);
+            props.onCopied?.();
+          },
           () => toast.error("Couldn't copy. Your browser blocked it."),
         );
       }}

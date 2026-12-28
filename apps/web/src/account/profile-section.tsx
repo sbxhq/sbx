@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { GitHubLinkBroken } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -180,7 +181,9 @@ function GitHubRow() {
     mutationFn: async () => {
       const accounts = await authCall(authClient.listAccounts());
       const github = accounts.find((account) => account.providerId === "github");
-      if (github !== undefined) await authCall(authClient.unlinkAccount({ accountId: github.id }));
+      if (github === undefined) return;
+      await authCall(authClient.unlinkAccount({ accountId: github.id }));
+      captureAnalyticsEvent("github unlinked");
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: linkedGitHubAccountQuery.queryKey });

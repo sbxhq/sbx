@@ -17,7 +17,6 @@
   "apps/server/src/service/client/tinybird/TinybirdClient.ts ~ apps/server/src/service/client/upstash/UpstashClient.ts": 73,
   "apps/server/src/webhook/api/Webhook.ts ~ apps/server/src/webhook/operation/WebhookOperationSteps.ts": 75,
   "apps/site/src/dither-figure.tsx ~ apps/site/src/dither-landscape.tsx": 118,
-  "apps/web/src/account/forgot-password-form.tsx ~ apps/web/src/account/sign-up-form.tsx": 93,
   "apps/web/src/account/profile-section.tsx ~ apps/web/src/organizations/general-section.tsx": 257,
   "apps/web/src/account/sign-up-form.tsx ~ apps/web/src/invitations/join-invitation.tsx": 89,
   "apps/web/src/agents/agent-setup-steps.tsx ~ apps/web/src/agents/coding-agents-section.tsx": 73,

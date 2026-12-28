@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { FieldError } from "@sbx/ui/components/field";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,10 @@ export function ApproveAgentLink(props: { token: string }) {
   const agentLink = useQuery(agentLinkQuery(token));
   const linkAgentEmail = useMutation({
     mutationFn: () => runApi((client) => client.agent.linkAgentEmail({ payload: { token } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: agentAccountsQuery.queryKey }),
+    onSuccess: () => {
+      captureAnalyticsEvent("agent email linked");
+      return queryClient.invalidateQueries({ queryKey: agentAccountsQuery.queryKey });
+    },
   });
   if (linkAgentEmail.isSuccess) {
     return (

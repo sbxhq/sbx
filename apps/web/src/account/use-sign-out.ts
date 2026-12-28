@@ -1,4 +1,4 @@
-import { forgetAnalyticsUser } from "@sbx/ui/lib/analytics";
+import { captureAnalyticsEvent, forgetAnalyticsUser } from "@sbx/ui/lib/analytics";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ export function useSignOut(redirectTo?: string) {
     mutationFn: () => authCall(authClient.signOut()),
     onSuccess: async () => {
       queryClient.clear();
+      captureAnalyticsEvent("signed out");
       forgetAnalyticsUser();
       await navigate({ to: "/sign-in", search: { redirect: redirectTo } });
     },

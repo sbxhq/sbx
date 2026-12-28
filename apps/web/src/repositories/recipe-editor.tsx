@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   checkRecipe,
   type RecipeFileName,
@@ -104,6 +105,7 @@ function Editor(props: { repositoryId: RepositoryId; savedRecipe: RepositoryReci
         payload: files,
       }),
     );
+    captureAnalyticsEvent("recipe saved");
     const recipeKey = recipeQuery(props.repositoryId).queryKey;
     // A read still in flight holds the recipe from before the save and would land after it.
     await queryClient.cancelQueries({ queryKey: recipeKey, exact: true });

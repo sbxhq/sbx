@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { EmailAddress, NewPassword, PersonName } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -45,7 +46,10 @@ export function SignUpForm(props: { redirect: string | undefined; error: string 
         }
       },
     },
-    onSubmit: ({ value }) => setSentTo(value.email),
+    onSubmit: ({ value }) => {
+      captureAnalyticsEvent("sign up started");
+      setSentTo(value.email);
+    },
   });
   if (sentTo !== null) {
     return (

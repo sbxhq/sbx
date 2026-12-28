@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   BillingPeriods,
   type BillingOverview,
@@ -154,9 +155,10 @@ function Plan(props: {
             variant="outline"
             leavesPage
             onAction={() =>
-              runApi((client) => client.billing.openBillingPortal()).then(({ url }) =>
-                window.location.assign(url),
-              )
+              runApi((client) => client.billing.openBillingPortal()).then(({ url }) => {
+                captureAnalyticsEvent("billing portal opened");
+                window.location.assign(url);
+              })
             }
           >
             Manage billing
@@ -203,7 +205,13 @@ function ProOffer(props: { offers: ReadonlyArray<PlanOffer>; disabled: boolean }
   );
   const checkout = (planChoice: PlanChoice) =>
     runApi((client) => client.billing.startCheckout({ payload: planChoice })).then(
-      ({ url }) => window.location.assign(url),
+      ({ url }) => {
+        captureAnalyticsEvent("checkout started", {
+          plan: planChoice.plan,
+          period: planChoice.period,
+        });
+        window.location.assign(url);
+      },
       async (error: Error) => {
         await queryClient.invalidateQueries({ queryKey: billingQuery.queryKey });
         throw error;

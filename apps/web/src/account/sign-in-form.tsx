@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { EmailAddress, EnteredPassword } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -29,6 +30,7 @@ export function SignInForm(props: { redirect: string | undefined; error: string 
       onSubmitAsync: async ({ value }) => {
         try {
           await authCall(authClient.signIn.email({ ...value, callbackURL: target }));
+          captureAnalyticsEvent("signed in", { method: "email" });
           return undefined;
         } catch (error) {
           if (error instanceof Error) return { fields: { password: errorMessage(error) } };

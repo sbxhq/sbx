@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type AccountSettings,
   keyOfParts,
@@ -111,6 +112,7 @@ export function ServiceAccountForm(props: {
         payload: { serviceId: service.id, key, settings: settings ?? {} },
       }),
     );
+    captureAnalyticsEvent("service connected", { service: service.id });
     await finish();
   };
   let action = `Connect ${service.name}`;

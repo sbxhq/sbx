@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   EnteredPassword,
   type InvitationId,
@@ -121,6 +122,7 @@ function InvitedSignUp(props: {
           const accepted = await authCall(
             authClient.organization.acceptInvitation({ invitationId: props.invitationId }),
           );
+          captureAnalyticsEvent("invitation accepted", { from: "invitation link" });
           await enterOrganization(
             Schema.decodeSync(OrganizationId)(accepted.member.organizationId),
           );

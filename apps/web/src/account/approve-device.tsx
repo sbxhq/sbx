@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { formatUserCode } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -37,6 +38,7 @@ export function ApproveDevice(props: {
   const deviceRequest = useQuery(deviceRequestQuery(userCode));
   const approveDevice = useMutation({
     mutationFn: () => authCall(deviceAuthClient.device.approve({ userCode })),
+    onSuccess: () => captureAnalyticsEvent("cli login approved"),
   });
   const denyDevice = useMutation({
     mutationFn: () => authCall(deviceAuthClient.device.deny({ userCode })),

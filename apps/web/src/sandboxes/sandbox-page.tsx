@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   isTransientSandboxState,
   type RepositoryId,
@@ -307,7 +308,10 @@ function Previews(props: { sandbox: SandboxDetails }) {
               </TrayRowTitle>
               <TrayRowDetail>{`${preview.name} · port ${preview.port}`}</TrayRowDetail>
             </TrayRowText>
-            <CopyButton value={preview.url} />
+            <CopyButton
+              value={preview.url}
+              onCopied={() => captureAnalyticsEvent("preview url copied")}
+            />
           </TrayRow>
         ))}
       </Tray>

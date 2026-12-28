@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { useMutation } from "@tanstack/react-query";
 
 import { authCall, authClient } from "./auth-client.ts";
@@ -16,4 +17,5 @@ export const useLinkGitHub = (callbackURL: string) =>
           errorCallbackURL: callbackURL,
         }),
       ),
+    onSuccess: () => captureAnalyticsEvent("github linked"),
   });

@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import type { AgentVendorDetails } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -34,6 +35,7 @@ export function AgentAccountDialog(props: {
     await runApi((client) =>
       client.agent.addAgentAccount({ payload: { vendorId: vendor.id, key: Redacted.make(key) } }),
     );
+    captureAnalyticsEvent("coding agent connected", { vendor: vendor.id });
     await queryClient.invalidateQueries({ queryKey: agentAccountsQuery.queryKey });
     props.onOpenChange(false);
   };

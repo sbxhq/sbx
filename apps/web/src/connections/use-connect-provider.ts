@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type AccountSettings,
   keyOfParts,
@@ -115,6 +116,7 @@ export const useConnectProvider = (providers: ReadonlyArray<ProviderDetails>) =>
         client.webhook.addWebhook({ payload: { connectionId: connection.id } }),
       );
     }
+    captureAnalyticsEvent("provider connected", { provider: provider.id });
     await queryClient.invalidateQueries({ queryKey: connectionsQuery.queryKey });
     await queryClient.invalidateQueries({ queryKey: webhooksQuery.queryKey });
     setValues([]);

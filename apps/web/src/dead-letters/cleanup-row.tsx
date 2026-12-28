@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type DeadLetterAction,
   DeadLetterActions,
@@ -58,6 +59,7 @@ export function CleanupRow(props: { deadLetter: DeadLetterDetails; canManage: bo
   const refresh = () => queryClient.invalidateQueries({ queryKey: deadLettersQuery.queryKey });
   const retryDeadLetter = useMutation({
     mutationFn: () => runApi((client) => client.deadLetter.retry(params)),
+    onSuccess: () => captureAnalyticsEvent("cleanup retried"),
     onError: (error) => toast.error(`Couldn't try again: ${errorMessage(error)}`),
     onSettled: refresh,
   });
@@ -103,7 +105,12 @@ export function CleanupRow(props: { deadLetter: DeadLetterDetails; canManage: bo
         title="Dismiss this cleanup?"
         description={dismissDescriptionOf(deadLetter)}
         confirmLabel="Dismiss"
-        onConfirm={() => runApi((client) => client.deadLetter.dismiss(params)).then(refresh)}
+        onConfirm={() =>
+          runApi((client) => client.deadLetter.dismiss(params)).then(() => {
+            captureAnalyticsEvent("cleanup dismissed");
+            return refresh();
+          })
+        }
       />
     </TrayRow>
   );

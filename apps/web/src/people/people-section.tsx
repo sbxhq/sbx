@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { type OrganizationRole, Plans } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
 import { DropdownMenuItem } from "@sbx/ui/components/dropdown-menu";
@@ -75,6 +76,8 @@ export function PeopleSection() {
           organizationId: organization?.id,
         }),
       ),
+    onSuccess: (_member, roleChange) =>
+      captureAnalyticsEvent("member role changed", { role: roleChange.role }),
     onError: (error) => toast.error(`Couldn't change the role: ${errorMessage(error)}`),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: membersQuery(organization?.id).queryKey }),
@@ -209,6 +212,7 @@ export function PeopleSection() {
               organizationId: organization?.id,
             }),
           );
+          captureAnalyticsEvent("member removed");
           await queryClient.invalidateQueries({
             queryKey: membersQuery(organization?.id).queryKey,
           });
@@ -227,6 +231,7 @@ export function PeopleSection() {
         onConfirm={async () => {
           if (revoking === null) return;
           await authCall(authClient.organization.cancelInvitation({ invitationId: revoking.id }));
+          captureAnalyticsEvent("invitation revoked");
           await queryClient.invalidateQueries({
             queryKey: invitationsQuery(organization?.id).queryKey,
           });

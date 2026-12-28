@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   KeyStatuses,
   type ServiceAccountDetails,
@@ -206,7 +207,10 @@ function AccountRow(props: {
         onConfirm={() =>
           runApi((client) =>
             client.service.removeAccount({ params: { serviceAccountId: serviceAccount.id } }),
-          ).then(refresh)
+          ).then(() => {
+            captureAnalyticsEvent("service removed", { service: service.id });
+            return refresh();
+          })
         }
       />
     </TrayRow>

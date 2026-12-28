@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type ConnectionId,
   type GitHubRepositoryMatch,
@@ -89,6 +90,7 @@ export function RepositoryPicker(props: {
           },
         }),
       );
+      captureAnalyticsEvent("repository added", { private: repository.private ?? "unknown" });
       await queryClient.invalidateQueries({ queryKey: repositoriesQuery.queryKey, exact: true });
       await queryClient.invalidateQueries({ queryKey: billingQuery.queryKey });
       // Each coding agent's session types come from the repositories.

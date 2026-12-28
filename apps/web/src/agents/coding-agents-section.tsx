@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type AgentAccountDetails,
   AgentAccountOwners,
@@ -194,6 +195,7 @@ function AgentRow(props: {
               await runApi((client) =>
                 client.agent.removeAgentAccount({ params: { agentAccountId: account.id } }),
               );
+              captureAnalyticsEvent("coding agent removed", { vendor: account.vendorId });
               await queryClient.invalidateQueries({ queryKey: agentAccountsQuery.queryKey });
             }}
           />

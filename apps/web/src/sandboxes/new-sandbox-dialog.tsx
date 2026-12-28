@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   BranchName,
   DEFAULT_IDLE_TIMEOUT_MINUTES,
@@ -101,6 +102,10 @@ export function NewSandboxDialog(props: {
         },
       }),
     );
+    captureAnalyticsEvent("sandbox created", {
+      default_branch: sandbox.branch === repository.defaultBranch,
+      pause_after_minutes: value.pauseAfter,
+    });
     showSandbox(queryClient, sandbox);
     void queryClient.invalidateQueries({ queryKey: sandboxesQuery.queryKey, exact: true });
     // The plan's usage counts running sandboxes.

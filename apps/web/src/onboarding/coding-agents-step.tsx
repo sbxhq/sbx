@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type AgentAccountDetails,
   type AgentSessionType,
@@ -70,6 +71,7 @@ export function CodingAgentsStep(props: {
           payload: { vendorId: pasted.id, key: Redacted.make(key.trim()) },
         }),
       );
+      captureAnalyticsEvent("coding agent connected", { vendor: pasted.id });
       await queryClient.invalidateQueries({ queryKey: agentAccountsQuery.queryKey });
     }
     props.onFinish();

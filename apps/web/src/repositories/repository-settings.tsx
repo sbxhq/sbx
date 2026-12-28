@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import {
   type ConnectionId,
   PLAN_LIMITS,
@@ -88,6 +89,9 @@ export function RepositorySettings(props: { repository: RepositoryDetails }) {
           client.repository.changePullRequestSandboxes({ ...params, payload: settingChange }),
         );
       }
+      captureAnalyticsEvent("repository setting changed", {
+        setting: Object.keys(settingChange).join(","),
+      });
     },
     onMutate: async (settingChange) => {
       await queryClient.cancelQueries({ queryKey });
@@ -249,6 +253,7 @@ function DeleteRepository(props: { repository: RepositoryDetails; allowed: boole
           await runApi((client) =>
             client.repository.remove({ params: { repositoryId: repository.id } }),
           );
+          captureAnalyticsEvent("repository removed");
           await navigate({ to: "/repositories" });
           queryClient.removeQueries({ queryKey: repositoryQuery(repository.id).queryKey });
           queryClient.removeQueries({ queryKey: repositoryVariablesQuery(repository.id).queryKey });

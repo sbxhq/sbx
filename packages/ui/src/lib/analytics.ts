@@ -58,11 +58,78 @@ const withoutSecrets = (event: CaptureResult | null) => {
 
 let posthog: Promise<PostHog> | undefined;
 /** Who is signed in: PostHog keys a person by the id, which never changes, and shows their email. */
-type AnalyticsUser = { readonly id: string; readonly email: string; readonly name: string };
+type AnalyticsUser = {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string;
+  readonly createdAt: Date;
+};
 let signedInUser: AnalyticsUser | undefined;
 
 const identify = (postHog: PostHog, analyticsUser: AnalyticsUser) =>
-  postHog.identify(analyticsUser.id, { email: analyticsUser.email, name: analyticsUser.name });
+  postHog.identify(
+    analyticsUser.id,
+    { email: analyticsUser.email, name: analyticsUser.name },
+    { signed_up_at: analyticsUser.createdAt.toISOString() },
+  );
+
+/**
+ * What a person did in the app, once sbx answered it, for the product dashboard. Their names are
+ * PostHog's, lowercase and in the past tense. Nothing here holds a key, a secret or a name a person
+ * typed: only ids of sbx's own lists (a provider, a service, a plan) and counts.
+ */
+export type AnalyticsEvent =
+  | "sign up started"
+  | "github sign-in started"
+  | "repository added"
+  | "recipe saved"
+  | "sandbox created"
+  | "sandbox paused"
+  | "sandbox resumed"
+  | "sandbox restarted"
+  | "sandbox deleted"
+  | "provider connected"
+  | "service connected"
+  | "coding agent connected"
+  | "teammate invited"
+  | "checkout started"
+  | "team checkout started"
+  | "cli login approved"
+  | "signed in"
+  | "signed out"
+  | "invitation accepted"
+  | "invitation declined"
+  | "invitation revoked"
+  | "member removed"
+  | "member role changed"
+  | "template built"
+  | "template refreshed"
+  | "repository setting changed"
+  | "repository removed"
+  | "repository variables saved"
+  | "base image built"
+  | "provider removed"
+  | "service removed"
+  | "coding agent removed"
+  | "agent email linked"
+  | "github linked"
+  | "github unlinked"
+  | "service resource reset"
+  | "service resource deleted"
+  | "cleanup retried"
+  | "cleanup dismissed"
+  | "billing portal opened"
+  | "connect command copied"
+  | "ssh command copied"
+  | "agent prompt copied"
+  | "preview url copied";
+
+export const captureAnalyticsEvent = (
+  analyticsEvent: AnalyticsEvent,
+  properties?: Record<string, string | number | boolean>,
+) => {
+  void posthog?.then((client) => client.capture(analyticsEvent, properties));
+};
 
 /** PostHog's script is fetched only once someone accepts, so nothing of it runs before. */
 const startPostHog = () => {

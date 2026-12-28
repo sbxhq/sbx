@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import type { SandboxDetails } from "@sbx/contract";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@sbx/ui/components/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@sbx/ui/components/tabs";
@@ -47,7 +48,12 @@ export function ConnectDialog(props: {
                   <Text variant="code" render={<code />} className="min-w-0 flex-1 truncate">
                     {tool.command}
                   </Text>
-                  <CopyButton value={tool.command} />
+                  <CopyButton
+                    value={tool.command}
+                    onCopied={() =>
+                      captureAnalyticsEvent("connect command copied", { tool: tool.name })
+                    }
+                  />
                 </div>
               </Tray>
             </TabsContent>

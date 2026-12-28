@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { BillingPeriods, TeamName } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -30,6 +31,7 @@ export function CreateTeamDialog(props: { open: boolean; onOpenChange: (open: bo
           payload: { name: value.name.trim(), period: BillingPeriods.Month },
         }),
       );
+      captureAnalyticsEvent("team checkout started");
       window.location.assign(url);
     },
   });

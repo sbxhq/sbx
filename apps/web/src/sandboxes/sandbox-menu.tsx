@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import type { SandboxDetails } from "@sbx/contract";
 import {
   DropdownMenuGroup,
@@ -71,7 +72,10 @@ export function SandboxMenu(props: {
             <DropdownMenuItem
               onClick={() => {
                 navigator.clipboard.writeText(sshCommandOf(sandbox)).then(
-                  () => toast.success("SSH command copied"),
+                  () => {
+                    captureAnalyticsEvent("ssh command copied");
+                    toast.success("SSH command copied");
+                  },
                   () => toast.error("Couldn't copy. Your browser blocked it."),
                 );
               }}

@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { Button } from "@sbx/ui/components/button";
 import { FieldError } from "@sbx/ui/components/field";
 import { Text } from "@sbx/ui/components/text";
@@ -23,6 +24,7 @@ export function ContinueWithGitHub(props: {
       const errorSearch = new URLSearchParams(window.location.search);
       errorSearch.delete("error");
       errorSearch.set("redirect", pathInsideApp(props.redirect));
+      captureAnalyticsEvent("github sign-in started");
       return authCall(
         authClient.signIn.social({
           provider: "github",

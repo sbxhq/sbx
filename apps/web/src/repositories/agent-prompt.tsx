@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { type RepositoryDetails, fullNameOf } from "@sbx/contract";
 import { Tray, TrayRow, TrayRowCode } from "@sbx/ui/components/tray";
 import { Link } from "@tanstack/react-router";
@@ -30,7 +31,11 @@ export function AgentPrompt(props: { repository: RepositoryDetails; children?: R
         <TrayRow render={<div />} variant="panel">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-muted-foreground">Paste into your agent.</span>
-            <CopyButton value={prompt} label="Copy prompt" />
+            <CopyButton
+              value={prompt}
+              label="Copy prompt"
+              onCopied={() => captureAnalyticsEvent("agent prompt copied")}
+            />
           </div>
           <TrayRowCode className="max-h-64 overflow-auto">{prompt}</TrayRowCode>
           {props.children}

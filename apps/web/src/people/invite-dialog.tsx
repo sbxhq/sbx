@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { EmailAddress, type OrganizationId, OrganizationRole } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
@@ -61,6 +62,7 @@ export function InviteDialog(props: {
         if (error instanceof Error) setFailure(errorMessage(error));
         throw error;
       }
+      captureAnalyticsEvent("teammate invited", { role: value.role });
       await queryClient.invalidateQueries({
         queryKey: invitationsQuery(props.organizationId).queryKey,
       });

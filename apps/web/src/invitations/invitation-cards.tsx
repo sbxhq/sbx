@@ -1,3 +1,4 @@
+import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import { Initial, StripCard } from "@sbx/ui/components/strip";
@@ -38,6 +39,7 @@ function InvitationCard(props: { invitation: Invitation }) {
   const { invitation } = props;
   const join = async () => {
     await authCall(authClient.organization.acceptInvitation({ invitationId: invitation.id }));
+    captureAnalyticsEvent("invitation accepted", { from: "sidebar" });
     await enterOrganization(Schema.decodeSync(OrganizationId)(invitation.organizationId));
   };
   return (
@@ -75,6 +77,7 @@ function InvitationCard(props: { invitation: Invitation }) {
         confirmLabel="Decline"
         onConfirm={async () => {
           await authCall(authClient.organization.rejectInvitation({ invitationId: invitation.id }));
+          captureAnalyticsEvent("invitation declined");
           await queryClient.invalidateQueries({ queryKey: invitationsToMeQuery.queryKey });
         }}
       />
