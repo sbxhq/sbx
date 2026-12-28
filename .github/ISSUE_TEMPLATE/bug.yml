@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in sbx doesn't work the way it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. sbx sandbox create …
+        2. …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Hosted, at app.getsbx.com
+        - My own deployment
+        - Running it locally
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider
+      description: The sandbox provider the sandbox runs on, if it's about a sandbox.
+  - type: input
+    id: version
+    attributes:
+      label: CLI version
+      description: What `sbx --version` prints, if you used the CLI.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or the sandbox's history
+      description: Leave out keys, tokens and other secrets.
+      render: text

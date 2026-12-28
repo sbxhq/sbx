@@ -1,0 +1,28 @@
+name: Request a provider, service or agent
+description: Ask sbx to support a sandbox provider, a service or a coding agent it doesn't have yet.
+labels: [integration]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind
+      options:
+        - Sandbox provider
+        - Service (a resource per sandbox)
+        - Coding agent
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name and link
+      placeholder: Its name and its website or API docs
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How you'd use it
+      description: Your stack, and what each sandbox should get from it.
+    validations:
+      required: true
