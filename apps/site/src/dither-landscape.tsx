@@ -4,7 +4,7 @@ import { ditherInto, grey, inkFor } from "./dither.ts";
 
 /* A sunlit hill with one big tree, drawn in grey on a small canvas and then ordered-dithered into
    ink dots. The tree sways, the grass moves in the wind, and the tips of the branches light up one
-   by one as tangerine sandboxes: every branch gets its own running copy. */
+   by one as tangerine sandboxes: every branch gets a sandbox with the app running. */
 
 // Dots are 3px; a phone gets 2px dots, so the tree keeps its branches at a small size.
 const cellFor = (cssWidth: number) => {

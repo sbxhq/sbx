@@ -1,7 +1,7 @@
 # Agents working on sbx
 
-sbx gives every branch and every coding agent a full copy of an app in a sandbox. This
-folder is its rewrite: TypeScript, Effect 4 (HttpApi), Postgres, aimed at Cloudflare Workers. What it does and why is in
+sbx turns any sandbox into your dev environment: from one recipe, it sets up a sandbox with the app
+running and its own services for every branch and every coding agent. This folder is its rewrite: TypeScript, Effect 4 (HttpApi), Postgres, aimed at Cloudflare Workers. What it does and why is in
 [docs/design.md](docs/design.md); read it before adding a package.
 
 ## Commands

@@ -6,7 +6,7 @@ changes what one means, it changes this file too.
 
 ## Sandboxes
 
-- **Sandbox** — A full copy of an app for one branch or agent, as sbx records it: a
+- **Sandbox** — Where an app runs for one branch or agent, as sbx records it: a
   `sandboxes` row and its state. It belongs to a repository and starts from its template, or, while none is built from the
   current recipe, from its connection's base image with the recipe run first. _Avoid:_ environment, box, instance.
 - **External id** — The id of a sandbox's VM at its provider (`external_id`); at most one at

@@ -240,7 +240,7 @@ export const recipePromptOf = (
   return [
     `# Write the sbx recipe for ${fullName}`,
     "",
-    `You are in a checkout of ${fullName}; if you aren't, stop and say so. sbx gives every branch and every coding agent a full copy of this app in a sandbox VM, and the recipe, \`.sbx/Dockerfile\` and \`.sbx/sbx.yaml\`, tells it how to build and run the app. Aim for a sandbox where the app runs the way its developers run it day to day: every part of it up, resources of its own (its own database branch, never a shared database), data to look at, and its ports answering. It should start fast, because what is the same for every branch is built once into the template.`,
+    `You are in a checkout of ${fullName}; if you aren't, stop and say so. sbx sets up a sandbox VM with this app running for every branch and every coding agent, and the recipe, \`.sbx/Dockerfile\` and \`.sbx/sbx.yaml\`, tells it how to build and run the app. Aim for a sandbox where the app runs the way its developers run it day to day: every part of it up, resources of its own (its own database branch, never a shared database), data to look at, and its ports answering. It should start fast, because what is the same for every branch is built once into the template.`,
     "",
     ...cliSection(appOrigin),
     "## 1. Learn how the app runs in development",
