@@ -18,7 +18,7 @@ export function SignedOutLayout(props: { children: React.ReactNode }) {
       <SplitAside>
         <div className="flex h-full flex-col items-center justify-center gap-12 px-10">
           <p className="max-w-md text-center font-heading text-lg font-medium text-balance text-foreground">
-            Give every agent a running app, with its own database, secrets and preview link.
+            Turns any sandbox into your dev environment.
           </p>
           <SandboxDiagram />
         </div>

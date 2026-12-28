@@ -26,7 +26,7 @@ import {
 } from "./ssh/commands.ts";
 
 const sbx = Command.make("sbx").pipe(
-  Command.withDescription("sbx from a terminal: a full copy of an app for every branch and agent"),
+  Command.withDescription("sbx from a terminal: turns any sandbox into your dev environment"),
   Command.withSubcommands([
     loginCommand,
     logoutCommand,

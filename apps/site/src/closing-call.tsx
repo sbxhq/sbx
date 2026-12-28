@@ -10,10 +10,7 @@ export function ClosingCall() {
   return (
     <section className="overflow-hidden pt-24">
       <Reveal className="mx-auto flex max-w-6xl flex-col items-center px-6 text-center">
-        <h2 className="heading-1 max-w-220">
-          <span className="text-muted-foreground">Your agents already get their own branch.</span>{" "}
-          Now give them their own environment.
-        </h2>
+        <h2 className="heading-1 max-w-220">Try sbx now.</h2>
         <a href={signUpUrl} className={cn(buttonVariants(), "button-md mt-8")}>
           Start for free
         </a>

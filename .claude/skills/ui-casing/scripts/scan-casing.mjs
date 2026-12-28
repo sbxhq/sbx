@@ -149,7 +149,7 @@ const ATTR_RE = /\b(placeholder|aria-label|title|label|tooltip|heading|cta|butto
 const TAG_RE = /<(\/?)([A-Za-z][\w.:-]*)((?:[^>"'{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*?)(\/?)>/g;
 
 // `continued`: the text goes on from an interpolation or from earlier text in the same element
-// ("{name} invited you", "<span>Branch your</span> <span>environment</span>"), so a lowercase
+// ("{name} invited you", "<span>Turns any sandbox into</span> <span>your dev environment</span>"), so a lowercase
 // first word is the middle of a sentence. It is classified after a neutral stand-in word.
 function push(file, line, role, raw, continued = false) {
   if (!role) return;

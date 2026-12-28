@@ -6,7 +6,7 @@ export type Question = { question: string; answer: string; docs: string };
 export const questions: ReadonlyArray<Question> = [
   {
     question: "What is sbx?",
-    answer: "A full running copy of your app for every branch and every coding agent.",
+    answer: "The open-source orchestrator that turns any sandbox into your dev environment.",
     docs: "/docs",
   },
   {

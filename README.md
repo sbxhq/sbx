@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.png">
-    <img alt="sbx. Branch your environment, not just your code" src=".github/assets/banner.png" width="100%">
+    <img alt="sbx. Turns any sandbox into your dev environment" src=".github/assets/banner.png" width="100%">
   </picture>
 </p>
 
