@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root.tsx'
 import { Route as SignedInRouteImport } from './routes/_signed-in.tsx'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account.tsx'
 import { Route as DeviceRouteImport } from './routes/device.tsx'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password.tsx'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password.tsx'
@@ -31,6 +32,11 @@ import { Route as SignedInSlugSettingsApiKeysRouteImport } from './routes/_signe
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeviceRoute = DeviceRouteImport.update({
@@ -133,6 +139,7 @@ const SignedInSlugSettingsApiKeysRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/$slug/settings/': typeof SignedInSlugSettingsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -173,6 +181,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signed-in': typeof SignedInRouteWithChildren
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/delete-account'
     | '/device'
     | '/forgot-password'
     | '/reset-password'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/$slug/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/delete-account'
     | '/device'
     | '/forgot-password'
     | '/reset-password'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_signed-in'
+    | '/delete-account'
     | '/device'
     | '/forgot-password'
     | '/reset-password'
@@ -257,6 +269,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   SignedInRoute: typeof SignedInRouteWithChildren
+  DeleteAccountRoute: typeof DeleteAccountRoute
   DeviceRoute: typeof DeviceRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -273,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof SignedInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/device': {
@@ -449,6 +469,7 @@ const SignedInRouteWithChildren = SignedInRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   SignedInRoute: SignedInRouteWithChildren,
+  DeleteAccountRoute: DeleteAccountRoute,
   DeviceRoute: DeviceRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,

@@ -21,6 +21,7 @@ import { SectionHeader } from "../shared/section-header.tsx";
 import { ApiKeysSection } from "./api-keys-section.tsx";
 import { authCall, authClient, errorMessage } from "./auth-client.ts";
 import { ChangePasswordDialog } from "./change-password-dialog.tsx";
+import { DeleteAccountSection } from "./delete-account-section.tsx";
 import { githubSignInErrorMessage } from "./github-sign-in-error-message.ts";
 import { currentAccountQuery, useCurrentAccount } from "./use-current-account.ts";
 import { useGitHubApp } from "./use-github-app.ts";
@@ -30,8 +31,8 @@ import { linkedGitHubAccountQuery, useLinkedGitHubAccount } from "./use-linked-g
 import { useSlug } from "../organizations/use-slug.ts";
 
 /**
- * Who you are to your teams and how you sign in, in one block, then your linked agent emails and
- * where the CLI is signed in.
+ * Who you are to your teams and how you sign in, in one block, then your linked agent emails,
+ * where the CLI is signed in, and deleting the account.
  */
 export function ProfileSection() {
   const currentAccount = useCurrentAccount();
@@ -66,6 +67,9 @@ export function ProfileSection() {
       </Section>
       <LinkedEmailsSection />
       <ApiKeysSection />
+      {currentAccount.data !== undefined && (
+        <DeleteAccountSection email={currentAccount.data.user.email} />
+      )}
     </>
   );
 }

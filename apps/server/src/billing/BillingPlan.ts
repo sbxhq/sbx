@@ -319,6 +319,17 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       }
     });
 
+    /** For an organization being deleted: its customer at Polar, and then its recorded plan. */
+    const forgetCustomer = Effect.fn("BillingPlan.forgetCustomer")(function* (
+      organizationId: OrganizationId,
+    ) {
+      yield* polar.deleteCustomer(organizationId);
+      yield* database
+        .delete(subscriptions)
+        .where(eq(subscriptions.organizationId, organizationId))
+        .pipe(Effect.orDie);
+    });
+
     const recordedOrganizations = database
       .select({ organizationId: subscriptions.organizationId })
       .from(subscriptions)
@@ -342,6 +353,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       queueTrial,
       startTrial,
       recordedOrganizations,
+      forgetCustomer,
     };
   }),
 }) {

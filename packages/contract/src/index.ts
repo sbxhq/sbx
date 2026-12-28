@@ -23,6 +23,7 @@ export * from "./organization/errors.ts";
 export * from "./organization/OrganizationApi.ts";
 export * from "./organization/roles.ts";
 export * from "./organization/slugs.ts";
+export * from "./organization/teamExit.ts";
 export * from "./connection/errors.ts";
 export * from "./connection/fields.ts";
 export * from "./key/fields.ts";

@@ -2,7 +2,12 @@ import * as Context from "effect/Context";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 import * as Schema from "effect/Schema";
 
-import { OrganizationNotFound, Unauthorized } from "./errors.ts";
+import {
+  AccountDeletionLinkInvalid,
+  AccountDeletionRefused,
+  OrganizationNotFound,
+  Unauthorized,
+} from "./errors.ts";
 import { Plan } from "../billing/fields.ts";
 import { OrganizationId, UserId } from "../ids.ts";
 import { RoleNotAllowed } from "../organization/errors.ts";
@@ -50,7 +55,32 @@ export const Me = Schema.Struct({
 });
 export type Me = typeof Me.Type;
 
+/** A team the person is still in, which they leave or delete before their account can go. */
+export const TeamToLeave = Schema.Struct({
+  id: OrganizationId,
+  name: Schema.String,
+  slug: Schema.String,
+});
+
+/** Whether the account can be deleted now; when it can't, what to do first. */
+export const AccountDeletionCheck = Schema.Struct({
+  teams: Schema.Array(TeamToLeave),
+  refusal: Schema.NullOr(Schema.String),
+});
+export type AccountDeletionCheck = typeof AccountDeletionCheck.Type;
+
+/** The token from the link Better Auth emailed when the person asked to delete their account. */
+export const AccountDeletion = Schema.Struct({ token: Schema.String.check(Schema.isNonEmpty()) });
+export type AccountDeletion = typeof AccountDeletion.Type;
+
 export class AccountApi extends HttpApiGroup.make("account")
   .add(HttpApiEndpoint.get("me", "/me", { success: Me, error: OrganizationNotFound }))
+  .add(HttpApiEndpoint.get("deletionCheck", "/deletion", { success: AccountDeletionCheck }))
+  .add(
+    HttpApiEndpoint.post("deleteAccount", "/deletion", {
+      payload: AccountDeletion,
+      error: [AccountDeletionRefused, AccountDeletionLinkInvalid],
+    }),
+  )
   .middleware(Authentication)
   .prefix("/api/accounts") {}

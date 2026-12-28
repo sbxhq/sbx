@@ -1,5 +1,5 @@
 import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
-import { type OrganizationRole, Plans } from "@sbx/contract";
+import { type OrganizationRole, Plans, UserId } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
 import { DropdownMenuItem } from "@sbx/ui/components/dropdown-menu";
 import { Initial } from "@sbx/ui/components/strip";
@@ -14,6 +14,7 @@ import {
 import { Text } from "@sbx/ui/components/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -26,6 +27,7 @@ import { ConfirmDialog } from "../shared/confirm-dialog.tsx";
 import { RetryButton } from "../shared/retry-button.tsx";
 import { RowMenu } from "../shared/row-menu.tsx";
 import { RowMessage } from "../shared/row-message.tsx";
+import { runApi } from "../shared/run-api.ts";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";
@@ -36,6 +38,8 @@ import { InviteDialog } from "./invite-dialog.tsx";
 import { RoleSelect } from "./role-select.tsx";
 import { assignableRoles } from "./roles.ts";
 import { membersQuery, useMembers } from "./use-members.ts";
+
+const isUserId = Schema.is(UserId);
 
 /** "3 of 4 seats used": only for who sees billing, on the plan that pays per seat. */
 const seatNoteOf = (used: number, seats: number | null) => {
@@ -66,7 +70,7 @@ export function PeopleSection() {
       ),
   });
   const [inviting, setInviting] = useState(false);
-  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState<{ userId: UserId; name: string } | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; email: string } | null>(null);
   const changeRole = useMutation({
     mutationFn: (roleChange: { memberId: string; role: OrganizationRole }) =>
@@ -143,7 +147,10 @@ export function PeopleSection() {
                   <RowMenu label={member.user.name}>
                     <DropdownMenuItem
                       variant="destructive"
-                      onClick={() => setRemoving({ id: member.id, name: member.user.name })}
+                      onClick={() => {
+                        const { userId } = member;
+                        if (isUserId(userId)) setRemoving({ userId, name: member.user.name });
+                      }}
                     >
                       <UserMinusIcon aria-hidden="true" />
                       Remove
@@ -202,14 +209,15 @@ export function PeopleSection() {
           if (!open) setRemoving(null);
         }}
         title={`Remove ${removing?.name ?? "them"}?`}
-        description="They lose access right away."
+        description="They lose access right away, and the sandboxes and agent accounts they added here are deleted."
         confirmLabel="Remove"
         onConfirm={async () => {
           if (removing === null) return;
-          await authCall(
-            authClient.organization.removeMember({
-              memberIdOrEmail: removing.id,
-              organizationId: organization?.id,
+          if (organization === undefined) return;
+          const { userId } = removing;
+          await runApi((client) =>
+            client.organization.removeMember({
+              params: { organizationId: organization.id, userId },
             }),
           );
           captureAnalyticsEvent("member removed");

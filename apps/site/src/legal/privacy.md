@@ -25,7 +25,7 @@ Cloudflare (hosting), PlanetScale (database), Infisical (secrets), Resend (email
 
 ## How long we keep it
 
-Account data until you delete your account, and then up to 30 days; sandbox history 30 days; server logs up to 7 days; analytics 12 months; tax records as long as the law requires.
+Account data until you delete your account (you can, under Settings, in Profile: the account goes at once and your personal organization within minutes), and then up to 30 days in backups; sandbox history 30 days; server logs up to 7 days; analytics 12 months; tax records as long as the law requires.
 
 ## Cookies
 

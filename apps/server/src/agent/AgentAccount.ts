@@ -43,6 +43,20 @@ import { agentAccounts } from "./schema.ts";
 const keySecretOf = (organizationId: OrganizationId, agentAccountId: AgentAccountId) =>
   [organizationSecretPath(organizationId), SecretName.make(agentAccountId)] as const;
 
+/** A person's accounts everywhere, or only in one organization they leave; or an organization's. */
+type AccountHolder =
+  | { readonly userId: UserId; readonly organizationId?: OrganizationId }
+  | { readonly organizationId: OrganizationId };
+
+const accountsHeldBy = (accountHolder: AccountHolder) => {
+  if (!("userId" in accountHolder)) {
+    return eq(agentAccounts.organizationId, accountHolder.organizationId);
+  }
+  const heldByPerson = eq(agentAccounts.userId, accountHolder.userId);
+  if (accountHolder.organizationId === undefined) return heldByPerson;
+  return and(heldByPerson, eq(agentAccounts.organizationId, accountHolder.organizationId));
+};
+
 const keyStatusOf = (controllerReport: ControllerReport) => {
   switch (controllerReport.state) {
     case ControllerStates.Connected:
@@ -284,7 +298,36 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
         return account;
       });
 
+      /** Each account's key, then its row with its controller's teardown in one transaction. */
+      const removeAccounts = (
+        heldAccounts: ReadonlyArray<{ id: AgentAccountId; organizationId: OrganizationId }>,
+      ) =>
+        Effect.forEach(
+          heldAccounts,
+          Effect.fnUntraced(function* ({ id, organizationId }) {
+            yield* secretStore.delete(...keySecretOf(organizationId, id)).pipe(Effect.orDie);
+            yield* Effect.gen(function* () {
+              yield* database
+                .delete(agentAccounts)
+                .where(eq(agentAccounts.id, id))
+                .pipe(Effect.orDie);
+              yield* syncController(id, "removed");
+            }).pipe(outbox.withTransaction);
+          }),
+          { discard: true },
+        );
+
       const reconcileControllers = Effect.fn("AgentAccount.reconcileControllers")(function* () {
+        // A member's accounts outlive them however they went (removed under People, through Better
+        // Auth): their controllers already stop, and here their rows and keys go too.
+        yield* removeAccounts(
+          yield* database
+            .select({ id: agentAccounts.id, organizationId: agentAccounts.organizationId })
+            .from(agentAccounts)
+            .leftJoin(members, accountMember)
+            .where(and(isNotNull(agentAccounts.userId), isNull(members.userId)))
+            .pipe(Effect.orDie),
+        );
         const reconcileId = newId("reconcile");
         yield* Effect.forEach(
           yield* accountsToRun,
@@ -362,11 +405,28 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
         yield* recordReports(controllerReports);
       });
 
+      /**
+       * Every account a person holds, in any organization, or every account of an organization
+       * being deleted: each key, then its row, and its controller is stopped.
+       */
+      const removeAccountsOf = Effect.fn("AgentAccount.removeAccountsOf")(function* (
+        accountHolder: AccountHolder,
+      ) {
+        yield* removeAccounts(
+          yield* database
+            .select({ id: agentAccounts.id, organizationId: agentAccounts.organizationId })
+            .from(agentAccounts)
+            .where(accountsHeldBy(accountHolder))
+            .pipe(Effect.orDie),
+        );
+      });
+
       return {
         vendors,
         list,
         add,
         remove,
+        removeAccountsOf,
         accountsToRun,
         activeAccount,
         sessionTypesOf,

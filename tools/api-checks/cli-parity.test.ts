@@ -13,9 +13,15 @@ import { endpointNames, endpointsCalledIn } from "./cli-parity.ts";
 const path = (relative: string) => Url.fileURLToPath(new URL(`../../${relative}`, import.meta.url));
 
 const CONNECTING_A_PROVIDER = "connecting a provider stays in the web app (AGENTS.md)";
+const DELETING_AN_ACCOUNT =
+  "deleting an account is a one-off step confirmed from the link sbx emails, which opens the web app";
+const LEAVING_A_TEAM =
+  "leaving or deleting a team is a one-off step, in Settings → General, as deleting an account is";
 
 /** Endpoints only the web app calls, each with why the CLI never will. */
 const WEB_ONLY = new Map([
+  ["account.deletionCheck", DELETING_AN_ACCOUNT],
+  ["account.deleteAccount", DELETING_AN_ACCOUNT],
   ["connection.providers", CONNECTING_A_PROVIDER],
   ["connection.add", CONNECTING_A_PROVIDER],
   ["connection.remove", CONNECTING_A_PROVIDER],
@@ -30,6 +36,16 @@ const WEB_ONLY = new Map([
   [
     "organization.changeSlug",
     "changing an organization's slug is a one-off step, in Settings → General",
+  ],
+  [
+    "organization.removeMember",
+    "inviting people and changing their roles stays in the web app, and so does removing them (AGENTS.md)",
+  ],
+  ["organization.leaveTeam", LEAVING_A_TEAM],
+  ["organization.deleteTeam", LEAVING_A_TEAM],
+  [
+    "organization.transferOwnership",
+    "handing a team over is a one-off step, in Settings → General, as changing roles is",
   ],
   ["process.list", "sbx logs lists a sandbox's processes over SSH, from process-compose"],
   ["repository.get", "the CLI finds a repository by name in repository.list"],

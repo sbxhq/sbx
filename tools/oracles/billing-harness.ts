@@ -792,6 +792,11 @@ export const authStoreLayer = (billingWorld: BillingWorld) =>
       organizationsOf: unused,
       organizationName: unused,
       personOf: unused,
+      deleteOrganization: unused,
+      memberRolesOf: unused,
+      removeMember: unused,
+      setRole: unused,
+      deleteInvitationsOf: unused,
       pendingInvitation: unused,
       memberIdsOf: unused,
       lockOrganization: (organizationId) =>
@@ -840,6 +845,7 @@ const secretStoreLayer = (billingWorld: BillingWorld) =>
       update: unused,
       put: unused,
       delete: unused,
+      deleteFolder: unused,
       createFolder: (secretPath) => {
         if (billingWorld.folders.includes(secretPath)) {
           return Effect.fail(
@@ -879,6 +885,7 @@ const outboxLayer = (billingWorld: BillingWorld) =>
       complete: unused,
       fail: unused,
       runningInstanceOf: unused,
+      hasUnfinishedJob: unused,
       prune: unused,
     }),
   );

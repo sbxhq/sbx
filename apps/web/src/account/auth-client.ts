@@ -55,6 +55,11 @@ export const pathInsideApp = (redirect: string | undefined): string => {
   return redirect;
 };
 
+/** The token from the link in the deletion email. */
+export const DeleteAccountSearch = Schema.toStandardSchemaV1(
+  Schema.Struct({ token: Schema.optional(Schema.String) }),
+);
+
 /** Better Auth sends an expired or used password link here with `error=INVALID_TOKEN` and no token. */
 export const ResetPasswordSearch = Schema.toStandardSchemaV1(
   Schema.Struct({

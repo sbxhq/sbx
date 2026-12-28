@@ -384,7 +384,8 @@ machine, kept with the server's URL in `~/.config/sbx/config.json` (mode 600); `
 `SBX_API_KEY` take its place. It sends the key in `x-api-key`, which `Auth.session` turns into a
 session, and a key Better Auth refuses into none (401). The design is in `docs/design.md`, "The CLI".
 Every action the web app offers also works through the CLI, except one-off admin steps that stay
-in the web app (connecting a provider, inviting people and changing their roles):
+in the web app (connecting a provider, inviting, removing and changing the roles of people, deleting an account, leaving or
+deleting a team):
 `tools/api-checks/cli-parity.test.ts` fails on an endpoint the web app calls and the CLI doesn't,
 unless `WEB_ONLY` gives the reason; `NOT_YET_IN_CLI` holds the gaps the CLI still has to close.
 `sbx ssh <sandbox>` and the entries `sbx ssh-config` writes into `~/.ssh/config` (`apps/cli/src/ssh/`)

@@ -2,7 +2,7 @@ import * as Crypto from "node:crypto";
 
 import { apiKey } from "@better-auth/api-key";
 import { betterAuth, type OAuth2Tokens } from "better-auth";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { symmetricDecodeJWT, symmetricEncodeJWT } from "better-auth/crypto";
 import { bearer } from "better-auth/plugins/bearer";
@@ -42,6 +42,7 @@ import {
 import {
   addPasswordEmail,
   apiKeyCreatedEmail,
+  deleteAccountEmail,
   existingAccountEmail,
   gitHubLinkedEmail,
   invitationEmail,
@@ -95,6 +96,15 @@ const INVITATION_LIFETIME = Duration.hours(48);
 const decodeChangedPassword = Schema.decodeUnknownOption(
   Schema.Struct({ user: Schema.Struct({ name: Schema.String, email: Schema.String }) }),
 );
+const decodeDeletionRequest = Schema.decodeUnknownOption(
+  Schema.Struct({
+    password: Schema.optional(Schema.String),
+    token: Schema.optional(Schema.String),
+  }),
+);
+/** Better Auth's name for the verification that holds a deletion link's token. */
+const deletionIdentifierOf = (token: string) => `delete-account-${token}`;
+
 const decodeCreatedApiKey = Schema.decodeUnknownOption(
   Schema.Struct({ name: Schema.NullOr(Schema.String), referenceId: Schema.String }),
 );
@@ -405,6 +415,29 @@ const makeAuth = (options: {
       additionalFields: {
         lastActiveOrganizationId: { type: "string", required: false, input: false },
       },
+      // Asking only emails a link. The link opens sbx's own page, whose request deletes what
+      // the person has first and then the person (`deleteUser` below); Better Auth's own paths
+      // would delete the user with their sandboxes still running, so they refuse.
+      deleteUser: {
+        enabled: true,
+        deleteTokenExpiresIn: Duration.toSeconds(EMAIL_LINK_LIFETIME),
+        sendDeleteAccountVerification: async ({ user, token }) => {
+          await options.sendMail({
+            to: user.email,
+            ...(await deleteAccountEmail({
+              appUrl,
+              name: user.name,
+              url: `${appUrl}/delete-account?${new URLSearchParams({ token }).toString()}`,
+              expiresInHours: Duration.toHours(EMAIL_LINK_LIFETIME),
+            })),
+          });
+        },
+        beforeDelete: async () => {
+          throw new APIError("FORBIDDEN", {
+            message: "Delete your account from the link sbx emailed you.",
+          });
+        },
+      },
     },
     session: table("sessions"),
     verification: table("verifications"),
@@ -417,6 +450,15 @@ const makeAuth = (options: {
       "/get-access-token",
       "/refresh-token",
       "/account-info",
+      // The deletion link leads to sbx's page instead (`user.deleteUser`).
+      "/delete-user/callback",
+      // A team is left or deleted through sbx's API (`Organization.leaveTeam`, `deleteTeam`), which
+      // keeps it an owner, deletes what goes with it, and deletes nothing still running.
+      "/organization/leave",
+      "/organization/delete",
+      // Removing someone goes through sbx's API too (`Organization.removeMember`), which deletes
+      // their sandboxes and agent accounts in the team with them.
+      "/organization/remove-member",
     ],
     // On by default only when NODE_ENV is "production", which a Worker doesn't set. The counts
     // live in Postgres, since each isolate has memory of its own.
@@ -511,6 +553,34 @@ const makeAuth = (options: {
     },
     // Security notices for what changes how someone gets in; each request has finished by now.
     hooks: {
+      // Asking to delete the account takes the password, or a session made within Better Auth's
+      // fresh age for someone without one, besides the emailed link.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/delete-user") return;
+        const deletionRequest = Option.getOrUndefined(decodeDeletionRequest(ctx.body));
+        // Better Auth would use the link up and then refuse; only sbx's page takes it.
+        if (deletionRequest?.token !== undefined) {
+          throw new APIError("BAD_REQUEST", {
+            message: "Delete your account from the link sbx emailed you.",
+          });
+        }
+        const session = await getSessionFromCtx(ctx);
+        if (session === null) return;
+        if (await hasPassword(session.user.id)) {
+          // Better Auth checks a password only when it isn't empty.
+          if ((deletionRequest?.password ?? "") !== "") return;
+          throw new APIError("BAD_REQUEST", {
+            code: "password_required",
+            message: "Enter your password to delete your account.",
+          });
+        }
+        const age = Date.now() - new Date(session.session.createdAt).getTime();
+        if (age < ctx.context.sessionConfig.freshAge * 1000) return;
+        throw new APIError("BAD_REQUEST", {
+          code: "session_not_fresh",
+          message: "Sign in again, then delete your account.",
+        });
+      }),
       after: createAuthMiddleware(async (ctx) => {
         const returned = ctx.context.returned;
         if (isAPIError(returned)) return;
@@ -638,9 +708,6 @@ const makeAuth = (options: {
                 message: "Change its slug in Settings → General.",
               });
             }
-          },
-          beforeDeleteOrganization: async ({ organization: deleting }) => {
-            await keepPersonalPrivate(deleting.id, "A personal organization can't be deleted.");
           },
           // Better Auth has written the team and its owner by now. A team without its secret folder
           // is undone, so the request fails and creating the team again starts clean.
@@ -905,6 +972,44 @@ const makeAuth = (options: {
       );
   };
 
+  /** Whose deletion link this token is; null when it is unknown or has expired. */
+  const deletionTokenOwner = async (token: string) => {
+    const { internalAdapter } = await auth.$context;
+    const verification = await internalAdapter.findVerificationValue(deletionIdentifierOf(token));
+    if (verification === null || verification.expiresAt < new Date()) return null;
+    return verification.value;
+  };
+
+  /**
+   * Deletes the person with their link, sign-ins and keys in one transaction: the user row takes
+   * their sessions, accounts, memberships and agent accounts with it. The link stays good until
+   * then, so a request cut off before this finishes can be sent again. False when the link isn't
+   * theirs.
+   */
+  const deleteUser = async (userId: UserId, token: string) =>
+    database.transaction(async (transaction) => {
+      const [verification] = await transaction
+        .delete(authSchema.verifications)
+        .where(
+          and(
+            eq(authSchema.verifications.identifier, deletionIdentifierOf(token)),
+            eq(authSchema.verifications.value, userId),
+            gt(authSchema.verifications.expiresAt, new Date()),
+          ),
+        )
+        .returning({ id: authSchema.verifications.id });
+      if (verification === undefined) return false;
+      await transaction
+        .delete(authSchema.api_keys)
+        .where(eq(authSchema.api_keys.referenceId, userId));
+      // Other links Better Auth made for them (a password reset's) name them by id.
+      await transaction
+        .delete(authSchema.verifications)
+        .where(eq(authSchema.verifications.value, userId));
+      await transaction.delete(authSchema.users).where(eq(authSchema.users.id, userId));
+      return true;
+    });
+
   const answerRepeatSignUp: (user: {
     readonly id: string;
     readonly name: string;
@@ -943,6 +1048,8 @@ const makeAuth = (options: {
     seal,
     unseal,
     verifications,
+    deletionTokenOwner,
+    deleteUser,
   };
 };
 
@@ -1008,6 +1115,10 @@ export class Auth extends Context.Service<
       readonly consume: (identifier: string) => Effect.Effect<string | null>;
       readonly delete: (identifier: string) => Effect.Effect<void>;
     };
+    /** The person a deletion link was sent to; null when it is unknown or has expired. */
+    readonly deletionTokenOwner: (token: string) => Effect.Effect<string | null>;
+    /** Deletes the person once sbx has deleted what they have; false when the link isn't theirs. */
+    readonly deleteUser: (userId: UserId, token: string) => Effect.Effect<boolean>;
   }
 >()("@sbx/server/auth/Auth", {
   make: Effect.gen(function* () {
@@ -1157,6 +1268,8 @@ export class Auth extends Context.Service<
         consume: (identifier) => call((instance) => instance.verifications.consume(identifier)),
         delete: (identifier) => call((instance) => instance.verifications.delete(identifier)),
       },
+      deletionTokenOwner: (token) => call((instance) => instance.deletionTokenOwner(token)),
+      deleteUser: (userId, token) => call((instance) => instance.deleteUser(userId, token)),
       githubTokenFor,
       breakGitHubLink: Effect.fn("Auth.breakGitHubLink")(function* (githubUserId) {
         const { breakGitHubLink } = yield* instanceForRequest;

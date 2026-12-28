@@ -66,10 +66,10 @@ export const repositories = pgTable(
     connectionId: text("connection_id")
       .$type<ConnectionId>()
       .references(() => connections.id, { onDelete: "set null" }),
+    /** None once the person who added it deleted their account. */
     addedByUserId: text("added_by_user_id")
       .$type<UserId>()
-      .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: "set null" }),
     /** Who may open its sandboxes' previews: anyone with the link, or its organization's members. */
     previewAccess: text("preview_access")
       .$type<PreviewAccess>()
@@ -114,10 +114,10 @@ export const recipes = pgTable("recipes", {
     .references(() => repositories.id, { onDelete: "cascade" }),
   dockerfile: text("dockerfile").notNull(),
   sbxYaml: text("sbx_yaml").notNull(),
+  /** None once the person who saved it deleted their account. */
   updatedByUserId: text("updated_by_user_id")
     .$type<UserId>()
-    .notNull()
-    .references(() => users.id),
+    .references(() => users.id, { onDelete: "set null" }),
   ...timestamps(),
 });
 

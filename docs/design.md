@@ -699,7 +699,7 @@ server while a job runs.
   `billing:<organization id>` (`BillingSync`), `installation:<id>`, `repository:<id>`,
   `user:<id>` (`GitHubApply`), `image:<id>`, `webhook:<id>`, `service-resource:<id>`,
   `dead-letter:<id>` (`DeadLetterRetry`), `agent-controller:<agent account id>`
-  (`AgentControllerSync`).
+  (`AgentControllerSync`), `organization-deletion:<organization id>` (`OrganizationDeletion`).
 - **Parked jobs** become dead letters (`run_job`, see "Dead letters"), and their queue moves on.
   A GitHub delivery has no organization to park it for, so it is logged and dropped; the hourly
   `GitHubReconcile` sends every installation's queue the same message.
@@ -720,19 +720,20 @@ the hourly reconcile, and its sandbox can be acted on again.
 **Recurring** (`cron.ts`, UTC; each a step of the minute's `Maintenance` Workflow, whose
 instance is `maintenance-<minute>`, so a repeated tick starts none):
 
-| Job                        | When         | Does                                                              | Was                                     |
-| -------------------------- | ------------ | ----------------------------------------------------------------- | --------------------------------------- |
-| `SandboxIdlePause`         | every minute | pause sandboxes past their TTL; no Workflow when none is          | ClusterCron `SandboxIdlePause`          |
-| `SandboxReconcile`         | `0 * * * *`  | `SandboxObserve` per stable sandbox, leaks destroyed              | ClusterCron `SandboxReconcile`          |
-| `OutboxRetention`          | `0 * * * *`  | completed jobs older than 7 days deleted                          | ClusterCron `OperationJournalRetention` |
-| `GitHubReconcile`          | `30 * * * *` | `GitHubApply` to every installation's queue                       | ClusterCron `GitHubReconcile`           |
-| `BillingReconcile`         | `45 * * * *` | `BillingSync` per organization                                    | ClusterCron `BillingReconcile`          |
-| `AgentControllerReconcile` | `15 * * * *` | `AgentControllerSync` per active agent account                    | (new: controllers on Cloudflare)        |
-| `BaseImageRebuild`         | `0 2 * * *`  | base images built from older steps than the code's built again    | (new)                                   |
-| `TemplateRefresh`          | `0 3 * * *`  | templates behind their default branch built again                 | ClusterCron `TemplateRefresh`           |
-| `TunnelIdleClose`          | `5 * * * *`  | `TunnelClose` per paused sandbox unused 12 hours; leaks removed   | (new)                                   |
-| `AgentSessionCleanup`      | `20 * * * *` | agent sessions' sandboxes paused or failed for 3 days deleted     | (new)                                   |
-| (the tick itself)          | every minute | dispatch: claims whose Workflow never started are delivered again | `resumeSuspendedOperations`             |
+| Job                          | When         | Does                                                                                    | Was                                     |
+| ---------------------------- | ------------ | --------------------------------------------------------------------------------------- | --------------------------------------- |
+| `SandboxIdlePause`           | every minute | pause sandboxes past their TTL; no Workflow when none is                                | ClusterCron `SandboxIdlePause`          |
+| `SandboxReconcile`           | `0 * * * *`  | `SandboxObserve` per stable sandbox, leaks destroyed                                    | ClusterCron `SandboxReconcile`          |
+| `OutboxRetention`            | `0 * * * *`  | completed jobs older than 7 days deleted                                                | ClusterCron `OperationJournalRetention` |
+| `GitHubReconcile`            | `30 * * * *` | `GitHubApply` to every installation's queue                                             | ClusterCron `GitHubReconcile`           |
+| `BillingReconcile`           | `45 * * * *` | `BillingSync` per organization                                                          | ClusterCron `BillingReconcile`          |
+| `AgentControllerReconcile`   | `15 * * * *` | `AgentControllerSync` per active agent account                                          | (new: controllers on Cloudflare)        |
+| `BaseImageRebuild`           | `0 2 * * *`  | base images built from older steps than the code's built again                          | (new)                                   |
+| `TemplateRefresh`            | `0 3 * * *`  | templates behind their default branch built again                                       | ClusterCron `TemplateRefresh`           |
+| `TunnelIdleClose`            | `5 * * * *`  | `TunnelClose` per paused sandbox unused 12 hours; leaks removed                         | (new)                                   |
+| `AgentSessionCleanup`        | `20 * * * *` | agent sessions' sandboxes paused or failed for 3 days deleted                           | (new)                                   |
+| `OrganizationDeletionResume` | every minute | an `OrganizationDeletion` pass per organization being deleted; no Workflow when none is | (new)                                   |
+| (the tick itself)            | every minute | dispatch: claims whose Workflow never started are delivered again                       | `resumeSuspendedOperations`             |
 
 Jobs not built yet, from the plan: `sandbox.cleanup` (hourly, delete people's sandboxes paused too
 long; agent sessions' are `AgentSessionCleanup`), `catalog.reconcile`, `secrets.poll`, `system.update_check`, `events.prune`.
@@ -5586,8 +5587,8 @@ SaaS-style (owner, 2026-11-20), built on **[Better Auth](https://www.better-auth
   password sign in to the same person. `/forgot-password` sends the same link, and `/reset-password`
   sets the password.
 - **Everyone gets a personal organization** at sign-up, invited people included. It is
-  private (no invitations, no other members) and can't be deleted; the only owner can't
-  leave it. Working together happens in **teams**: organizations anyone creates from the
+  private (no invitations, no other members) and can't be deleted on its own, only with the
+  account; the only owner can't leave it. Working together happens in **teams**: organizations anyone creates from the
   switcher and invites people to (owner, 2026-11-20, like GitHub and Vercel).
 - **A new session opens the organization used last** (`users.last_active_organization_id`,
   written whenever a session switches), or the personal one if the person left it since.
@@ -5623,6 +5624,117 @@ SaaS-style (owner, 2026-11-20), built on **[Better Auth](https://www.better-auth
   cookie for that preview's host only), so sbx's session never reaches preview apps (see Previews).
 - **Our own small code:** per-sandbox credentials for callbacks (git, catalog actions,
   secret requests) and webhook signatures (GitHub, Infisical, E2B, Boat).
+
+### Deleting an account (built 2026-12-28)
+
+A person deletes their own account from Settings → Profile (web only, like the other one-off admin
+steps). Everything that is theirs goes, so the same address can sign up again and start over:
+
+- **Asked twice.** The dialog asks for the password (or, for an account that signs in only with
+  GitHub, a session younger than Better Auth's `freshAge`, else "Sign in again first"), then
+  Better Auth emails a link (`deleteUser.sendDeleteAccountVerification`, an hour,
+  `/delete-account?token=…`). The page it opens asks once more and calls
+  `POST /api/accounts/deletion`. Better Auth's own `/delete-user/callback` is switched off and its
+  `beforeDelete` refuses, so no path deletes a person without the cleanup below.
+- **Refused, with what to do instead**, while they are still in a team, or while their personal
+  organization pays for an active plan (cancel it first). The dialog lists the teams, each opening
+  that team's settings: a person leaves a team, or deletes it as its last member, there and never
+  from here, so deleting an account decides nothing about a team (no team to hand over, nobody
+  joining midway). A trial, or a plan canceled at the end of its period, doesn't stop it:
+  deleting the customer at the payment provider ends it at once.
+- **What goes**: their personal organization with everything in it, their agent accounts and
+  keys, their API keys, sessions, accounts and membership. Rows in teams they were in before keep
+  their work: `repositories.added_by_user_id`, `recipes.updated_by_user_id` and
+  `sandbox_events.actor_user_id` become none. `sandboxes.created_by_user_id` does too, for their
+  personal organization's sandboxes, which are deleting by then (a sandbox without a creator is a
+  pull request's, or one being deleted, which lets nobody in).
+- **Retrying a cut-off request.** The link stays good until the last step, one transaction that
+  uses it up and deletes the user row, which takes their sessions, accounts, memberships and
+  agent accounts with it. A request cut off before then can be sent again with the same link, and
+  every step before it is safe to repeat.
+- **An organization goes only once nobody is in it.** While the person is still a member (a
+  request cut off before they went), a pass changes nothing; if they are still there two hours
+  after the request (`ABANDONED_AFTER`, twice the link's lifetime), the deletion is dropped and
+  they keep their organization, emptied of what was already deleted.
+
+The request deletes the person at once; their personal organization is emptied by the
+`OrganizationDeletion` job, since its sandboxes and webhooks go through their own workflows:
+
+```
+web: dialog ─▶ /api/auth/delete-user (password or fresh session) ─▶ email with the link
+web: /delete-account?token ─▶ POST /api/accounts/deletion (api/AccountDeletion.ts)
+   │  refusals (still in a team, active plan) ─▶ 409, nothing changed
+   │  their agent accounts removed
+   │  personal organization: organization_deletions row + OrganizationDeletion job,
+   │    its sandboxes deleted (SandboxRun Delete), its webhooks removed (WebhookOperation)
+   │  sandbox_events forget them
+   └─ Auth.deleteUser: one transaction, the link, keys, links, the user (cascades)
+
+OrganizationDeletion (queue organization-deletion:<id>; OrganizationDeletionResume every minute
+while the row exists, unless the last pass is still waiting in the queue)
+   ├─ the person still in it? ─▶ change nothing; after two hours drop the deletion
+   ├─ sandboxes, parked cleanups or webhooks still going? ─▶ ask them along, stop; next minute again
+   └─ repositories, service accounts (their secrets), connections (their keys),
+      agent accounts, the customer at the payment provider (deleted and anonymized),
+      the organization's secret folder, then sandbox_events, the row and the organization
+```
+
+Not done here: the person's events in product analytics (the web app calls
+`forgetAnalyticsUser()`, which only resets the browser), and the GitHub App's installation on
+their GitHub account, which is theirs to uninstall. A parked cleanup (a dead letter) is retried by each pass, and holds
+the organization's deletion until a retry succeeds; one that never can waits for an operator.
+
+### Handing over, leaving and deleting a team (built 2026-12-28)
+
+Settings → General, for a team, ends with a Danger zone (web only, like deleting an account):
+Transfer ownership and Delete team for owners, Leave team for everyone, each off with the reason
+when it can't be done yet. Better Auth's `/organization/leave` and `/organization/delete` are
+switched off: these go through sbx's API, `PUT /api/organizations/:organizationId/owner`,
+`POST /api/organizations/:organizationId/leave` and `DELETE /api/organizations/:organizationId`
+(`organization/Organization.ts`), and the rules are the contract's (`organization/teamExit.ts`),
+which the web app reads too:
+
+- **Handing over** makes another member the owner and the owner an admin, in one transaction
+  with the members' rows locked, so the team never has no owner. Then the former owner can leave.
+- **Removing someone** under People (`DELETE /api/organizations/:organizationId/members/:userId`,
+  Better Auth's `/organization/remove-member` switched off) takes what leaving takes: their sandboxes
+  and agent accounts in the team, then their membership. Only those who manage people remove
+  anyone, only an owner removes an owner, and nobody removes themselves (they leave).
+- **No controller outlives its person.** Each agent account removed queues its controller's
+  teardown; one left by any other path stops at once (`controllerToRun` answers none for someone
+  who isn't a member) and the hourly reconcile removes its row and key.
+
+- **Leaving** is refused to the team's last member (they delete it instead) and to its only owner
+  while others are in it (they hand it over first), so a team always has an owner
+  and someone in it. The sandboxes they created there are deleted: they are creator-only, so
+  nobody else could get in, and whatever the person signed in to there is theirs.
+- **Deleting** is only for an owner who is its last member, once its plan no longer renews (a
+  trial or a plan canceled at the end of its period is fine). It goes as a personal organization
+  goes with its account: the same request, then the `OrganizationDeletion` job above.
+
+Either way the person's membership row goes in sbx's own transaction, their sessions in the team
+move to their personal organization, and `MemberLeft` checks the team's repositories for someone
+left who can push to them, as Better Auth's `afterRemoveMember` does for a removed member. The
+rules read the members' rows locked (`FOR UPDATE`), so two owners leaving at once can't both go.
+
+```
+web: General → Transfer ownership ─▶ PUT /api/organizations/:id/owner { userId }
+   └─ one transaction, rows locked: the caller is its owner, they are in it ─▶ owner; caller ─▶ admin
+
+web: General → Leave team ─▶ POST /api/organizations/:id/leave
+   │  leaveRefusalOf (personal, last member, only owner) ─▶ 409
+   │  their sandboxes in it deleted (SandboxRun Delete)
+   └─ one transaction, rows locked: rules again, membership gone, sessions moved, MemberLeft queued
+
+web: General → Delete team (its name typed) ─▶ DELETE /api/organizations/:id
+   │  teamDeletionRefusalOf (personal, not owner, others in it, plan renews) ─▶ 409
+   │  OrganizationDeletionRequest: organization_deletions row + job, invitations dropped,
+   │    sandboxes deleted, webhooks removed (as for a personal organization)
+   └─ membership gone, sessions moved, MemberLeft queued ─▶ the job empties it once nobody is in it
+```
+
+A member an admin removes under People still goes through Better Auth (`afterRemoveMember`); the
+sandboxes they created in the team stay until someone deletes them.
 
 ## Where it is built
 

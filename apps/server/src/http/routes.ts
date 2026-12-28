@@ -4,7 +4,7 @@ import * as Layer from "effect/Layer";
 import { HttpEffect, HttpRouter } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { AccountHandlers } from "../account/AccountHandlers.ts";
+import { AccountHandlers } from "../account/api/AccountHandlers.ts";
 import { AgentHandlers } from "../agent/AgentHandlers.ts";
 import { AgentRunnerHandlers } from "../agent/AgentRunnerHandlers.ts";
 import { ControllersAuthenticationLayer } from "../agent/ControllersAuthenticationLayer.ts";

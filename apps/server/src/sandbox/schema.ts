@@ -6,6 +6,7 @@ import {
   type ConnectionId,
   SandboxEventType,
   SandboxState,
+  SandboxStates,
   type StateDetail,
   TransientSandboxState,
   type OperationId,
@@ -51,7 +52,7 @@ export const sandboxes = pgTable(
     /** None for a pull request's sandbox: sbx started it, and it acts as the App. */
     createdByUserId: text("created_by_user_id")
       .$type<UserId>()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: "set null" }),
     /** The pull request it previews; its checkout follows the pull request's head. */
     pullRequestNumber: integer("pull_request_number"),
     /** The pull request's head commit as sbx last heard it, which its checkout moves to. */
@@ -79,9 +80,10 @@ export const sandboxes = pgTable(
     index("sandboxes_connection_id_external_id_index").on(table.connectionId, table.externalId),
     // One sandbox per pull request: events that arrive together create it once.
     uniqueIndex("sandboxes_one_per_pull_request").on(table.repositoryId, table.pullRequestNumber),
+    // A deleting sandbox lets nobody in, so its creator may delete their account before it is gone.
     check(
       "sandboxes_created_by_someone_unless_a_pull_request",
-      sql`${table.createdByUserId} is not null or ${table.pullRequestNumber} is not null`,
+      sql`${table.createdByUserId} is not null or ${table.pullRequestNumber} is not null or ${isOneOf(table.state, [SandboxStates.Deleting])}`,
     ),
     check(
       "sandboxes_branch_with_repository",

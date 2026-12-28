@@ -7,6 +7,10 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
+import { OrganizationDeletionJob } from "./account/OrganizationDeletion.ts";
+import { OrganizationDeletionSteps } from "./account/operation/OrganizationDeletionSteps.ts";
+import { runOrganizationDeletion } from "./account/operation/runOrganizationDeletion.ts";
+import { AccountJobs } from "./account/worker/AccountJobs.ts";
 import { AgentAccount } from "./agent/AgentAccount.ts";
 import { AgentDispatch } from "./agent/AgentDispatch.ts";
 import { AgentControllers } from "./agent/AgentControllers.ts";
@@ -67,6 +71,8 @@ export const JobServices = Layer.mergeAll(
   AgentAccount.layer,
   AgentDispatch.layer,
   Tunnel.layer,
+  OrganizationDeletionSteps.layer,
+  AccountJobs.layer,
 );
 
 const bodyOf =
@@ -97,6 +103,7 @@ const jobBodies = {
     runServiceResourceOperation,
   ),
   [DeadLetterRetryJob.kind]: bodyOf(DeadLetterRetryJob, runDeadLetterRetry),
+  [OrganizationDeletionJob.kind]: bodyOf(OrganizationDeletionJob, runOrganizationDeletion),
   [SandboxObserveJob.kind]: bodyOf(SandboxObserveJob, (observation) =>
     SandboxObserver.use((sandboxObserver) =>
       sandboxObserver.observeProviderSandbox(observation),
@@ -200,6 +207,9 @@ const scheduledJobs: Record<
   Effect.Effect<void, never, Layer.Success<typeof JobServices>>
 > = {
   SandboxIdlePause: SandboxJobs.use((sandboxJobs) => sandboxJobs.pauseUnusedSandboxes()),
+  OrganizationDeletionResume: AccountJobs.use((accountJobs) =>
+    accountJobs.resumeOrganizationDeletions(),
+  ),
   SandboxReconcile: SandboxJobs.use((sandboxJobs) => sandboxJobs.reconcile),
   OutboxRetention: Outbox.use((outbox) => outbox.prune()),
   GitHubReconcile: GitHubJobs.use((githubJobs) => githubJobs.reconcile()).pipe(Effect.orDie),
@@ -211,12 +221,23 @@ const scheduledJobs: Record<
   TemplateRefresh: Template.use((template) => template.refreshBehindTemplates()).pipe(Effect.orDie),
 };
 
-/** A quiet minute starts no Workflow: the idle pause is due every minute but rarely has work. */
+/** The jobs due every minute rarely have work, so they look first; the others always run. */
+const hasWork = (scheduledJobName: ScheduledJobName) => {
+  if (scheduledJobName === "SandboxIdlePause") {
+    return SandboxJobs.use((sandboxJobs) => sandboxJobs.anyUnusedSandboxes());
+  }
+  if (scheduledJobName === "OrganizationDeletionResume") {
+    return AccountJobs.use((accountJobs) => accountJobs.anyOrganizationDeletions);
+  }
+  return Effect.succeed(true);
+};
+
+/** A quiet minute starts no Workflow. */
 export const maintenanceDue = Effect.fn("maintenanceDue")(function* (scheduledTime: number) {
-  const dueJobs = scheduledJobsAt(scheduledTime);
-  if (dueJobs.some((name) => name !== "SandboxIdlePause")) return true;
-  if (!dueJobs.includes("SandboxIdlePause")) return false;
-  return yield* SandboxJobs.use((sandboxJobs) => sandboxJobs.anyUnusedSandboxes());
+  for (const name of scheduledJobsAt(scheduledTime)) {
+    if (yield* hasWork(name)) return true;
+  }
+  return false;
 });
 
 /** One scheduled job failing every retry doesn't stop the others. */

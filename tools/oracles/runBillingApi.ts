@@ -58,6 +58,9 @@ const sandboxStoreLayer = (billingWorld: BillingWorld) =>
       repositoryHasSandboxes: unused,
       pullRequestSandboxes: unused,
       recordPullRequestHead: unused,
+      deleteSandboxesOf: unused,
+      deleteHistoryOf: unused,
+      forgetActor: unused,
     }),
   );
 

@@ -14,6 +14,7 @@ export type OrganizationRole = typeof OrganizationRole.Type;
  */
 export const OrganizationAction = Schema.Literals([
   "manageBilling",
+  "deleteTeam",
   "renameTeam",
   "changeSlug",
   "managePeople",
@@ -29,6 +30,7 @@ export type OrganizationAction = typeof OrganizationAction.Type;
 
 const LOWEST_ROLE: Record<OrganizationAction, OrganizationRole> = {
   manageBilling: "owner",
+  deleteTeam: "owner",
   // As Better Auth lets owners and admins update an organization.
   renameTeam: "admin",
   changeSlug: "admin",
@@ -96,6 +98,7 @@ const WHO_MAY: Record<OrganizationRole, string> = {
 
 const DOES: Record<OrganizationAction, string> = {
   manageBilling: "manage billing",
+  deleteTeam: "delete the team",
   renameTeam: "rename the team",
   changeSlug: "change the organization's slug",
   managePeople: "invite people",

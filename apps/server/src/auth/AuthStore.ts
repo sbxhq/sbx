@@ -3,6 +3,7 @@ import {
   MAX_SLUG_ATTEMPTS,
   newId,
   type OrganizationId,
+  type OrganizationRole,
   OrganizationSlugTaken,
   SLUG_SUFFIXES,
   slugCandidateOf,
@@ -21,7 +22,7 @@ import * as Schema from "effect/Schema";
 import { SqlClient } from "effect/sql/SqlClient";
 
 import { Database } from "../database/Database.ts";
-import { invitations, members, organizations, users } from "./schema.ts";
+import { invitations, members, organizations, sessions, users } from "./schema.ts";
 
 const decodeUserId = Schema.decodeSync(UserId);
 
@@ -248,11 +249,98 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
       return yield* Effect.die(slugUpdate.failure);
     });
 
+    /**
+     * Each member's role as Better Auth stored it, for the caller's transaction. The organization's
+     * row is locked `FOR UPDATE` first: a new member's foreign key takes `FOR KEY SHARE` on it, so
+     * nobody joins until the transaction ends, and locking the member rows alone wouldn't stop that.
+     */
+    const memberRolesOf = Effect.fn("AuthStore.memberRolesOf")(function* (
+      organizationId: OrganizationId,
+    ) {
+      yield* database
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId))
+        .for("update");
+      return yield* database
+        .select({ userId: members.userId, role: members.role })
+        .from(members)
+        .where(eq(members.organizationId, organizationId))
+        .for("update");
+    }, Effect.orDie);
+
+    /**
+     * The person is no longer in the organization. Their sessions in it move to their personal
+     * one, as Better Auth's `afterRemoveMember` hook moves them when a member is removed.
+     */
+    const removeMember = Effect.fn("AuthStore.removeMember")(function* (
+      organizationId: OrganizationId,
+      userId: UserId,
+    ) {
+      yield* Effect.gen(function* () {
+        yield* database
+          .delete(members)
+          .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId)));
+        const [personal] = yield* database
+          .select({ id: organizations.id })
+          .from(members)
+          .innerJoin(organizations, eq(organizations.id, members.organizationId))
+          .where(and(eq(members.userId, userId), eq(organizations.personal, true)));
+        yield* database
+          .update(sessions)
+          .set({ activeOrganizationId: personal?.id ?? null })
+          .where(
+            and(eq(sessions.userId, userId), eq(sessions.activeOrganizationId, organizationId)),
+          );
+      }).pipe(client.withTransaction, Effect.orDie);
+    });
+
+    /** Better Auth's role field, as its own `updateMemberRole` writes it. */
+    const setRole = Effect.fn("AuthStore.setRole")(function* (
+      organizationId: OrganizationId,
+      userId: UserId,
+      organizationRole: OrganizationRole,
+    ) {
+      yield* database
+        .update(members)
+        .set({ role: organizationRole })
+        .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId)))
+        .pipe(Effect.orDie);
+    });
+
+    /** Nobody joins an organization on its way out. */
+    const deleteInvitationsOf = Effect.fn("AuthStore.deleteInvitationsOf")(function* (
+      organizationId: OrganizationId,
+    ) {
+      yield* database
+        .delete(invitations)
+        .where(eq(invitations.organizationId, organizationId))
+        .pipe(Effect.orDie);
+    });
+
+    /**
+     * An organization nothing points at any more: its invitations and members go with it, and the
+     * foreign keys of every other feature's tables refuse while one of their rows is left.
+     */
+    const deleteOrganization = Effect.fn("AuthStore.deleteOrganization")(function* (
+      organizationId: OrganizationId,
+    ) {
+      yield* database
+        .delete(organizations)
+        .where(eq(organizations.id, organizationId))
+        .pipe(Effect.orDie);
+    });
+
     return {
       changeSlug,
       organizationName,
       personOf,
       organizationsOf,
+      deleteOrganization,
+      memberRolesOf,
+      removeMember,
+      setRole,
+      deleteInvitationsOf,
       pendingInvitation,
       lockOrganization,
       organizationKind,

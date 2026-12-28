@@ -294,8 +294,23 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
         body: { seats, proration_behavior: "invoice" },
       }).pipe(Effect.asVoid, asPolarCall("changeSeats"));
 
+    /**
+     * The organization's customer, anonymized: Polar cancels its subscriptions at once and keeps
+     * no name or address. Nothing when Polar has none.
+     */
+    const deleteCustomer = (organizationId: OrganizationId) =>
+      PolarSdk.customersDeleteExternal({ external_id: organizationId, anonymize: true }).pipe(
+        asPolarCall("deleteCustomer"),
+        Effect.asVoid,
+        Effect.catchIf(
+          (error) => error.failure === "not-found",
+          () => Effect.void,
+        ),
+      );
+
     return {
       catalog,
+      deleteCustomer,
       customerState,
       subscribedOrganizations,
       createCheckout,

@@ -14,31 +14,43 @@ import { SettingControl } from "../shared/setting-control.tsx";
 import { SettingLabel } from "../shared/setting-label.tsx";
 import { SettingRow } from "../shared/setting-row.tsx";
 import { SlugInput } from "./slug-input.tsx";
+import { TeamDangerZone } from "./team-danger-zone.tsx";
 
 /**
- * The organization's own settings: its name, its slug (the first part of its pages' paths), and
- * where its agents' sandboxes without a repository run.
+ * The organization's own settings: its name, its slug (the first part of its pages' paths), where
+ * its agents' sandboxes without a repository run, and for a team, leaving or deleting it.
  */
 export function GeneralSection() {
   const currentAccount = useCurrentAccount();
   const organization = currentAccount.data?.currentOrganization;
   return (
-    <Section>
-      <SectionHeader title="General" hideTitle />
-      <Tray render={<div />} aria-label="General">
-        {organization !== undefined && (
-          <Fragment key={organization.id}>
-            <NameRow
-              id={organization.id}
-              name={organization.name}
-              personal={organization.personal}
-            />
-            <SlugRow id={organization.id} slug={organization.slug} />
-          </Fragment>
-        )}
-        <DefaultConnectionRow />
-      </Tray>
-    </Section>
+    <>
+      <Section>
+        <SectionHeader title="General" hideTitle />
+        <Tray render={<div />} aria-label="General">
+          {organization !== undefined && (
+            <Fragment key={organization.id}>
+              <NameRow
+                id={organization.id}
+                name={organization.name}
+                personal={organization.personal}
+              />
+              <SlugRow id={organization.id} slug={organization.slug} />
+            </Fragment>
+          )}
+          <DefaultConnectionRow />
+        </Tray>
+      </Section>
+      {currentAccount.data !== undefined && !currentAccount.data.currentOrganization.personal && (
+        <TeamDangerZone
+          key={currentAccount.data.currentOrganization.id}
+          organizationId={currentAccount.data.currentOrganization.id}
+          name={currentAccount.data.currentOrganization.name}
+          role={currentAccount.data.role}
+          userId={currentAccount.data.user.id}
+        />
+      )}
+    </>
   );
 }
 

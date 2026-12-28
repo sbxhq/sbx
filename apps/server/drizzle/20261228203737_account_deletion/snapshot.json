@@ -1,0 +1,347 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f1f984ba-4a87-4309-a673-f2f1d44dcedd",
+  "prevIds": [
+    "ce5dd5c4-0ad3-494f-9726-286bb67796f1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization_deletions"
+      ],
+      "writes": [
+        "s|tbl|public.organization_deletions",
+        "n|tbl|public.organization_deletions",
+        "e|tbl|public.organization_deletions",
+        "n|rel|public.organization_deletions",
+        "n|type|public.organization_deletions",
+        "n|rel|public.organization_deletions_pkey",
+        "n|rel|public.organization_deletions_organization_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "recipes",
+        "updated_by_user_id"
+      ],
+      "writes": [
+        "s|colprop|public.recipes.updated_by_user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.recipes",
+        "n|sch|public",
+        "n|col|public.recipes.updated_by_user_id"
+      ],
+      "sqlHash": "cbfe9c9f0590c1a0"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "repositories",
+        "added_by_user_id"
+      ],
+      "writes": [
+        "s|colprop|public.repositories.added_by_user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|col|public.repositories.added_by_user_id"
+      ],
+      "sqlHash": "c8e3bd8e17bb9f57"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization_deletions"
+      ],
+      "writes": [
+        "s|fk|public.organization_deletions.organization_deletions_organization_id_organizations_id_fkey",
+        "n|fk|public.organization_deletions.organization_deletions_organization_id_organizations_id_fkey",
+        "e|fk|public.organization_deletions.organization_deletions_organization_id_organizations_id_fkey",
+        "n|con|public.organization_deletions.organization_deletions_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.organization_deletions",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.organization_deletions.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "n|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "e|fk|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey",
+        "n|con|public.sandboxes.sandboxes_created_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.sandboxes.created_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ],
+      "sqlHash": "8f1d8321cf154fec"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "recipes"
+      ],
+      "writes": [
+        "s|fk|public.recipes.recipes_updated_by_user_id_users_id_fkey",
+        "n|fk|public.recipes.recipes_updated_by_user_id_users_id_fkey",
+        "e|fk|public.recipes.recipes_updated_by_user_id_users_id_fkey",
+        "n|con|public.recipes.recipes_updated_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.recipes",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.recipes.updated_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ],
+      "sqlHash": "9fd6d90fde5a97db"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "repositories"
+      ],
+      "writes": [
+        "s|fk|public.repositories.repositories_added_by_user_id_users_id_fkey",
+        "n|fk|public.repositories.repositories_added_by_user_id_users_id_fkey",
+        "e|fk|public.repositories.repositories_added_by_user_id_users_id_fkey",
+        "n|con|public.repositories.repositories_added_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.repositories",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.repositories.added_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ],
+      "sqlHash": "4df02e122171e6ad"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_created_by_someone_unless_a_pull_request"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.created_by_user_id",
+        "n|col|public.sandboxes.pull_request_number",
+        "n|col|public.sandboxes.state",
+        "e|col|public.sandboxes.created_by_user_id",
+        "e|col|public.sandboxes.pull_request_number"
+      ],
+      "sqlHash": "9283bd9d02c1c8f4"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "organization_deletions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "organization_deletions_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "organization_deletions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_deletions",
+        "name": "organization_deletions_organization_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"recipes\",\"updated_by_user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"repositories\",\"added_by_user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"sandboxes\",\"sandboxes_created_by_user_id_users_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"recipes\",\"recipes_updated_by_user_id_users_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"repositories\",\"repositories_added_by_user_id_users_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"sandboxes\",\"sandboxes_created_by_someone_unless_a_pull_request\"]",
+      "set": {
+        "value": "\"created_by_user_id\" is not null or \"pull_request_number\" is not null or \"state\" in ('deleting')"
+      }
+    }
+  ]
+}

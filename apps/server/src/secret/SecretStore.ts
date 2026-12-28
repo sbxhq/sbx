@@ -186,13 +186,37 @@ export class SecretStore extends Context.Service<SecretStore>()("@sbx/server/sec
       }).pipe(asSignedInCall("createFolder"));
     });
 
+    /** With every secret and folder in it; deleting a folder that does not exist succeeds. */
+    const deleteFolder = Effect.fn("SecretStore.deleteFolder")(
+      function* (secretPath: SecretPath) {
+        const { parentSecretPath, folderName } = parentAndName(secretPath);
+        yield* Infisical.deleteSecretFolder({
+          ...scope,
+          path: parentSecretPath,
+          folderIdOrName: folderName,
+          forceDelete: true,
+        }).pipe(asSignedInCall("deleteFolder"));
+      },
+      Effect.catchIf(isInfisicalNotFound, () => Effect.void),
+    );
+
     /** Succeeds when Infisical is reachable and accepts sbx's credentials. */
     const check = listNames(ROOT_SECRET_PATH).pipe(
       Effect.asVoid,
       Effect.withSpan("SecretStore.check"),
     );
 
-    return { get, create, update, put, delete: deleteSecret, createFolder, listNames, check };
+    return {
+      get,
+      create,
+      update,
+      put,
+      delete: deleteSecret,
+      createFolder,
+      deleteFolder,
+      listNames,
+      check,
+    };
   }),
 }) {
   static readonly layerNoDeps = Layer.effect(this, this.make);

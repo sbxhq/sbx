@@ -1053,6 +1053,61 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
           .pipe(Effect.orDie);
       });
 
+      /**
+       * Starts the delete of every sandbox of an organization, or only those one person created,
+       * through the machine, so each one's operation destroys its VM and its resources. Answers
+       * how many are still there, deleting or not.
+       */
+      const deleteSandboxesOf = Effect.fn("SandboxStore.deleteSandboxesOf")(function* (
+        organizationId: OrganizationId,
+        createdByUserId?: UserId,
+      ) {
+        let owned = eq(tables.sandboxes.organizationId, organizationId);
+        if (createdByUserId !== undefined) {
+          owned = and(owned, eq(tables.sandboxes.createdByUserId, createdByUserId)) ?? owned;
+        }
+        const ownedSandboxes = yield* database
+          .select({ id: tables.sandboxes.id, state: tables.sandboxes.state })
+          .from(tables.sandboxes)
+          .where(owned)
+          .pipe(Effect.orDie);
+        yield* Effect.forEach(
+          ownedSandboxes.filter(({ state }) => state !== SandboxStates.Deleting),
+          ({ id }) =>
+            applyAction({ sandboxId: id, action: SandboxEvents.Delete, actor: Actor.Job() }).pipe(
+              // A sandbox that can't be deleted now (in a create's cleanup) is asked again later.
+              Effect.catchTags({
+                CommandNotAllowed: ({ state }) =>
+                  Effect.logInfo("A sandbox isn't deleted yet", { sandboxId: id, state }),
+                // Gone since it was read: what was asked of it is done.
+                SandboxNotFound: () => Effect.void,
+              }),
+              Effect.orDie,
+            ),
+          { discard: true },
+        );
+        return ownedSandboxes.length;
+      });
+
+      /** Their history, once an organization has no sandbox left. */
+      const deleteHistoryOf = Effect.fn("SandboxStore.deleteHistoryOf")(function* (
+        organizationId: OrganizationId,
+      ) {
+        yield* database
+          .delete(tables.sandboxEvents)
+          .where(eq(tables.sandboxEvents.organizationId, organizationId))
+          .pipe(Effect.orDie);
+      });
+
+      /** The history keeps what a person did, but no longer who did it. */
+      const forgetActor = Effect.fn("SandboxStore.forgetActor")(function* (userId: UserId) {
+        yield* database
+          .update(tables.sandboxEvents)
+          .set({ actorUserId: null })
+          .where(eq(tables.sandboxEvents.actorUserId, userId))
+          .pipe(Effect.orDie);
+      });
+
       return {
         countRunning,
         startOperation,
@@ -1082,6 +1137,9 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
         observeApplication,
         connectionHasSandboxes,
         repositoryHasSandboxes,
+        deleteSandboxesOf,
+        deleteHistoryOf,
+        forgetActor,
       };
     }),
   },

@@ -1,5 +1,10 @@
-import { type ConnectionId, type WebhookId, WebhookStatuses } from "@sbx/contract";
-import { and, eq } from "drizzle-orm";
+import {
+  type ConnectionId,
+  type OrganizationId,
+  type WebhookId,
+  WebhookStatuses,
+} from "@sbx/contract";
+import { and, count, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -91,8 +96,21 @@ export class WebhookReceiver extends Context.Service<WebhookReceiver>()(
         return connectionWebhook !== undefined;
       });
 
+      /** How many of the organization's webhooks are left, removing or not. */
+      const countWebhooksOf = Effect.fn("WebhookReceiver.countWebhooksOf")(function* (
+        organizationId: OrganizationId,
+      ) {
+        const [counted] = yield* database
+          .select({ webhooks: count() })
+          .from(webhooks)
+          .where(eq(webhooks.organizationId, organizationId))
+          .pipe(Effect.orDie);
+        return counted?.webhooks ?? 0;
+      });
+
       return {
         urlOf,
+        countWebhooksOf,
         cachedSigningSecret,
         forgetSigningSecret,
         receivesEvents,

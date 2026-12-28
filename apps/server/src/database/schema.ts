@@ -10,3 +10,4 @@ export * from "../agent/schema.ts";
 export * from "../tunnel/schema.ts";
 export * from "../billing/schema.ts";
 export * from "../outbox/schema.ts";
+export * from "../account/schema.ts";

@@ -280,6 +280,16 @@ export class Outbox extends Context.Service<Outbox>()("@sbx/server/outbox/Outbox
       );
     }, Effect.orDie);
 
+    /** Whether a job of the queue is still waiting or running. */
+    const hasUnfinishedJob = Effect.fn("Outbox.hasUnfinishedJob")(function* (queue: string) {
+      const [unfinishedJob] = yield* database
+        .select({ id: outbox.id })
+        .from(outbox)
+        .where(and(eq(outbox.queue, queue), isNull(outbox.completedAt)))
+        .limit(1);
+      return unfinishedJob !== undefined;
+    }, Effect.orDie);
+
     const prune = Effect.fn("Outbox.prune")(function* () {
       yield* database.delete(outbox).where(lt(outbox.completedAt, sql`now() - ${RETENTION}`));
     }, Effect.orDie);
@@ -296,6 +306,7 @@ export class Outbox extends Context.Service<Outbox>()("@sbx/server/outbox/Outbox
       complete,
       fail,
       runningInstanceOf,
+      hasUnfinishedJob,
       prune,
     };
   }),

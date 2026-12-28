@@ -3,10 +3,10 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { AuthStore } from "../auth/AuthStore.ts";
-import { BillingPlan } from "../billing/BillingPlan.ts";
+import { AuthStore } from "../../auth/AuthStore.ts";
+import { BillingPlan } from "../../billing/BillingPlan.ts";
 
-export class Account extends Context.Service<Account>()("@sbx/server/account/Account", {
+export class Account extends Context.Service<Account>()("@sbx/server/account/api/Account", {
   make: Effect.gen(function* () {
     const authStore = yield* AuthStore;
     const billingPlan = yield* BillingPlan;

@@ -8,6 +8,10 @@ import {
 import { AgentLinkEmail, type AgentLinkEmailProps } from "./emails/agent-link-email.tsx";
 import { AddPasswordEmail, type AddPasswordEmailProps } from "./emails/add-password-email.tsx";
 import {
+  DeleteAccountEmail,
+  type DeleteAccountEmailProps,
+} from "./emails/delete-account-email.tsx";
+import {
   ExistingAccountEmail,
   type ExistingAccountEmailProps,
 } from "./emails/existing-account-email.tsx";
@@ -96,3 +100,6 @@ export const feedbackEmail = (feedbackEmailProps: FeedbackEmailProps) =>
     `Feedback from ${feedbackEmailProps.name}`,
     <FeedbackEmail {...feedbackEmailProps} />,
   );
+
+export const deleteAccountEmail = (deleteAccountEmailProps: DeleteAccountEmailProps) =>
+  renderEmail("Delete your sbx account", <DeleteAccountEmail {...deleteAccountEmailProps} />);

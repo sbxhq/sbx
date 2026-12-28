@@ -11,3 +11,17 @@ export class OrganizationNotFound extends Schema.TaggedError<OrganizationNotFoun
   { message: Schema.String },
   { httpApiStatus: 404 },
 ) {}
+
+/** What stands in the way of deleting the account, and what to do about it. */
+export class AccountDeletionRefused extends Schema.TaggedError<AccountDeletionRefused>()(
+  "AccountDeletionRefused",
+  { message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** The link from the deletion email was used, has expired, or was sent to someone else. */
+export class AccountDeletionLinkInvalid extends Schema.TaggedError<AccountDeletionLinkInvalid>()(
+  "AccountDeletionLinkInvalid",
+  { message: Schema.String },
+  { httpApiStatus: 400 },
+) {}

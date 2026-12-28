@@ -14,6 +14,18 @@ export const OrganizationHandlers = HttpApiBuilder.group(
       changeSlug: Effect.fn(function* ({ params, payload }) {
         return yield* organization.changeSlug(yield* CurrentUser, params.organizationId, payload);
       }),
+      transferOwnership: Effect.fn(function* ({ params, payload }) {
+        yield* organization.transferOwnership(yield* CurrentUser, params.organizationId, payload);
+      }),
+      removeMember: Effect.fn(function* ({ params }) {
+        yield* organization.removeMember(yield* CurrentUser, params.organizationId, params.userId);
+      }),
+      leaveTeam: Effect.fn(function* ({ params }) {
+        yield* organization.leaveTeam(yield* CurrentUser, params.organizationId);
+      }),
+      deleteTeam: Effect.fn(function* ({ params }) {
+        yield* organization.deleteTeam(yield* CurrentUser, params.organizationId);
+      }),
     });
   }),
 ).pipe(Layer.provide(Organization.layer));

@@ -78,3 +78,8 @@ export type JobId = typeof JobId.Type;
 
 export const TunnelId = prefixed("tunnel").pipe(Schema.brand("TunnelId"));
 export type TunnelId = typeof TunnelId.Type;
+
+export const OrganizationDeletionId = prefixed("organization_deletion").pipe(
+  Schema.brand("OrganizationDeletionId"),
+);
+export type OrganizationDeletionId = typeof OrganizationDeletionId.Type;

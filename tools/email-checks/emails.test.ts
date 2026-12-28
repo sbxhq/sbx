@@ -2,6 +2,7 @@ import {
   addPasswordEmail,
   agentLinkEmail,
   apiKeyCreatedEmail,
+  deleteAccountEmail,
   existingAccountEmail,
   feedbackEmail,
   gitHubLinkedEmail,
@@ -23,6 +24,7 @@ const renderedEmails = async () => ({
   verify: await verifyEmail({ appUrl, name, url, expiresInHours: 2 }),
   resetPassword: await resetPasswordEmail({ appUrl, name, url, expiresInHours: 3 }),
   addPassword: await addPasswordEmail({ appUrl, name, url, expiresInHours: 1 }),
+  deleteAccount: await deleteAccountEmail({ appUrl, name, url, expiresInHours: 4 }),
   existingAccount: await existingAccountEmail({ appUrl, name }),
   invitation: await invitationEmail({
     appUrl,
@@ -65,6 +67,7 @@ describe("every email sbx sends", () => {
       { kind: "verify", email: emails.verify, action: url },
       { kind: "reset password", email: emails.resetPassword, action: url },
       { kind: "add password", email: emails.addPassword, action: url },
+      { kind: "delete account", email: emails.deleteAccount, action: url },
       { kind: "existing account", email: emails.existingAccount, action: `${appUrl}/sign-in` },
       { kind: "invitation", email: emails.invitation, action: url },
       {
@@ -142,10 +145,12 @@ describe("every email sbx sends", () => {
   });
 
   it("says how long its link works, as it was given", async () => {
-    const { verify, resetPassword, addPassword, invitation, agentLink } = await renderedEmails();
+    const { verify, resetPassword, addPassword, deleteAccount, invitation, agentLink } =
+      await renderedEmails();
     expect(verify.text).toContain("This link expires in 2 hours.");
     expect(resetPassword.text).toContain("This link expires in 3 hours.");
     expect(addPassword.text).toContain("This link expires in 1 hour.");
+    expect(deleteAccount.text).toContain("This link expires in 4 hours.");
     expect(invitation.text).toContain("This invitation expires in 48 hours.");
     expect(agentLink.text).toContain("This link expires in 24 hours.");
   });

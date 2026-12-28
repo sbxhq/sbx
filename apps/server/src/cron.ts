@@ -3,6 +3,7 @@ import * as Cron from "effect/Cron";
 /** In UTC. One Cron Trigger fires every minute and runs what is due in a `Maintenance` Workflow. */
 const schedules = [
   { name: "SandboxIdlePause", expression: "* * * * *" },
+  { name: "OrganizationDeletionResume", expression: "* * * * *" },
   { name: "SandboxReconcile", expression: "0 * * * *" },
   { name: "OutboxRetention", expression: "0 * * * *" },
   { name: "GitHubReconcile", expression: "30 * * * *" },
