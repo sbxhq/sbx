@@ -34,6 +34,8 @@ const sandboxStoreLayer = (billingWorld: BillingWorld) =>
       startOperation: unused,
       insertSandbox: unused,
       findOne: unused,
+      credentialSandboxId: unused,
+      credentialSandbox: unused,
       previewRouteOf: unused,
       findActedOn: unused,
       hasRunner: unused,

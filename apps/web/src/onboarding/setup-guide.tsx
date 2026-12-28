@@ -45,7 +45,8 @@ function GuideButton(props: { repositoryId: RepositoryId }) {
   let heading = "Set up your first sandbox";
   if (finished) heading = "Your sandbox is running";
   return (
-    <div className="fixed right-4 bottom-4 z-40">
+    // Left of the feedback bubble, which has the corner itself.
+    <div className="fixed right-18 bottom-4 z-40">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={

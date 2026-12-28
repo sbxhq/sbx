@@ -62,8 +62,12 @@ export function EmailLayout(props: {
   readonly afterAction?: ReactNode;
   /** Why the person got this, and what to do if they didn't ask for it. */
   readonly note?: string;
+  /** Sent to sbx's own support inbox, so it doesn't point the reader there. */
+  readonly toSupport?: boolean;
 }) {
   const fonts = `${props.appUrl}/email/fonts`;
+  let footerMargin = "4px 4px 0";
+  if (props.toSupport === true) footerMargin = "20px 4px 0";
   return (
     <Html lang="en">
       <Head>
@@ -158,55 +162,60 @@ export function EmailLayout(props: {
             </Section>
             {props.afterAction}
             {props.note !== undefined && <EmailText muted>{props.note}</EmailText>}
-            {/* The plain text already has the link next to the button's label. */}
-            <Section data-skip-in-text>
-              <Hr className="rule" style={{ borderColor: light.border, margin: "24px 0 20px" }} />
-              <Text
-                className="muted"
-                style={{
-                  color: light.muted,
-                  fontSize: "13px",
-                  lineHeight: "20px",
-                  margin: "0 0 4px",
-                }}
-              >
-                Or copy and paste this URL into your browser:
-              </Text>
+            {/* The plain text already has the link next to the button's label, and a mail link
+                has no URL to paste into a browser. */}
+            {!props.action.url.startsWith("mailto:") && (
+              <Section data-skip-in-text>
+                <Hr className="rule" style={{ borderColor: light.border, margin: "24px 0 20px" }} />
+                <Text
+                  className="muted"
+                  style={{
+                    color: light.muted,
+                    fontSize: "13px",
+                    lineHeight: "20px",
+                    margin: "0 0 4px",
+                  }}
+                >
+                  Or copy and paste this URL into your browser:
+                </Text>
+                <Link
+                  className="muted"
+                  href={props.action.url}
+                  style={{
+                    color: light.muted,
+                    fontFamily: monoFont,
+                    fontSize: "12px",
+                    lineHeight: "18px",
+                    textDecoration: "underline",
+                    wordBreak: "break-all",
+                  }}
+                >
+                  {props.action.url}
+                </Link>
+              </Section>
+            )}
+          </Section>
+          {props.toSupport !== true && (
+            <Text
+              className="muted"
+              style={{
+                color: light.muted,
+                fontSize: "12px",
+                lineHeight: "18px",
+                margin: "20px 4px 0",
+              }}
+            >
+              Questions? Email{" "}
               <Link
                 className="muted"
-                href={props.action.url}
-                style={{
-                  color: light.muted,
-                  fontFamily: monoFont,
-                  fontSize: "12px",
-                  lineHeight: "18px",
-                  textDecoration: "underline",
-                  wordBreak: "break-all",
-                }}
+                href="mailto:support@getsbx.com"
+                style={{ color: light.muted, textDecoration: "underline" }}
               >
-                {props.action.url}
+                support@getsbx.com
               </Link>
-            </Section>
-          </Section>
-          <Text
-            className="muted"
-            style={{
-              color: light.muted,
-              fontSize: "12px",
-              lineHeight: "18px",
-              margin: "20px 4px 0",
-            }}
-          >
-            Questions? Email{" "}
-            <Link
-              className="muted"
-              href="mailto:support@getsbx.com"
-              style={{ color: light.muted, textDecoration: "underline" }}
-            >
-              support@getsbx.com
-            </Link>
-            .
-          </Text>
+              .
+            </Text>
+          )}
           <Text
             data-skip-in-text
             className="muted"
@@ -214,7 +223,7 @@ export function EmailLayout(props: {
               color: light.muted,
               fontSize: "12px",
               lineHeight: "18px",
-              margin: "4px 4px 0",
+              margin: footerMargin,
             }}
           >
             sbx ·{" "}

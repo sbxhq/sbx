@@ -11,6 +11,7 @@ import {
   ExistingAccountEmail,
   type ExistingAccountEmailProps,
 } from "./emails/existing-account-email.tsx";
+import { FeedbackEmail, type FeedbackEmailProps } from "./emails/feedback-email.tsx";
 import { GitHubLinkedEmail, type GitHubLinkedEmailProps } from "./emails/github-linked-email.tsx";
 import { InvitationEmail, type InvitationEmailProps } from "./emails/invitation-email.tsx";
 import {
@@ -88,4 +89,10 @@ export const agentLinkEmail = (agentLinkEmailProps: AgentLinkEmailProps) =>
   renderEmail(
     `Link your ${agentLinkEmailProps.vendorName} account to sbx`,
     <AgentLinkEmail {...agentLinkEmailProps} />,
+  );
+
+export const feedbackEmail = (feedbackEmailProps: FeedbackEmailProps) =>
+  renderEmail(
+    `Feedback from ${feedbackEmailProps.name}`,
+    <FeedbackEmail {...feedbackEmailProps} />,
   );

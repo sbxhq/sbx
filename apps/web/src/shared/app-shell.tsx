@@ -1,6 +1,7 @@
 import { Sidebar, SidebarInset, SidebarProvider } from "@sbx/ui/components/sidebar";
 import { Outlet, useMatchRoute } from "@tanstack/react-router";
 
+import { FeedbackBubble } from "../feedback/feedback-bubble.tsx";
 import { SetupGuide } from "../onboarding/setup-guide.tsx";
 import { SettingsSidebar } from "../settings/settings-sidebar.tsx";
 import { AppSidebar } from "./app-sidebar.tsx";
@@ -34,6 +35,7 @@ export function AppShell() {
         <Outlet />
         <SetupGuide />
       </SidebarInset>
+      <FeedbackBubble />
     </SidebarProvider>
   );
 }

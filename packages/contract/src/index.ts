@@ -11,6 +11,8 @@ export * from "./billing/errors.ts";
 export * from "./billing/fields.ts";
 export * from "./dead-letter/DeadLetterApi.ts";
 export * from "./dead-letter/errors.ts";
+export * from "./feedback/FeedbackApi.ts";
+export * from "./feedback/errors.ts";
 export * from "./health/HealthApi.ts";
 export * from "./github/errors.ts";
 export * from "./github/GitHubApi.ts";

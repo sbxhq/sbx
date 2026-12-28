@@ -12,6 +12,9 @@ const MailerConfig = Config.all({
   mailFrom: Config.String("SBX_MAIL_FROM"),
 });
 
+/** sbx's support inbox: replies to sbx's mail, and feedback, reach it. */
+export const SUPPORT_ADDRESS = "support@getsbx.com";
+
 export class MailError extends Schema.TaggedError<MailError>()("MailError", {
   cause: Schema.Defect(),
 }) {}
@@ -22,6 +25,8 @@ export type Mail = {
   readonly html: string;
   /** The same message for clients that don't show HTML. */
   readonly text: string;
+  /** Where a reply goes; the support inbox when left out. */
+  readonly replyTo?: string | undefined;
 };
 
 export class Mailer extends Context.Service<Mailer>()("@sbx/server/email/Mailer", {
@@ -43,7 +48,7 @@ export class Mailer extends Context.Service<Mailer>()("@sbx/server/email/Mailer"
         from: config.mailFrom,
         to: [mail.to],
         // getsbx.com's catch-all route delivers replies to the support inbox.
-        reply_to: "support@getsbx.com",
+        reply_to: mail.replyTo ?? SUPPORT_ADDRESS,
         subject: mail.subject,
         html: mail.html,
         text: mail.text,

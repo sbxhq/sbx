@@ -790,6 +790,8 @@ export const authStoreLayer = (billingWorld: BillingWorld) =>
     AuthStore.of({
       changeSlug: unused,
       organizationsOf: unused,
+      organizationName: unused,
+      personOf: unused,
       pendingInvitation: unused,
       memberIdsOf: unused,
       lockOrganization: (organizationId) =>

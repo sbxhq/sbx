@@ -213,6 +213,7 @@ that only it uses stays unexported in the same file (`sbx/one-exported-component
 | `src/services/`      | the Services section of the settings: each offered service, and the form that adds an account (key, detected settings, pickers) and manages it                                                                                                                      |
 | `src/billing/`       | the Plan and billing section of the settings: the organization's plan, its usage, and the plans to pay for; the usage strip in the sidebar                                                                                                                          |
 | `src/dead-letters/`  | cleanups sbx couldn't finish, retried or dismissed where they happened: on their sandbox's page, or under Providers and Services once the sandbox is gone                                                                                                           |
+| `src/feedback/`      | the feedback bubble and the details a note carries                                                                                                                                                                                                                  |
 | `src/agents/`        | the Coding agents section of the settings: a person's own agent accounts, adding and removing one, and the session types to add at the vendor                                                                                                                       |
 | `src/onboarding/`    | Get started, `/get-started`: its steps beside a picture of each, and the Setup guide that follows the agent's setup on every page                                                                                                                                   |
 | `src/settings/`      | the settings page, `/settings/$section`: its sidebar of the team's and the person's sections, and the section it shows                                                                                                                                              |
@@ -288,7 +289,9 @@ clsx + tailwind-merge in one) and `lucide-react` icons. The theme is CSS variabl
 `packages/ui/src/styles/globals.css`, light in `:root` and dark in `.dark`;
 `ThemeProvider` (`apps/web/src/shared/theme-provider.tsx`) sets `.dark` from the theme the person
 picks in the organization switcher's menu, kept in `localStorage`, or from the system color scheme
-while they pick System. Import them as
+while they pick System. Motion uses its two curves: `ease-out` (Emil Kowalski's strong ease-out) for
+what enters or leaves, `ease-spring` (a light spring, bounce 0.2) for a small element that should feel
+alive; write neither curve out by hand. Import them as
 `@sbx/ui/components/<name>`.
 
 What we change on top of `base-nova`, to carry over when a component is added again: controls
@@ -299,7 +302,7 @@ default style has it, not nova's `gap-0`), so an active item and a hovered one n
 popup owns its size and its distance from its trigger: `SelectTrigger` is `w-full`, menus stop at
 20rem, a popover sits 8 px from its trigger, and a page picks a `size` instead of a width class or
 `sideOffset` (lint denies both). Repo additions: `DialogContent`'s `padding`, `animated`, `size`
-and `container`, `PopoverContent`'s `size`,
+and `container`, `PopoverContent`'s `size` and `growFromCorner`, `Button`'s `size="bubble"`,
 `container` on `DropdownMenuContent`, `SelectContent` and `TooltipContent`, `Textarea`'s `size`,
 `TabsTrigger`'s and `DialogTitle`'s `mono`, `Badge`'s `variant="count"`, `CardFooter`'s
 `variant="bar"`, `ItemGroup`'s `variant="divided"`, our `FieldError` (no `useMemo`, keyed by

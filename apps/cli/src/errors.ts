@@ -329,3 +329,12 @@ export class SandboxNotReady extends Schema.TaggedError<SandboxNotReady>()("Sand
     return `${this.sshHost} ended ${this.status}. sbx sandbox ssh ${this.sshHost} sbx-app status shows why.`;
   }
 }
+
+export class FeedbackNoteMissing extends Schema.TaggedError<FeedbackNoteMissing>()(
+  "FeedbackNoteMissing",
+  {},
+) {
+  override get [CliError.userMessage]() {
+    return 'No feedback came in. Write it as an argument, sbx feedback "<note>", or pipe it in with sbx feedback -.';
+  }
+}

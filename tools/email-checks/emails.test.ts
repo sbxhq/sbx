@@ -3,6 +3,7 @@ import {
   agentLinkEmail,
   apiKeyCreatedEmail,
   existingAccountEmail,
+  feedbackEmail,
   gitHubLinkedEmail,
   invitationEmail,
   passwordChangedEmail,
@@ -42,6 +43,17 @@ const renderedEmails = async () => ({
     url,
     expiresInHours: 24,
   }),
+  feedback: await feedbackEmail({
+    appUrl,
+    name,
+    email: "ada@example.com",
+    userId: "user_1",
+    organizationName: "Engines & Co",
+    organizationId: "organization_1",
+    note: "The <script> check failed.\nIt said nothing.\n\nSecond paragraph.",
+    fields: { repository: "acme/<web>" },
+    at,
+  }),
 });
 
 const linkOf = (href: string) => `href="${href.replaceAll("&", "&amp;")}"`;
@@ -78,6 +90,55 @@ describe("every email sbx sends", () => {
     expect(invitation.subject).toBe(
       "Ada <b>Lovelace</b> & Co invited you to join Engines & Co on sbx",
     );
+  });
+
+  it("keeps a note's lines and escapes what the person wrote", async () => {
+    const { feedback } = await renderedEmails();
+    expect(feedback.subject).toBe("Feedback from Ada <b>Lovelace</b> & Co");
+    expect(feedback.html.split(linkOf("mailto:ada@example.com")).length - 1).toBe(1);
+    expect(feedback.html).not.toContain("copy and paste");
+    const withReplay = await feedbackEmail({
+      appUrl,
+      name,
+      email: "ada@example.com",
+      userId: "user_1",
+      organizationName: "Engines",
+      organizationId: "organization_1",
+      note: "Broke",
+      fields: { replay: "https://replay.example.com/1?t=2&x=3", errors: "query: Not Found" },
+      at,
+    });
+    expect(withReplay.html.split(linkOf("https://replay.example.com/1?t=2&x=3")).length - 1).toBe(
+      2,
+    );
+    expect(withReplay.text).toContain("query: Not Found");
+    expect(withReplay.text).not.toContain("None: PostHog");
+    expect(withReplay.html).not.toContain("Questions? Email");
+    expect(feedback.html).not.toContain("<script>");
+    expect(feedback.html).toContain("The &lt;script&gt; check failed.<br/>It said nothing.");
+    expect(feedback.html).toContain("acme/&lt;web&gt;");
+    expect(feedback.text).toContain("Second paragraph.");
+    expect(feedback.text).toContain("· 1 March 2026 at 23:30 UTC");
+  });
+
+  it("sends a sandbox's note with nobody to reply to when no person created it", async () => {
+    const fromPullRequest = await feedbackEmail({
+      appUrl,
+      name: "a pull request sandbox of acme/web",
+      email: null,
+      userId: null,
+      organizationName: "Engines",
+      organizationId: "organization_1",
+      note: "The template build timed out.",
+      fields: { source: "sandbox", sandbox: "sandbox_1" },
+      at,
+    });
+    expect(fromPullRequest.html).not.toContain("mailto:null");
+    expect(fromPullRequest.html).not.toContain("Reply to a pull request");
+    expect(fromPullRequest.html.split(linkOf(appUrl)).length - 1).toBeGreaterThanOrEqual(2);
+    expect(fromPullRequest.text).toContain("Nobody to reply to");
+    expect(fromPullRequest.text).toContain("organization_1");
+    expect(fromPullRequest.text).not.toContain("User");
   });
 
   it("says how long its link works, as it was given", async () => {

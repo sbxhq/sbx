@@ -17,7 +17,12 @@ function Root() {
   return (
     <>
       <Outlet />
-      <Toaster theme={theme} />
+      {/* Above the feedback bubble on the pages that have one (`--toaster-bottom`, globals.css). */}
+      <Toaster
+        theme={theme}
+        offset={{ bottom: "var(--toaster-bottom, 24px)" }}
+        mobileOffset={{ bottom: "var(--toaster-bottom, 16px)" }}
+      />
       <CookieConsent privacyHref={privacyUrl} />
     </>
   );

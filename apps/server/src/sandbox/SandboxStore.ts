@@ -21,6 +21,7 @@ import {
   type SandboxAction,
   SandboxEvents,
   SandboxId,
+  SandboxCredentialRefused,
   SandboxNotFound,
   checkoutPathOf,
   SANDBOX_HOME,
@@ -31,7 +32,7 @@ import {
   RoleNotAllowed,
   roleRefusalOf,
 } from "@sbx/contract";
-import { and, count, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -60,6 +61,7 @@ import {
 } from "../repository/templateBuild.ts";
 import { WebhookReceiver } from "../webhook/WebhookReceiver.ts";
 import { Outbox } from "../outbox/Outbox.ts";
+import { SandboxCredential } from "./SandboxCredential.ts";
 import {
   type ApplicationStart,
   SandboxApplication,
@@ -220,6 +222,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
   {
     make: Effect.gen(function* () {
       const database = yield* Database;
+      const sandboxCredential = yield* SandboxCredential;
       const { previewUrl } = yield* ServerConfig;
       const webhookReceiver = yield* WebhookReceiver;
       const outbox = yield* Outbox;
@@ -304,6 +307,70 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
           });
         }
         return storedSandbox;
+      });
+
+      const credentialRefused = new SandboxCredentialRefused({
+        message: "sbx made no such sandbox credential, or its sandbox is gone.",
+      });
+
+      /**
+       * The sandbox whose VM holds the credential (`authorization`, a bearer token), while it runs
+       * from the start that wrote it: a copy taken out of the VM stops working at the sandbox's
+       * next pause, resume or restart.
+       */
+      const credentialSandboxId = Effect.fn("SandboxStore.credentialSandboxId")(function* (
+        authorization: string,
+      ) {
+        const sandboxStart = sandboxCredential.startOf(authorization.replace(/^Bearer /u, ""));
+        if (sandboxStart === null) return yield* credentialRefused;
+        const { sandboxId, operationId } = sandboxStart;
+        const [latestStart] = yield* (
+          database
+            .select({ operationId: tables.sandboxEvents.operationId })
+            .from(tables.sandboxEvents)
+            .where(
+              and(
+                eq(tables.sandboxEvents.sandboxId, sandboxId),
+                inArray(tables.sandboxEvents.type, [
+                  SandboxEvents.Create,
+                  SandboxEvents.Resume,
+                  SandboxEvents.Restart,
+                ]),
+                isNotNull(tables.sandboxEvents.operationId),
+              ),
+            )
+            // The machine's own order; `created_at` is when a transaction began, not when it committed.
+            .orderBy(desc(tables.sandboxEvents.revision))
+            .limit(1)
+            .pipe(Effect.orDie)
+        );
+        if (latestStart?.operationId !== operationId) return yield* credentialRefused;
+        return sandboxId;
+      });
+
+      /** The sandbox of `credentialSandboxId`, with its repository, unless it is being deleted. */
+      const credentialSandbox = Effect.fn("SandboxStore.credentialSandbox")(function* (
+        authorization: string,
+      ) {
+        const sandboxId = yield* credentialSandboxId(authorization);
+        const [heldSandbox] = yield* database
+          .select({
+            id: tables.sandboxes.id,
+            organizationId: tables.sandboxes.organizationId,
+            state: tables.sandboxes.state,
+            branch: tables.sandboxes.branch,
+            createdByUserId: tables.sandboxes.createdByUserId,
+            owner: repositories.owner,
+            name: repositories.name,
+          })
+          .from(tables.sandboxes)
+          .innerJoin(repositories, eq(repositories.id, tables.sandboxes.repositoryId))
+          .where(eq(tables.sandboxes.id, sandboxId))
+          .pipe(Effect.orDie);
+        if (heldSandbox === undefined || heldSandbox.state === SandboxStates.Deleting) {
+          return yield* credentialRefused;
+        }
+        return heldSandbox;
       });
 
       /** Whether an agent session runs in the sandbox, so sbx started its vendor's runner there. */
@@ -993,6 +1060,8 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
         pullRequestSandboxes,
         recordPullRequestHead,
         findOne,
+        credentialSandboxId,
+        credentialSandbox,
         previewRouteOf,
         findActedOn,
         hasRunner,
@@ -1024,6 +1093,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
     Layer.provide(Database.layer),
     Layer.provide(WebhookReceiver.layer),
     Layer.provide(Outbox.layer),
+    Layer.provide(SandboxCredential.layer),
     Layer.provide(ServerConfig.layer),
   );
 }

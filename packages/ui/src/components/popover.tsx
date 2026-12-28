@@ -10,6 +10,17 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
+// Grows out of a round trigger in its bottom-right corner (a `bubble` button) and closes back into
+// it: the popup covers the trigger, starts clipped to its circle and opens to its own box. On
+// close it stays opaque while it shrinks and fades only once it is the trigger's size, as the
+// trigger fades back in (the `bubble` button's opacity has the same delay and duration). Its
+// edge is an inset ring and, once open, the clip reaches past its box, so neither cuts it off.
+const GROW_FROM_CORNER =
+  "p-4 shadow-lg ring-0 inset-ring inset-ring-foreground/10 [clip-path:inset(-1.5rem_round_calc(var(--radius-lg)+1.5rem))] [transition:clip-path_320ms_var(--ease-out),opacity_120ms_linear] data-starting-style:[clip-path:inset(calc(100%-2.75rem)_0_0_calc(100%-2.75rem)_round_1.375rem)] data-starting-style:opacity-0 data-ending-style:[clip-path:inset(calc(100%-2.75rem)_0_0_calc(100%-2.75rem)_round_1.375rem)] data-ending-style:opacity-0 data-ending-style:[transition:clip-path_200ms_var(--ease-out),opacity_80ms_linear_100ms] motion-reduce:[clip-path:none] motion-reduce:[transition:opacity_150ms_linear]";
+
+const ZOOM =
+  "origin-(--transform-origin) duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+
 const popoverSizes = {
   default: "w-72",
   lg: "w-96",
@@ -22,11 +33,18 @@ function PopoverContent({
   side = "bottom",
   sideOffset = 8,
   size = "default",
+  growFromCorner = false,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & {
     size?: keyof typeof popoverSizes;
+    growFromCorner?: boolean;
   }) {
+  if (growFromCorner) {
+    side = "top";
+    align = "end";
+    sideOffset = -44;
+  }
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
@@ -39,7 +57,8 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex origin-(--transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "z-50 flex flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
+            growFromCorner ? GROW_FROM_CORNER : ZOOM,
             popoverSizes[size],
             className,
           )}

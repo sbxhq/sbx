@@ -1441,7 +1441,10 @@ prompt starts by getting that CLI where `sbx whoami` names nobody: it runs `sbx 
 it with `curl -fsSL <app origin>/install.sh | sh` (below, "Installing it"), and signs in with `sbx login <app origin>`, which the person approves, or with an API key
 the person sets as `SBX_URL` and `SBX_API_KEY`. A credential only the person has goes into a
 repository variable (`sbx env`), never the recipe: the agent imports what the checkout already
-has with the person's go-ahead, or names the variables for the person to set:
+has with the person's go-ahead, or names the variables for the person to set. The agent also
+notes every hiccup sbx gives it (an unclear rule, a surprising answer from the CLI, a check it
+thinks is wrong) in `.sbx/hiccups.md` as it works, and after its report asks the person whether to
+send them to sbx's team as feedback (`sbx feedback`, below):
 
 ```
  sbx recipe prompt acme/web ── GET /api/repositories, /:id/recipe, /api/services/accounts
@@ -3738,6 +3741,7 @@ sbx repository …, sbx connection add …, sbx service add … later
 sbx ssh-config
 sbx ssh, sbx forward, sbx logs, sbx open                           short for sbx sandbox …
 sbx update                                                         the newest release, in this binary's place
+sbx feedback "<note>" | - [-f key=value]                           a note to sbx's team, below
 ```
 
 - `sbx login` signs in with Better Auth's device authorization (RFC 8628), so it works from a
@@ -3793,6 +3797,39 @@ repository is public, so it needs no `gh`:
 - The whole script is one function called on its last line, so a pipe cut short installs nothing.
 - It parses GitHub's indented JSON with `awk`, as a machine without `jq` has to.
 - Windows has no `sh` to pipe it into, so the script points to the `.exe` on the releases page.
+
+### Feedback
+
+People and their agents tell sbx's team what went wrong the way Vercel's and Neon's CLIs do: one
+command, `sbx feedback "<note>"` (or `-`, the note on stdin), with `-f key=value` fields for what it
+is about (`type`, `repository`, `model`, `expected`, `actual`). Inside a sandbox, `sbx-app feedback
+"<note>"` does the same with no sign-in: it sends the sandbox's credential, as `git` and `gh` there
+do, and the note goes out as the person who created the sandbox (a pull request's has no person, so
+nobody is named to reply to). The sandbox's brief tells the agent about it, so an agent that sbx
+gets in the way of offers to send it once the person agrees.
+
+The web app has a round feedback bubble in the bottom-right corner of every signed-in page, which
+grows into a box for the same note; the setup guide sits left of it. The web app adds what helps
+find what the person saw: the page, the browser, the window, language, time zone, theme, the last
+ten errors (uncaught, unhandled rejections, `console.error`, failed queries and mutations), and the
+PostHog replay of the visit where one is recording (production, with consent; only password and
+`data-secret` inputs are masked). Every path mails the note to the support inbox with the person's
+address as its reply-to, so the team answers by replying. No table and no dashboard: the inbox is
+where support already happens. The recipe prompt has the agent note each hiccup sbx gives it in
+`.sbx/hiccups.md` and, after its report, offer them as feedback.
+
+```
+ sbx feedback - -f type=recipe       the feedback bubble          sbx-app feedback "<note>"
+   + source=cli, version, os           + page, browser, errors,     (in a sandbox)
+                                         replay                       + application state
+        └──────── POST /api/feedback ────────┘                     POST /api/feedback/sandbox
+                  Authentication: the person                       the sandbox's credential
+                  Feedback.sendFeedback                            Feedback.sendSandboxFeedback
+                         │                                           SandboxStore.credentialSandbox
+                         │                                           + sandbox, repository, branch
+                         └──────────────── feedbackEmail ─ Mailer ─▶ support inbox
+                                           reply-to: the person, when there is one
+```
 
 ### Which sbx this is, and updating it
 

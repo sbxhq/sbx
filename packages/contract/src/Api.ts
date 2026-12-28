@@ -5,6 +5,7 @@ import { AgentApi } from "./agent/AgentApi.ts";
 import { AgentRunnerApi } from "./agent/AgentRunnerApi.ts";
 import { BillingApi } from "./billing/BillingApi.ts";
 import { DeadLetterApi } from "./dead-letter/DeadLetterApi.ts";
+import { FeedbackApi } from "./feedback/FeedbackApi.ts";
 import { GitHubApi } from "./github/GitHubApi.ts";
 import { HealthApi } from "./health/HealthApi.ts";
 import { InvitationApi } from "./invitation/InvitationApi.ts";
@@ -36,4 +37,5 @@ export class Api extends HttpApi.make("sbx")
   .add(AgentApi)
   .add(AgentRunnerApi)
   .add(BillingApi)
+  .add(FeedbackApi)
   .annotateMerge(OpenApi.annotations({ title: "sbx" })) {}

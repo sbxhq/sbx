@@ -45,6 +45,59 @@
   --text-3xl--line-height: calc(2.25 / 1.875);
 }
 
+/*
+ * Motion curves, from Emil Kowalski's animation rules: `ease-out` (Tailwind's own, made stronger)
+ * for what enters or leaves, and `ease-spring` for a small element that should feel alive, an
+ * Apple-style spring with bounce 0.2 that overshoots by 1.5%. Emitted as variables, so a
+ * transition written out in a class can use them too.
+ */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: linear(
+    0,
+    0.0224,
+    0.0795,
+    0.1582,
+    0.2488,
+    0.3438,
+    0.4379,
+    0.5273,
+    0.6097,
+    0.6837,
+    0.7488,
+    0.8048,
+    0.8521,
+    0.8914,
+    0.9234,
+    0.949,
+    0.969,
+    0.9842,
+    0.9956,
+    1.0036,
+    1.0091,
+    1.0126,
+    1.0144,
+    1.0151,
+    1.015,
+    1.0142,
+    1.0131,
+    1.0118,
+    1.0103,
+    1.0089,
+    1.0075,
+    1.0062,
+    1.0051,
+    1.0041,
+    1.0032,
+    1.0024,
+    1.0018,
+    1.0013,
+    1.0009,
+    1.0005,
+    1
+  );
+}
+
 @theme inline {
   /* sbx's brand: Outfit for the logo and headings, Inter for reading, JetBrains Mono for code and ids. */
   --font-heading: "Outfit Variable", var(--font-sans);
@@ -203,6 +256,11 @@
   --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
   --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+}
+
+/* A page with a floating `bubble` button keeps toasts above it, out of its corner. */
+:root:has([data-size="bubble"]) {
+  --toaster-bottom: 4.75rem;
 }
 
 @layer base {

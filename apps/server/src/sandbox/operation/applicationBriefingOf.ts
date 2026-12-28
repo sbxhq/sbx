@@ -65,6 +65,10 @@ const previewLinesOf = (applicationBriefing: ApplicationBriefing) => {
   return [previewsLineOf(applicationBriefing), PREVIEW_REQUESTS];
 };
 
+/** How an agent passes on where sbx got in its way, once the person agrees. */
+const FEEDBACK =
+  'When sbx itself gets in your way (a command, the recipe, this sandbox), tell the person and ask whether to send it to sbx\'s team; once they say yes, `sbx-app feedback "<what happened>"` sends it.';
+
 const timeOf = (at: Date) => `${at.toISOString().slice(11, 16)} UTC`;
 
 const setupLineOf = (applicationBriefing: ApplicationBriefing) => {
@@ -102,6 +106,7 @@ const noticeTextOf = (applicationBriefing: ApplicationBriefing) => {
         `sbx: this sandbox's app starts in the background (${PHASE_LABELS[phase ?? "StartApplication"]}). ${setupLineOf(applicationBriefing)}`,
         "Don't run its setup or start its processes yourself; `sbx-app wait` returns once it is up, `sbx-app status` shows where it is.",
         ...previewLinesOf(applicationBriefing),
+        FEEDBACK,
       ].join("\n");
     case "healthy":
     case "unverified":
@@ -109,18 +114,21 @@ const noticeTextOf = (applicationBriefing: ApplicationBriefing) => {
         `sbx: this sandbox's app is up${processesSuffixOf(processes)}. ${setupLineOf(applicationBriefing)}`,
         "Don't run setup again or start these processes; `sbx-app status` prints what sbx did.",
         ...previewLinesOf(applicationBriefing),
+        FEEDBACK,
       ].join("\n");
     case "failed":
       return [
         `sbx: this sandbox's app failed while ${PHASE_LABELS[phase ?? "StartApplication"]}:`,
         lastLines(detail ?? "no output", 6),
         "Tell the person, since what the app needs (its env, its services) may be missing; `sbx-app status` prints all of it, and a restart in sbx starts the app again.",
+        FEEDBACK,
       ].join("\n");
     case "unprepared":
       return [
         "sbx: sbx couldn't check out or prepare the repository in this sandbox:",
         lastLines(detail ?? "no output", 6),
         "Tell the person; a restart in sbx prepares it again. `sbx-app status` prints all of it.",
+        FEEDBACK,
       ].join("\n");
   }
 };
@@ -131,6 +139,7 @@ const statusTextOf = (applicationBriefing: ApplicationBriefing) => {
   if (phase !== null) lines.push(`Phase: ${PHASE_LABELS[phase]}`);
   lines.push(setupLineOf(applicationBriefing), ...contextLinesOf(applicationBriefing));
   if (detail !== null) lines.push("", "Output:", detail.trimEnd());
+  lines.push("", FEEDBACK);
   return lines.join("\n");
 };
 

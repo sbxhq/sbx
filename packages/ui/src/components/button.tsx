@@ -30,6 +30,12 @@ const buttonVariants = cva(
           "size-6 rounded-md in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-7 rounded-md in-data-[slot=button-group]:rounded-md",
         "icon-lg": "size-9",
+        // A round button that floats over the page, such as feedback in the corner. Its opacity
+        // fades back in over the same 80 ms its popup fades out as it lands (GROW_FROM_CORNER), so
+        // the corner is never empty and the two never show at once. It keeps its size while hidden: the
+        // popup is placed against its box, and a smaller box would land the popup off its centre.
+        bubble:
+          "size-11 rounded-full shadow-lg [transition-duration:220ms,220ms,220ms,220ms,220ms,80ms] [transition-delay:0s,0s,0s,0s,0s,100ms] data-popup-open:opacity-0 data-popup-open:[transition-delay:0s] [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {
@@ -48,6 +54,7 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

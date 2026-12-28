@@ -10,6 +10,7 @@ import { AgentRunnerHandlers } from "../agent/AgentRunnerHandlers.ts";
 import { ControllersAuthenticationLayer } from "../agent/ControllersAuthenticationLayer.ts";
 import { BillingHandlers } from "../billing/api/BillingHandlers.ts";
 import { DeadLetterHandlers } from "../dead-letter/DeadLetterHandlers.ts";
+import { FeedbackHandlers } from "../feedback/FeedbackHandlers.ts";
 import { Auth } from "../auth/Auth.ts";
 import { AuthenticationLayer } from "../auth/AuthenticationLayer.ts";
 import { GitHubHandlers } from "../github/api/GitHubHandlers.ts";
@@ -47,6 +48,7 @@ const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/api/openapi.json" }
     AgentHandlers,
     AgentRunnerHandlers,
     BillingHandlers,
+    FeedbackHandlers,
   ]),
   Layer.provide([AuthenticationLayer, ControllersAuthenticationLayer]),
 );

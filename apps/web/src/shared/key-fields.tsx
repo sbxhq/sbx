@@ -76,7 +76,7 @@ function SecretInput(props: ComponentProps<typeof Input>) {
   if (shown) type = "text";
   return (
     <InputGroup>
-      <InputGroupInput {...props} type={type} />
+      <InputGroupInput {...props} type={type} data-secret />
       <RevealToggle shown={shown} what="key" onToggle={() => setShown(!shown)} />
     </InputGroup>
   );

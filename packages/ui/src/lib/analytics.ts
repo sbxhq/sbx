@@ -139,7 +139,19 @@ const startPostHog = () => {
       ui_host: "https://us.posthog.com",
       defaults: "2026-08-30",
       person_profiles: "identified_only",
-      disable_session_recording: true,
+      session_recording: {
+        maskAllInputs: false,
+        // Keys and secrets stay hidden even while revealed: their inputs carry `data-secret`.
+        maskInputFn: (text, element) => {
+          if (
+            element?.getAttribute("type") === "password" ||
+            element?.hasAttribute("data-secret")
+          ) {
+            return "*".repeat(text.length);
+          }
+          return text;
+        },
+      },
       cross_subdomain_cookie: true,
       before_send: withoutSecrets,
       // What PostHog sends without `before_send`: the first URL it saw, with each flags request
@@ -183,6 +195,14 @@ export const answerConsent = (consentAnswer: ConsentAnswer) => {
     client.opt_out_capturing();
     client.set_config({ disable_persistence: true });
   });
+};
+
+/** The replay of this visit, for a feedback note; none without consent or off production. */
+export const sessionReplayUrl = async () => {
+  if (posthog === undefined) return undefined;
+  const client = await posthog;
+  if (!client.sessionRecordingStarted()) return undefined;
+  return client.get_session_replay_url({ withTimestamp: true, timestampLookBack: 60 });
 };
 
 export const identifyAnalyticsUser = (analyticsUser: AnalyticsUser) => {

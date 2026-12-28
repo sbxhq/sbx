@@ -3,7 +3,6 @@ import {
   type ConnectionId,
   type RepositoryId,
   SandboxActionNotAllowed,
-  SandboxCredentialRefused,
   SandboxNotFound,
   NoConnection,
   type OrganizationId,
@@ -13,7 +12,7 @@ import {
   type IdleTimeoutMinutes,
   LOGIN_USERS,
   type ProviderId,
-  SandboxEvents,
+  SandboxCredentialRefused,
   SandboxStates,
   sshHostOf,
   checkoutPathOf,
@@ -22,7 +21,7 @@ import {
   type WebhookId,
   fullNameOf,
 } from "@sbx/contract";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -44,7 +43,6 @@ import { actions, status } from "../SandboxMachine.ts";
 import { readRecord, type SandboxRecord } from "../SandboxRecord.ts";
 import { type ActingMember, Actor, SandboxStore } from "../SandboxStore.ts";
 import * as tables from "../schema.ts";
-import { SandboxCredential } from "../SandboxCredential.ts";
 import { SandboxObserve, SandboxObserveJob, sandboxObservationQueueOf } from "../messages.ts";
 import type { TranslatedProviderEvent } from "../../connection/provider/ProviderClient.ts";
 
@@ -114,7 +112,6 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
     const sandboxStore = yield* SandboxStore;
     const outbox = yield* Outbox;
     const { previewUrl } = yield* ServerConfig;
-    const sandboxCredential = yield* SandboxCredential;
     const github = yield* GitHub;
 
     const readRepository = Effect.fnUntraced(function* (
@@ -430,30 +427,7 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
      * taken out of the VM stops working at the sandbox's next pause, resume or restart.
      */
     const githubAccess = Effect.fn("Sandbox.githubAccess")(function* (authorization: string) {
-      const sandboxStart = sandboxCredential.startOf(authorization.replace(/^Bearer /u, ""));
-      if (sandboxStart === null) return yield* credentialRefused;
-      const { sandboxId, operationId } = sandboxStart;
-      const [latestStart] = yield* (
-        database
-          .select({ operationId: tables.sandboxEvents.operationId })
-          .from(tables.sandboxEvents)
-          .where(
-            and(
-              eq(tables.sandboxEvents.sandboxId, sandboxId),
-              inArray(tables.sandboxEvents.type, [
-                SandboxEvents.Create,
-                SandboxEvents.Resume,
-                SandboxEvents.Restart,
-              ]),
-              isNotNull(tables.sandboxEvents.operationId),
-            ),
-          )
-          // The machine's own order; `created_at` is when a transaction began, not when it committed.
-          .orderBy(desc(tables.sandboxEvents.revision))
-          .limit(1)
-          .pipe(Effect.orDie)
-      );
-      if (latestStart?.operationId !== operationId) return yield* credentialRefused;
+      const sandboxId = yield* sandboxStore.credentialSandboxId(authorization);
       const [credentialSandbox] = yield* database
         .select({
           state: tables.sandboxes.state,
@@ -510,7 +484,6 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
   static readonly layer = this.layerNoDeps.pipe(
     Layer.provide(SandboxStore.layer),
     Layer.provide(Repository.layer),
-    Layer.provide(SandboxCredential.layer),
     Layer.provide(GitHub.layer),
     Layer.provide(Database.layer),
     Layer.provide(Connection.layer),

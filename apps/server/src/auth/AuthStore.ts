@@ -47,6 +47,28 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
         .pipe(Effect.orDie);
     });
 
+    /** None for an organization that doesn't exist. */
+    const organizationName = Effect.fn("AuthStore.organizationName")(function* (
+      organizationId: OrganizationId,
+    ) {
+      const [namedOrganization] = yield* database
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId))
+        .pipe(Effect.orDie);
+      return Option.fromNullishOr(namedOrganization?.name);
+    });
+
+    /** None for a user that doesn't exist. */
+    const personOf = Effect.fn("AuthStore.personOf")(function* (userId: UserId) {
+      const [person] = yield* database
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .pipe(Effect.orDie);
+      return Option.fromNullishOr(person);
+    });
+
     /** None once it expired or was answered. */
     const pendingInvitation = Effect.fn("AuthStore.pendingInvitation")(function* (
       invitationId: InvitationId,
@@ -228,6 +250,8 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
 
     return {
       changeSlug,
+      organizationName,
+      personOf,
       organizationsOf,
       pendingInvitation,
       lockOrganization,

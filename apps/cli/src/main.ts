@@ -9,6 +9,7 @@ import { cliVersion } from "./cliBuild.ts";
 import { cleanupCommand } from "./cleanup/commands.ts";
 import { connectionCommand } from "./connection/commands.ts";
 import { envCommand } from "./env/commands.ts";
+import { feedbackCommand } from "./feedback/commands.ts";
 import { Credentials } from "./login/Credentials.ts";
 import { loginCommand, logoutCommand, whoamiCommand } from "./login/commands.ts";
 import { Login } from "./login/Login.ts";
@@ -45,6 +46,7 @@ const sbx = Command.make("sbx").pipe(
     sshConfigCommand,
     agentsCommand,
     updateCommand,
+    feedbackCommand,
   ]),
 );
 

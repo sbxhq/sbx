@@ -315,6 +315,7 @@ function Editor(props: {
                     type={valueType}
                     spellCheck={false}
                     autoComplete="off"
+                    data-secret={draft.secret || undefined}
                     mono
                     autoFocus={replacing.includes(draft.key)}
                     value={draft.value}
