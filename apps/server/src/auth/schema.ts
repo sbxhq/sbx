@@ -127,6 +127,8 @@ export const organizations = pgTable("organizations", {
   slug: text("slug").notNull().unique(),
   logo: text("logo"),
   personal: boolean("personal").default(false).notNull(),
+  /** Ours, not Better Auth's: when its first sandbox had its app running. */
+  onboardedAt: time("onboarded_at"),
   createdAt: time("created_at").notNull(),
   metadata: text("metadata"),
 });

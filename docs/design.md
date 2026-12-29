@@ -1506,12 +1506,17 @@ below). It says the recipe works only once a sandbox's app is up with its health
 
 ### Getting started (built 2026-12-21)
 
-A team without a sandbox lands on `/get-started` instead of `/sandboxes`. It is a split pane: one
+A team that isn't onboarded lands on `/get-started` instead of `/sandboxes`, until the person leaves it
+with Skip for now or Go to the app, which this browser remembers per organization. A team is onboarded
+once a sandbox's app came up (healthy, or without a health check): `organizations.onboarded_at`,
+written with that observation (`SandboxStore.observeApplication`) and never cleared, so a failed first
+sandbox doesn't end onboarding and deleting every sandbox doesn't start it again. The sidebar links to
+Get started until then. It is a split pane: one
 step at a time on the left, and on the right a picture of what that step adds, drawn from the
 team's own data as it fills in (the provider, the repository, the sandbox's status). While
 following along, the right shows the recipe itself once the agent saved it, read-only and up to date
 with its later saves (`RecipeViewer`). Each step opens once the one before is done, and the page opens on the first one that isn't. The page adds
-no endpoints and no tables: every step reads and writes through the API the rest of the web app
+no endpoints and no tables of its own: every step reads and writes through the API the rest of the web app
 uses, and each form sits inline on the page.
 
 ```

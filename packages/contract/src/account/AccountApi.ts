@@ -43,6 +43,8 @@ export const OrganizationSummary = Schema.Struct({
   /** Its pages' first path part; a string, so a name reserved later still reads. */
   slug: Schema.String,
   personal: Schema.Boolean,
+  /** When its first sandbox had its app running, which ends onboarding for good; none before. */
+  onboardedAt: Schema.NullOr(Schema.Date),
   plan: Plan,
 });
 export type OrganizationSummary = typeof OrganizationSummary.Type;

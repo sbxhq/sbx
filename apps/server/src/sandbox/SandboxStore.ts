@@ -6,6 +6,7 @@ import {
   type ConnectionId,
   type IdleTimeoutMinutes,
   isRunningSandboxState,
+  isWorkingApplicationState,
   isStartingAction,
   newId,
   newOperationId,
@@ -46,6 +47,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import { agentSessions } from "../agent/schema.ts";
+import { AuthStore } from "../auth/AuthStore.ts";
 import { BillingPlan } from "../billing/BillingPlan.ts";
 import { Database } from "../database/Database.ts";
 import { images } from "../image/schema.ts";
@@ -227,6 +229,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
       const webhookReceiver = yield* WebhookReceiver;
       const outbox = yield* Outbox;
       const billingPlan = yield* BillingPlan;
+      const authStore = yield* AuthStore;
 
       // Commit the operation and its job together so a failed write cannot start a VM.
       const startOperation = (
@@ -963,7 +966,8 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
       /**
        * Records what a health check found, as an observation. It counts only while the sandbox is
        * still at `checkedRevision`, read before the check began: a check that outlived a restart is
-       * about an app that is gone, and a sandbox no longer running ignores it.
+       * about an app that is gone, and a sandbox no longer running ignores it. An app that came up
+       * ends its organization's onboarding, in the same transaction: run again, the check is outdated.
        */
       const observeApplication = Effect.fn("SandboxStore.observeApplication")(function* (
         sandboxId: SandboxId,
@@ -978,12 +982,18 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
             message: boundedDetail(message),
           });
         }
-        yield* applyEvent({
-          sandboxId,
-          sandboxEvent,
-          actor: Actor.Job(),
-          atRevision: checkedRevision,
+        yield* Effect.gen(function* () {
+          const observedSandbox = yield* applyEvent({
+            sandboxId,
+            sandboxEvent,
+            actor: Actor.Job(),
+            atRevision: checkedRevision,
+          });
+          if (Option.isNone(observedSandbox) || !isWorkingApplicationState(applicationState))
+            return;
+          yield* authStore.recordOnboarded(observedSandbox.value.organizationId);
         }).pipe(
+          outbox.withTransaction,
           Effect.catchTags({
             SandboxNotFound: () => Effect.void,
             CommandNotAllowed: () => Effect.void,
@@ -1198,6 +1208,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
 
   static readonly layer = this.layerNoDeps.pipe(
     Layer.provide(BillingPlan.layer),
+    Layer.provide(AuthStore.layer),
     Layer.provide(Database.layer),
     Layer.provide(WebhookReceiver.layer),
     Layer.provide(Outbox.layer),

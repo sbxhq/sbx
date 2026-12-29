@@ -10,7 +10,7 @@ import {
   teamSlugBaseOf,
   UserId,
 } from "@sbx/contract";
-import { and, asc, count, desc, eq, gt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -40,6 +40,7 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
           name: organizations.name,
           slug: organizations.slug,
           personal: organizations.personal,
+          onboardedAt: organizations.onboardedAt,
         })
         .from(members)
         .innerJoin(organizations, eq(organizations.id, members.organizationId))
@@ -108,6 +109,18 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
         .from(organizations)
         .where(eq(organizations.id, organizationId))
         .for("no key update")
+        .pipe(Effect.orDie);
+    });
+
+    /** Only the first time counts: an organization stays onboarded. */
+    const recordOnboarded = Effect.fn("AuthStore.recordOnboarded")(function* (
+      organizationId: OrganizationId,
+    ) {
+      const onboardedAt = DateTime.toDate(yield* DateTime.now);
+      yield* database
+        .update(organizations)
+        .set({ onboardedAt })
+        .where(and(eq(organizations.id, organizationId), isNull(organizations.onboardedAt)))
         .pipe(Effect.orDie);
     });
 
@@ -343,6 +356,7 @@ export class AuthStore extends Context.Service<AuthStore>()("@sbx/server/auth/Au
       deleteInvitationsOf,
       pendingInvitation,
       lockOrganization,
+      recordOnboarded,
       organizationKind,
       personalOrganizationsSince,
       countMembers,

@@ -24,6 +24,7 @@ import {
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
+  RocketIcon,
   SettingsIcon,
   SunIcon,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export function AppSidebar() {
   const matchRoute = useMatchRoute();
   const sandboxes = useSandboxes();
   const repositories = useRepositories();
+  const organization = useCurrentAccount().data?.organizations.find((each) => each.slug === slug);
   return (
     <>
       <SidebarHeader>
@@ -84,6 +86,14 @@ export function AppSidebar() {
                 </SidebarMenuButton>
                 <Count value={repositories.data?.length} />
               </SidebarMenuItem>
+              {organization?.onboardedAt === null && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton render={<Link to="/$slug/get-started" params={{ slug }} />}>
+                    <RocketIcon aria-hidden="true" />
+                    <span>Get started</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </nav>
         </SidebarGroup>

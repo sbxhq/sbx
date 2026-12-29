@@ -77,6 +77,11 @@ export type ApplicationState = typeof ApplicationState.Type;
 export const ExplainedApplicationState = ApplicationState.pick(["failed", "unprepared"]);
 export const isExplainedApplicationState = Schema.is(ExplainedApplicationState);
 
+/** The app came up, checked by its health check or without one: what onboarding ends with. */
+export const isWorkingApplicationState = Schema.is(
+  ApplicationState.pick(["healthy", "unverified"]),
+);
+
 export const SandboxAction = Schema.Literals([
   SandboxEvents.Pause,
   SandboxEvents.Resume,

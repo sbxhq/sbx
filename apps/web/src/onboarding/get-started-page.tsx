@@ -27,6 +27,7 @@ import { ProviderStep } from "./provider-step.tsx";
 import { RepositoryStep } from "./repository-step.tsx";
 import { startSetup, useSetupRepository } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
+import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
 import { useSlug } from "../organizations/use-slug.ts";
 
@@ -40,10 +41,10 @@ const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
 };
 
 /**
- * The home page until the first sandbox, as a split pane: the step on the left, and on the right
- * what it does, as a picture. Each step opens once the one before is done, and the page opens on
- * the first that isn't; Continue on the agent's step starts the Setup guide, which follows the
- * setup on every other page.
+ * The home page until the team is onboarded or the person skips it, as a split pane: the step on
+ * the left, and on the right what it does, as a picture. Each step opens once the one before is
+ * done, and the page opens on the first that isn't; Continue on the agent's step starts the Setup
+ * guide, which follows the setup on every other page.
  */
 export function GetStartedPage() {
   const slug = useSlug();
@@ -140,6 +141,7 @@ export function GetStartedPage() {
       void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId: running.id } });
       return;
     }
+    skipGetStarted();
     void navigate({ to: "/$slug/sandboxes", params: { slug } });
   };
   let title = STEP_TITLES[step];
@@ -158,6 +160,7 @@ export function GetStartedPage() {
           <Link
             to="/$slug/sandboxes"
             params={{ slug }}
+            onClick={skipGetStarted}
             className="ix-link text-sm text-muted-foreground"
           >
             Skip for now
