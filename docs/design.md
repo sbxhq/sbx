@@ -1445,8 +1445,9 @@ the person sets as `SBX_URL` and `SBX_API_KEY`. A credential only the person has
 repository variable (`sbx env`), never the recipe: the agent imports what the checkout already
 has with the person's go-ahead, or names the variables for the person to set. The agent also
 notes every hiccup sbx gives it (an unclear rule, a surprising answer from the CLI, a check it
-thinks is wrong) in `.sbx/hiccups.md` as it works, and after its report asks the person whether to
-send them to sbx's team as feedback (`sbx feedback`, below):
+thinks is wrong) in `.sbx/hiccups.md` as it works, and at the end, whether or not the
+sandbox's app came up, asks the person whether to send them to sbx's team as feedback (`sbx feedback`,
+below). It says the recipe works only once a sandbox's app is up with its health checks passing:
 
 ```
  sbx recipe prompt acme/web ── GET /api/repositories, /:id/recipe, /api/services/accounts
@@ -1487,6 +1488,13 @@ send them to sbx's team as feedback (`sbx feedback`, below):
   missing. Each service's description says whether a resource starts with that data.
 - sbx keeps the saved recipe, so the agent leaves `.sbx/` uncommitted; whether the files go into
   the repository is the person's choice.
+- The agent asks the person only for credentials from outside accounts. It makes up what only the
+  app checks: `setup` generates a session or encryption key, and a password someone signs in with is
+  a Config repository variable the agent pipes in, which members can read back.
+- A small change to the app comes before a workaround in the recipe: where a server binds
+  `127.0.0.1` or picks its port, the agent changes the app behind a setting, on a branch, instead of
+  adding a relay. The rule is in the step that writes the recipe, since an agent that reads the
+  guide in parts can miss it further down.
 - The agent can't run the recipe where it is, on the person's machine rather than in an sbx VM. It
   says what it assumed, and the template's build is what proves the recipe, as for one written by
   hand; `sbx recipe template --log` lets it read that build's outcome and log afterwards.
