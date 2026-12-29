@@ -10,6 +10,7 @@ import { RepositoryNotFound } from "../repository/errors.ts";
 import { BranchName } from "../repository/fields.ts";
 import { BaseImageNotBuilt, ConnectionUnavailable, NoConnection } from "../connection/errors.ts";
 import { LoginUser } from "../connection/fields.ts";
+import { ServicesNotConnected } from "../service/errors.ts";
 import { IDLE_TIMEOUT_MINUTES } from "./fields.ts";
 import { SandboxActionNotAllowed, SandboxCredentialRefused, SandboxNotFound } from "./errors.ts";
 import { SshHost } from "./ssh.ts";
@@ -142,6 +143,7 @@ export class SandboxApi extends HttpApiGroup.make("sandbox")
         NoConnection,
         ConnectionUnavailable,
         BaseImageNotBuilt,
+        ServicesNotConnected,
         RunningSandboxLimitReached,
       ],
     }),

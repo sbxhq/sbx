@@ -15,8 +15,9 @@ import {
   type ServiceId,
   ServiceNotOffered,
   ServiceNotReached,
+  ServicesNotConnected,
 } from "@sbx/contract";
-import { and, asc, countDistinct, eq, type SQL } from "drizzle-orm";
+import { and, asc, countDistinct, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -324,6 +325,33 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
         return yield* Effect.forEach(foundAccounts, detailsOf);
       });
 
+      /** Refuses when the organization has no account for one of the services, naming each. */
+      const requireAccounts = Effect.fn("ServiceAccount.requireAccounts")(function* (
+        organizationId: OrganizationId,
+        serviceIds: ReadonlyArray<ServiceId>,
+      ) {
+        if (serviceIds.length === 0) return;
+        const missingServices = yield* database
+          .select({ id: services.id, name: services.name })
+          .from(services)
+          .leftJoin(
+            serviceAccounts,
+            and(
+              eq(serviceAccounts.serviceId, services.id),
+              eq(serviceAccounts.organizationId, organizationId),
+            ),
+          )
+          .where(and(inArray(services.id, [...serviceIds]), isNull(serviceAccounts.id)))
+          .orderBy(asc(services.name))
+          .pipe(Effect.orDie);
+        if (missingServices.length === 0) return;
+        const names = missingServices.map(({ name }) => name).join(", ");
+        return yield* new ServicesNotConnected({
+          serviceIds: missingServices.map(({ id }) => id),
+          message: `Connect these under Settings → Services first: ${names}.`,
+        });
+      });
+
       const add = Effect.fn("ServiceAccount.add")(function* (
         organizationId: OrganizationId,
         addServiceAccount: AddServiceAccount,
@@ -444,6 +472,7 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
         settingChoices,
         list,
         get,
+        requireAccounts,
         add,
         replaceKey,
         check,

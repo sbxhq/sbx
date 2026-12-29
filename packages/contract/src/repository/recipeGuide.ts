@@ -93,7 +93,7 @@ export const servicesGuideOf = (
   organizationUrl: string,
 ) =>
   [
-    `Each service makes a resource of its own for every sandbox, such as a database branch, from the organization's account, before \`setup\` runs; its outputs reach the app through \`env\`. A sandbox whose recipe names a service the organization has no account for fails to start until a person adds one under Settings → Services (${servicesSettingsUrl(organizationUrl)}).`,
+    `Each service makes a resource of its own for every sandbox, such as a database branch, from the organization's account, before \`setup\` runs; its outputs reach the app through \`env\`. sbx refuses to start a sandbox whose recipe names a service the organization has no account for until a person adds one under Settings → Services (${servicesSettingsUrl(organizationUrl)}).`,
     "",
     ...offeredServiceIds.map((serviceId) =>
       serviceEntry(serviceId, accountServiceIds.includes(serviceId)),
@@ -196,7 +196,7 @@ export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, organization
     "- **Know its own address.** An app that builds absolute URLs (links, emails, OAuth callbacks) takes them from a setting, set in `env` to `${previews.<port name>.url}`, or from `X-Forwarded-Host` where it trusts the proxy.",
     "- **Check origins against that address.** A library that compares `Origin` or `Referer` with its configured URL (Better Auth's `BETTER_AUTH_URL`, NextAuth's `NEXTAUTH_URL`) accepts the preview once that URL is the preview's. A part on another port is another origin: list its preview in the app's CORS or trusted origins.",
     "",
-    "Most apps need only `env` for this. Where one needs a change in its code or config, make the change apply only in a sandbox, behind a setting the recipe's `env` sets, so nothing changes for anyone else. Commit it on a branch, push it, save the recipe, and start a sandbox on that branch to see the preview work: `sbx sandbox create <repository> --branch <branch> --wait` prints its previews' addresses once its app is up. The report names the branch and says that the recipe needs it merged.",
+    "Most apps need only `env` for this. Where one needs a change in its code or config, make the change apply only in a sandbox, behind a setting the recipe's `env` sets, so nothing changes for anyone else. Commit it on a branch, push it, save the recipe, and, once every service it names has an account, start a sandbox on that branch to see the preview work: `sbx sandbox create <repository> --branch <branch> --wait` prints its previews' addresses once its app is up. The report names the branch and says that the recipe needs it merged.",
     "",
     "### Services",
     "",

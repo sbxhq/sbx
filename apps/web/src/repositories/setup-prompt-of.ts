@@ -14,9 +14,11 @@ export const setupPromptOf = (
 3. Run \`sbx recipe prompt ${fullName}\` and follow what it prints to write the recipe.
    Check it with \`sbx recipe check\`, then save it with \`sbx recipe save ${fullName}\`.
 4. If the app needs a database or another service, run \`sbx service list\` and use the
-   accounts there. If one is missing, tell me which one to connect. I connect it in sbx,
-   so never ask me to paste its key here.
+   accounts there. If any are missing, tell me all of them at once and wait until I say
+   they are connected. I connect them in sbx, so never ask me to paste a key here.
 5. List the environment variables the app needs. Set the ones that aren't secret with
-   \`sbx env set ${fullName} <name>\`. For secrets, tell me their names and I add them in sbx.
-6. Run \`sbx sandbox create ${fullName} --wait\` and give me the preview link it prints.
-   If the app doesn't come up, read the error, fix the recipe, save it and try again.`;
+   \`sbx env set ${fullName} <name>\`. For secrets, tell me their names and wait until I
+   have added them in sbx.
+6. Once every service and secret is there, run \`sbx sandbox create ${fullName} --wait\`
+   and give me the preview link it prints. If the app doesn't come up, read the error,
+   fix the recipe, save it and try again.`;

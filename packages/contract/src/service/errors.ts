@@ -51,6 +51,13 @@ export class ServiceAccountInUse extends Schema.TaggedError<ServiceAccountInUse>
   { httpApiStatus: 409 },
 ) {}
 
+/** The recipe names services the organization has no account for, so its app couldn't start. */
+export class ServicesNotConnected extends Schema.TaggedError<ServicesNotConnected>()(
+  "ServicesNotConnected",
+  { serviceIds: Schema.Array(ServiceId), message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export class ServiceResourceNotFound extends Schema.TaggedError<ServiceResourceNotFound>()(
   "ServiceResourceNotFound",
   { message: Schema.String },

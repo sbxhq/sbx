@@ -1,8 +1,9 @@
 import type { RepositoryId } from "@sbx/contract";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@sbx/ui/components/alert";
+import { Alert, AlertTitle } from "@sbx/ui/components/alert";
 import { Button } from "@sbx/ui/components/button";
 import { StatusDot } from "@sbx/ui/components/status-dot";
 import { StepMarker } from "@sbx/ui/components/step-marker";
+import { TrayRowCode } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
@@ -11,6 +12,7 @@ import { useState } from "react";
 
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
+import { CopyButton } from "../shared/copy-button.tsx";
 import { useNow } from "../shared/use-now.ts";
 import { NeededServices } from "./needed-services.tsx";
 import { type SetupPartId, useSetupProgress } from "./use-setup-progress.ts";
@@ -74,13 +76,13 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
       </Waiting>
     ),
   };
-  if (sandboxStatus?.tone === "danger") {
+  if (sandbox && sandboxStatus?.tone === "danger") {
     body.sandbox = (
-      <Alert variant="destructive">
-        <AlertTitle>{sandboxStatus.label}</AlertTitle>
-        <AlertDescription>Your agent can see why and fix the recipe.</AlertDescription>
-        <AlertAction>{openSandbox}</AlertAction>
-      </Alert>
+      <Failed
+        sshHost={sandbox.sshHost}
+        label={sandboxStatus.label}
+        problem={sandboxStatus.problem ?? "It gave no reason."}
+      />
     );
   }
 
@@ -180,5 +182,35 @@ function Waiting(props: { message: string; children?: ReactNode }) {
       </Text>
       {props.children}
     </div>
+  );
+}
+
+/** For the person's agent: what went wrong, and how to try the fix. */
+const fixPromptOf = (sshHost: string, problem: string) => `My sbx sandbox ${sshHost} didn't come up:
+
+${problem}
+
+Fix the cause. If the recipe changes, save it with \`sbx recipe save <owner/name>\`.
+Then run \`sbx sandbox restart ${sshHost}\`. If only I can fix it, tell me what to do.`;
+
+/** Why the sandbox didn't come up, all of it, to hand to the person's agent. */
+function Failed(props: { sshHost: string; label: string; problem: string }) {
+  return (
+    <Alert>
+      <AlertTitle>
+        <span className="flex items-center gap-2">
+          <StatusDot tone="danger" />
+          {props.label}
+        </span>
+      </AlertTitle>
+      <TrayRowCode className="mt-1 max-h-48 overflow-auto">{props.problem}</TrayRowCode>
+      <div className="pt-2">
+        <CopyButton
+          size="sm"
+          label="Copy for your agent"
+          value={fixPromptOf(props.sshHost, props.problem)}
+        />
+      </div>
+    </Alert>
   );
 }

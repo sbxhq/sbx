@@ -6,6 +6,7 @@ import {
   type RepositoryId,
   RunningSandboxLimitReached,
   type SandboxDetails,
+  ServicesNotConnected,
   fullNameOf,
 } from "@sbx/contract";
 import {
@@ -36,7 +37,7 @@ import {
 } from "@sbx/ui/components/select";
 import { useForm } from "@tanstack/react-form";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ import { toast } from "sonner";
 import { errorMessage } from "../account/auth-client.ts";
 import { type LimitReached, LimitDialog } from "../billing/limit-dialog.tsx";
 import { billingQuery } from "../billing/use-billing.ts";
+import { useServices } from "../services/use-services.ts";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
 import { showSandbox } from "./show-sandbox.ts";
@@ -90,7 +92,7 @@ export function NewSandboxDialog(props: {
   const navigate = useNavigate();
   const sandboxes = useSandboxes();
   const [limitReached, setLimitReached] = useState<LimitReached | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
   const firstId = props.repositoryId ?? props.repositories[0]?.id ?? "";
   const start = async (value: { repositoryId: string; branch: string; pauseAfter: number }) => {
     const repository = props.repositories.find((each) => each.id === value.repositoryId);
@@ -130,7 +132,7 @@ export function NewSandboxDialog(props: {
           setLimitReached({ kind: "running-sandboxes", plan: error.plan, limit: error.limit });
           return;
         }
-        if (error instanceof Error) setFailure(errorMessage(error));
+        if (error instanceof Error) setFailure(error);
         throw error;
       }
     },
@@ -166,6 +168,7 @@ export function NewSandboxDialog(props: {
                       onValueChange={(value) => {
                         field.handleChange(String(value));
                         form.setFieldValue("branch", "");
+                        setFailure(null);
                       }}
                     >
                       <SelectTrigger id="new-sandbox-repository">
@@ -185,9 +188,9 @@ export function NewSandboxDialog(props: {
             )}
             <form.Field name="branch" validators={{ onSubmit: BranchField }}>
               {(field) => {
-                const problem = field.state.meta.errors[0]?.message ?? failure;
+                const problem = field.state.meta.errors[0]?.message;
                 return (
-                  <Field data-invalid={problem !== null && problem !== undefined}>
+                  <Field data-invalid={problem !== undefined}>
                     <FieldLabel htmlFor="new-sandbox-branch">Branch</FieldLabel>
                     <Autocomplete
                       items={branches.data ?? []}
@@ -215,10 +218,10 @@ export function NewSandboxDialog(props: {
                         </AutocompleteList>
                       </AutocompleteContent>
                     </Autocomplete>
-                    {problem !== null && problem !== undefined && (
+                    {problem !== undefined && (
                       <FieldError id="new-sandbox-branch-line">{problem}</FieldError>
                     )}
-                    {(problem === null || problem === undefined) && (
+                    {problem === undefined && (
                       <FieldDescription id="new-sandbox-branch-line" className="min-h-5">
                         A new one starts from {repository?.defaultBranch ?? "the default branch"}.
                       </FieldDescription>
@@ -252,6 +255,11 @@ export function NewSandboxDialog(props: {
                 </Field>
               )}
             </form.Field>
+            {failure !== null && (
+              <FieldError>
+                <StartFailure error={failure} />
+              </FieldError>
+            )}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
               <Button type="submit">
@@ -288,6 +296,29 @@ export function NewSandboxDialog(props: {
           </BusyButton>
         )}
       </LimitDialog>
+    </>
+  );
+}
+
+/** Why the sandbox didn't start; services to connect link to where that is done. */
+function StartFailure(props: { error: Error }) {
+  const slug = useSlug();
+  const services = useServices();
+  if (!(props.error instanceof ServicesNotConnected)) return errorMessage(props.error);
+  const names = props.error.serviceIds.map(
+    (serviceId) => services.data?.find((service) => service.id === serviceId)?.name ?? serviceId,
+  );
+  return (
+    <>
+      Connect{" "}
+      <Link
+        to="/$slug/settings/$section"
+        params={{ slug, section: "services" }}
+        className="ix-link"
+      >
+        {new Intl.ListFormat("en").format(names)}
+      </Link>{" "}
+      first.
     </>
   );
 }

@@ -1517,7 +1517,8 @@ uses, and each form sits inline on the page.
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
-                    Sandbox     a sandbox of this repository is ready; a failed one says so
+                    Sandbox     a sandbox of this repository is ready; a failed one says why, to
+                                copy for the agent
    Coding agents  optional: an agent account, and the session type to add at the vendor
                   (AgentVendorDetails.sessionTypes, one per repository)
 
@@ -1880,8 +1881,10 @@ env:
   service's outputs (marking the secret ones), and runs the contract's `checkRecipe` for diagnostics:
   an unknown name or output, or anything that looks like a reference but isn't (`${service.db.url}`).
 - A service the organization has no account for is a warning, not a recipe issue: saving still
-  works, since the account can be added before a sandbox starts. A sandbox started without the
-  account, or after its key was rejected, fails as the application (below).
+  works, since the account can be added before a sandbox starts. A person's (or their agent's)
+  create is refused until then (`ServicesNotConnected`, 409, naming every missing one), since the
+  app could only fail. An agent session's and a pull request's sandbox starts anyway, and it, or
+  one started after a key was rejected, fails as the application (below).
 - The editor shows each `service:` line's account inline, from the organization's offered services
   and accounts (sent to the language server whenever they change):
 
@@ -1906,7 +1909,7 @@ env:
   language server as its configuration, which turns them into diagnostics (information, warning,
   error) drawn in the theme's `--success`, `--warning` and `--destructive`. Anything that isn't
   connected is also summed up in one line under the editor, with a link to Settings → Services.
-  None of it stops saving; a sandbox started without the account fails as the application.
+  None of it stops saving; starting a sandbox without the account is refused.
 
 ### In the sandbox operation, before the application starts
 

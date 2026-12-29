@@ -33,6 +33,7 @@ export const SandboxHandlers = HttpApiBuilder.group(
       }),
       create: Effect.fn(function* ({ payload }) {
         const { userId, organizationId } = yield* CurrentUser;
+        yield* sandbox.requireServices(organizationId, payload.repositoryId);
         return yield* sandbox.create({
           organizationId,
           userId,

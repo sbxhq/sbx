@@ -20,6 +20,7 @@ import {
   type UserId,
   type WebhookId,
   fullNameOf,
+  recipeServicesOf,
 } from "@sbx/contract";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -37,6 +38,7 @@ import { sandboxPreviewsOf } from "../../preview/previewAddress.ts";
 import { Repository } from "../../repository/Repository.ts";
 import { recipes, repositories } from "../../repository/schema.ts";
 import { ServerConfig } from "../../ServerConfig.ts";
+import { ServiceAccount } from "../../service/ServiceAccount.ts";
 import { Connection } from "../../connection/Connection.ts";
 import { Outbox } from "../../outbox/Outbox.ts";
 import { actions, status } from "../SandboxMachine.ts";
@@ -113,6 +115,7 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
     const outbox = yield* Outbox;
     const { previewUrl } = yield* ServerConfig;
     const github = yield* GitHub;
+    const serviceAccount = yield* ServiceAccount;
 
     const readRepository = Effect.fnUntraced(function* (
       organizationId: OrganizationId,
@@ -238,6 +241,22 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
         return yield* new SandboxNotFound({ message: "There is no such sandbox." });
       }
       return sandboxHistory;
+    });
+
+    /**
+     * Refuses while the repository's recipe names a service nobody connected: the app would fail at
+     * once, before anyone could connect it. An agent's session and a pull request start anyway,
+     * since their sandbox is of use without its app.
+     */
+    const requireServices = Effect.fn("Sandbox.requireServices")(function* (
+      organizationId: OrganizationId,
+      repositoryId: RepositoryId,
+    ) {
+      const { sbxYaml } = yield* repository.recipe(organizationId, repositoryId);
+      yield* serviceAccount.requireAccounts(
+        organizationId,
+        Object.values(recipeServicesOf(sbxYaml)),
+      );
     });
 
     /** On the repository's connection; a repository not connected yet gets none. */
@@ -471,6 +490,7 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
       createPlain,
       get,
       history,
+      requireServices,
       create,
       act,
       changeIdleTimeout,
@@ -489,5 +509,6 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
     Layer.provide(Connection.layer),
     Layer.provide(Outbox.layer),
     Layer.provide(ServerConfig.layer),
+    Layer.provide(ServiceAccount.layer),
   );
 }

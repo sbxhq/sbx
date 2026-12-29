@@ -40,7 +40,7 @@ const problemOf = (sandboxDetails: SandboxDetails) => {
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
-/** The status word, its dot, and one short line under it. */
+/** The status word, its dot, one short line under it, and the whole of what went wrong. */
 export const sandboxStatusOf = (sandboxDetails: SandboxDetails, now: number) => {
   const status = STATUS[sandboxDetails.status];
   const problem = problemOf(sandboxDetails);
@@ -49,5 +49,5 @@ export const sandboxStatusOf = (sandboxDetails: SandboxDetails, now: number) => 
   if (sandboxDetails.pausesAt !== null && status.tone === "success")
     detail = `Pauses at ${timeFormat.format(sandboxDetails.pausesAt)} if unused`;
   if (problem !== null) detail = problem.split("\n")[0] ?? "";
-  return { ...status, detail };
+  return { ...status, detail, problem };
 };
