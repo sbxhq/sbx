@@ -140,7 +140,7 @@ const withoutRepeats = (githubRepositoryMatches: ReadonlyArray<GitHubRepositoryM
 
 const repositoryNotFoundMessage = (fullName: string, linked: boolean) => {
   if (linked) return `GitHub has no repository ${fullName} that you can see.`;
-  return `GitHub has no public repository ${fullName}. To add a private one, link GitHub under Settings → Account.`;
+  return `GitHub has no public repository ${fullName}. To add a private one, link GitHub under Settings → Profile.`;
 };
 
 export class GitHub extends Context.Service<GitHub>()("@sbx/server/github/GitHub", {
@@ -489,7 +489,7 @@ export class GitHub extends Context.Service<GitHub>()("@sbx/server/github/GitHub
       if (creatorPushAccess === "unlinked") {
         return yield* readOnlyAccess(
           repositoryOnGitHub,
-          `This sandbox reads ${fullName} and can't push until the person who created it links GitHub to sbx (Settings → Account, ${accountSettingsUrl}).`,
+          `This sandbox reads ${fullName} and can't push until the person who created it links GitHub to sbx (Settings → Profile, ${accountSettingsUrl}).`,
         );
       }
       if (creatorPushAccess === "can't push") {

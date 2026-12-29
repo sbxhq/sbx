@@ -36,7 +36,7 @@ export const loginCommand = Command.make(
     }
     yield* Console.log(
       `Signed in to ${savedLogin.url} as ${user.name} (${user.email}).\n` +
-        `The API key "${apiKeyName}" is in ${file}. Settings → Account lists it, with Revoke.`,
+        `The API key "${apiKeyName}" is in ${file}. Settings → Profile lists it, with Revoke.`,
     );
   }),
 ).pipe(Command.withDescription("Sign the CLI in, approving it in the browser"));
@@ -56,7 +56,7 @@ export const logoutCommand = Command.make(
     const deleted = yield* (yield* Login).deleteApiKey(url, apiKey, apiKeyId.value).pipe(
       Effect.as(true),
       Effect.catch((error) =>
-        Console.error(`${error.message}\nRevoke the key in Settings → Account.`).pipe(
+        Console.error(`${error.message}\nRevoke the key in Settings → Profile.`).pipe(
           Effect.as(false),
         ),
       ),

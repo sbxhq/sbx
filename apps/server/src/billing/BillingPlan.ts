@@ -101,7 +101,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       return yield* new RunningSandboxLimitReached({
         plan: planned.plan,
         limit,
-        message: `The ${PLAN_NAMES[planned.plan]} plan runs ${plural(limit, "sandbox", "sandboxes")} at once. Pause one, or move to a bigger plan under Settings → Billing.`,
+        message: `The ${PLAN_NAMES[planned.plan]} plan runs ${plural(limit, "sandbox", "sandboxes")} at once. Pause one, or move to a bigger plan under Settings → Plan and billing.`,
       });
     });
 
@@ -116,7 +116,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       return yield* new RepositoryLimitReached({
         plan: planned.plan,
         limit,
-        message: `The ${PLAN_NAMES[planned.plan]} plan has room for ${plural(limit, "repository", "repositories")}. Remove one, or move to a bigger plan under Settings → Billing.`,
+        message: `The ${PLAN_NAMES[planned.plan]} plan has room for ${plural(limit, "repository", "repositories")}. Remove one, or move to a bigger plan under Settings → Plan and billing.`,
       });
     });
 
@@ -136,7 +136,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       return yield* new PlanFeatureNotIncluded({
         plan: planned.plan,
         feature: planFeature,
-        message: `${FEATURE_NAMES[planFeature]} aren't on the ${PLAN_NAMES[planned.plan]} plan. Move to Pro, or Team for a team, under Settings → Billing.`,
+        message: `${FEATURE_NAMES[planFeature]} aren't on the ${PLAN_NAMES[planned.plan]} plan. Move to Pro, or Team for a team, under Settings → Plan and billing.`,
       });
     });
 
@@ -153,11 +153,11 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       const members = yield* authStore.countMembers(organizationId);
       if (seats !== null) {
         if (members < seats) return null;
-        return `All ${plural(seats, "seat", "seats")} of the team's plan are taken. Add a seat under Settings → Billing.`;
+        return `All ${plural(seats, "seat", "seats")} of the team's plan are taken. Add a seat under Settings → Plan and billing.`;
       }
       const limit = PLAN_LIMITS[plan].members;
       if (limit === null || members < limit) return null;
-      return `Inviting people needs the Team plan. Move to Team under Settings → Billing.`;
+      return `Inviting people needs the Team plan. Move to Team under Settings → Plan and billing.`;
     });
 
     /**

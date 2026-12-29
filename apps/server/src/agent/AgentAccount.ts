@@ -293,7 +293,7 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
         if (!(yield* runsAgents(account.organizationId)))
           return yield* new AgentAccountNotFound({
             message:
-              "Coding agents aren't on this organization's plan. Move to Pro, or Team for a team, under Settings → Billing.",
+              "Coding agents aren't on this organization's plan. Move to Pro, or Team for a team, under Settings → Plan and billing.",
           });
         return account;
       });

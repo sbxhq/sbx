@@ -5443,6 +5443,8 @@ The URL says which organization a page shows, so two tabs show two teams, and a 
    /<slug>/…             ─▶ _signed-in/$slug beforeLoad: openOrganization(slug)
        slug is a page's name (/sandboxes/…, /settings/…: a link from before; all reserved)
                          ─▶ /<this tab's or the session's slug>/sandboxes/…, search and hash kept
+         a deeper one (/settings/profile) gets here through $slug/$, the route that matches what
+         no page does; without a match the router answers not found before any beforeLoad
        account.me's organizations, read again once when none has the slug
          none            ─▶ notFound ─▶ the root's NotFoundPage (a team you aren't in looks the same)
          this tab's already ─▶ the page

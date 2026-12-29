@@ -1,3 +1,4 @@
+import * as FileSystem from "node:fs";
 import * as Url from "node:url";
 
 import { Api, OrganizationSlug, ReservedSlug } from "@sbx/contract";
@@ -30,6 +31,12 @@ describe("organization slugs never take a path sbx uses", () => {
     const segments = webRouteSegmentsIn(path("apps/web/src/routes/_signed-in/$slug"));
     expect([...segments].filter((segment) => !isReservedSlug(segment))).toEqual([]);
     expect(segments.has("sandboxes")).toBe(true);
+  });
+
+  // `/settings/profile` matches no page under `$slug`, and the router runs `$slug`'s `beforeLoad`,
+  // which sends it into the organization, only for a path some route matches.
+  it("matches every deeper path, so an old one reaches the redirect", () => {
+    expect(FileSystem.existsSync(path("apps/web/src/routes/_signed-in/$slug/$.tsx"))).toBe(true);
   });
 
   it("reserves every file and folder the web app serves at its root", () => {

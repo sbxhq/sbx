@@ -7,7 +7,7 @@ export const githubSignInErrorMessage = (code: string): string => {
     case "access_denied":
       return "GitHub didn't authorize sbx, so nothing changed.";
     case "account_not_linked":
-      return "An sbx account already has this GitHub account's address, but hasn't confirmed it. Confirm it from the email sbx sent, or sign in with your password and link GitHub under Settings → Account.";
+      return "An sbx account already has this GitHub account's address, but hasn't confirmed it. Confirm it from the email sbx sent, or sign in with your password and link GitHub under Settings → Profile.";
     case "account_already_linked_to_different_user":
       return "This GitHub account is already linked to another person in sbx.";
     case "unable_to_link_account":

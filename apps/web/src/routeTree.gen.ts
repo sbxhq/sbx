@@ -21,6 +21,7 @@ import { Route as SignedInSlugRouteImport } from './routes/_signed-in/$slug.tsx'
 import { Route as AgentLinksTokenRouteImport } from './routes/agent-links/$token.tsx'
 import { Route as InvitationsInvitationIdRouteImport } from './routes/invitations/$invitationId.tsx'
 import { Route as SignedInSlugIndexRouteImport } from './routes/_signed-in/$slug/index.tsx'
+import { Route as SignedInSlugSplatRouteImport } from './routes/_signed-in/$slug/$.tsx'
 import { Route as SignedInSlugGetStartedRouteImport } from './routes/_signed-in/$slug/get-started.tsx'
 import { Route as SignedInSlugRepositoriesIndexRouteImport } from './routes/_signed-in/$slug/repositories/index.tsx'
 import { Route as SignedInSlugRepositoriesRepositoryIdRouteImport } from './routes/_signed-in/$slug/repositories/$repositoryId.tsx'
@@ -89,6 +90,11 @@ const SignedInSlugIndexRoute = SignedInSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignedInSlugRoute,
 } as any)
+const SignedInSlugSplatRoute = SignedInSlugSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => SignedInSlugRoute,
+} as any)
 const SignedInSlugGetStartedRoute = SignedInSlugGetStartedRouteImport.update({
   id: '/get-started',
   path: '/get-started',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/$slug': typeof SignedInSlugRouteWithChildren
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
+  '/$slug/$': typeof SignedInSlugSplatRoute
   '/$slug/get-started': typeof SignedInSlugGetStartedRoute
   '/$slug/': typeof SignedInSlugIndexRoute
   '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/': typeof SignedInIndexRoute
+  '/$slug/$': typeof SignedInSlugSplatRoute
   '/$slug/get-started': typeof SignedInSlugGetStartedRoute
   '/$slug': typeof SignedInSlugIndexRoute
   '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/agent-links/$token': typeof AgentLinksTokenRoute
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/_signed-in/': typeof SignedInIndexRoute
+  '/_signed-in/$slug/$': typeof SignedInSlugSplatRoute
   '/_signed-in/$slug/get-started': typeof SignedInSlugGetStartedRoute
   '/_signed-in/$slug/': typeof SignedInSlugIndexRoute
   '/_signed-in/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/agent-links/$token'
     | '/invitations/$invitationId'
+    | '/$slug/$'
     | '/$slug/get-started'
     | '/$slug/'
     | '/$slug/repositories/$repositoryId'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/agent-links/$token'
     | '/invitations/$invitationId'
     | '/'
+    | '/$slug/$'
     | '/$slug/get-started'
     | '/$slug'
     | '/$slug/repositories/$repositoryId'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/agent-links/$token'
     | '/invitations/$invitationId'
     | '/_signed-in/'
+    | '/_signed-in/$slug/$'
     | '/_signed-in/$slug/get-started'
     | '/_signed-in/$slug/'
     | '/_signed-in/$slug/repositories/$repositoryId'
@@ -365,6 +377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInSlugIndexRouteImport
       parentRoute: typeof SignedInSlugRoute
     }
+    '/_signed-in/$slug/$': {
+      id: '/_signed-in/$slug/$'
+      path: '/$'
+      fullPath: '/$slug/$'
+      preLoaderRoute: typeof SignedInSlugSplatRouteImport
+      parentRoute: typeof SignedInSlugRoute
+    }
     '/_signed-in/$slug/get-started': {
       id: '/_signed-in/$slug/get-started'
       path: '/get-started'
@@ -425,6 +444,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SignedInSlugRouteChildren {
+  SignedInSlugSplatRoute: typeof SignedInSlugSplatRoute
   SignedInSlugGetStartedRoute: typeof SignedInSlugGetStartedRoute
   SignedInSlugIndexRoute: typeof SignedInSlugIndexRoute
   SignedInSlugRepositoriesRepositoryIdRoute: typeof SignedInSlugRepositoriesRepositoryIdRoute
@@ -437,6 +457,7 @@ interface SignedInSlugRouteChildren {
 }
 
 const SignedInSlugRouteChildren: SignedInSlugRouteChildren = {
+  SignedInSlugSplatRoute: SignedInSlugSplatRoute,
   SignedInSlugGetStartedRoute: SignedInSlugGetStartedRoute,
   SignedInSlugIndexRoute: SignedInSlugIndexRoute,
   SignedInSlugRepositoriesRepositoryIdRoute:

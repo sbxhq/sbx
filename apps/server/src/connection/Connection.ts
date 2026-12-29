@@ -219,7 +219,7 @@ export class Connection extends Context.Service<Connection>()("@sbx/server/conne
       missingKey: (storedConnection) =>
         new NoConnection({
           providerId: storedConnection.providerId,
-          message: "The connection's key is gone. Replace it under Settings → Connections.",
+          message: "The connection's key is gone. Replace it under Settings → Providers.",
         }),
       makeClient: (storedConnection, apiKey, whenUnauthorized) =>
         clientOf(

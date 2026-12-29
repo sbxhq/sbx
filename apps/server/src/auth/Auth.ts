@@ -529,7 +529,7 @@ const makeAuth = (options: {
       ...table("accounts"),
       encryptOAuthTokens: true,
       accountLinking: {
-        // Linking from Settings → Account may name a GitHub account with another address.
+        // Linking from Settings → Profile may name a GitHub account with another address.
         allowDifferentEmails: true,
       },
     },
@@ -754,7 +754,7 @@ const makeAuth = (options: {
               inviterName: inviter.user.name,
               inviterEmail: inviter.user.email,
               organizationName: invitedTo.name,
-              url: `${options.baseURL}/invitations/${invitation.id}?${new URLSearchParams({ key: invitationKeyOf(invitation.id) }).toString()}`,
+              url: `${appUrl}/invitations/${invitation.id}?${new URLSearchParams({ key: invitationKeyOf(invitation.id) }).toString()}`,
               expiresInHours: Duration.toHours(INVITATION_LIFETIME),
             })),
           });
