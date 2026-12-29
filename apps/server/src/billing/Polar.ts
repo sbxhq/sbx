@@ -307,15 +307,19 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
 
     /**
      * The organization's customer, anonymized: Polar cancels its subscriptions at once and keeps
-     * no name or address. Nothing when Polar has none.
+     * no name or address. Nothing when Polar has none under the organization's id, which is logged:
+     * a customer with the person's address under another id stays.
      */
     const deleteCustomer = (organizationId: OrganizationId) =>
       PolarSdk.customersDeleteExternal({ external_id: organizationId, anonymize: true }).pipe(
         asPolarCall("deleteCustomer"),
-        Effect.asVoid,
+        Effect.andThen(Effect.logInfo("Deleted the customer at Polar", { organizationId })),
         Effect.catchIf(
           (error) => error.failure === "not-found",
-          () => Effect.void,
+          () =>
+            Effect.logInfo("Polar has no customer to delete for the organization", {
+              organizationId,
+            }),
         ),
       );
 

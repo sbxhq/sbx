@@ -6,9 +6,10 @@ import { OrganizationDeletionSteps } from "./OrganizationDeletionSteps.ts";
 /**
  * One pass. While a member is left it changes nothing, and drops the deletion once that member
  * has stayed too long. While a sandbox, a parked cleanup or a webhook is still going, it asks them
- * along and stops; the next minute's pass looks again. Then the rest goes in the order removing it
- * by hand takes: repositories, service accounts, connections, agent accounts, the customer at the
- * payment provider, the secrets' folder and the organization.
+ * along, deletes the customer at the payment provider and stops; the next minute's pass looks
+ * again. Then the rest goes in the order removing it by hand takes: repositories, service accounts,
+ * connections, agent accounts, the customer at the payment provider, the secrets' folder and the
+ * organization.
  */
 export const runOrganizationDeletion = Effect.fn("OrganizationDeletion")(function* ({
   organizationId,
@@ -31,6 +32,9 @@ export const runOrganizationDeletion = Effect.fn("OrganizationDeletion")(functio
   }
   const waitingFor = yield* steps.startDeletes(organizationId);
   if (waitingFor.sandboxes > 0 || waitingFor.deadLetters > 0 || waitingFor.webhooks > 0) {
+    // A cleanup can wait for an operator; the person's address and plan at the payment provider
+    // don't wait with it, so they can sign up again.
+    yield* steps.forgetCustomer(organizationId);
     return yield* Effect.logInfo("An organization being deleted waits for its cleanups", {
       organizationId,
       ...waitingFor,

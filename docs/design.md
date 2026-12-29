@@ -5779,7 +5779,8 @@ web: /delete-account?token ─▶ POST /api/accounts/deletion (api/AccountDeleti
 OrganizationDeletion (queue organization-deletion:<id>; OrganizationDeletionResume every minute
 while the row exists, unless the last pass is still waiting in the queue)
    ├─ the person still in it? ─▶ change nothing; after two hours drop the deletion
-   ├─ sandboxes, parked cleanups or webhooks still going? ─▶ ask them along, stop; next minute again
+   ├─ sandboxes, parked cleanups or webhooks still going? ─▶ ask them along, delete the customer at
+   │    the payment provider, stop; next minute again
    └─ repositories, service accounts (their secrets), connections (their keys),
       agent accounts, the customer at the payment provider (deleted and anonymized),
       the organization's secret folder, then sandbox_events, the row and the organization
@@ -5788,7 +5789,9 @@ while the row exists, unless the last pass is still waiting in the queue)
 Not done here: the person's events in product analytics (the web app calls
 `forgetAnalyticsUser()`, which only resets the browser), and the GitHub App's installation on
 their GitHub account, which is theirs to uninstall. A parked cleanup (a dead letter) is retried by each pass, and holds
-the organization's deletion until a retry succeeds; one that never can waits for an operator.
+the organization's deletion until a retry succeeds; one that never can waits for an operator. The
+customer at the payment provider doesn't wait for it. It is found by the organization's id, so a
+customer with the person's address under another id stays, and is deleted in Polar's dashboard.
 
 ### Handing over, leaving and deleting a team (built 2026-12-28)
 
