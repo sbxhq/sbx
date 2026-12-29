@@ -18,13 +18,19 @@ export const analyticsRuns =
 const CONSENT_COOKIE = "sbx_analytics";
 const CONSENT_COOKIE_DOMAIN = "getsbx.com";
 
+/**
+ * What the cookie holds once someone accepts. Plain `accepted` came from a banner that didn't
+ * mention session recordings, so whoever has it is asked again; a `declined` stands.
+ */
+const ACCEPTED = "accepted-recordings";
+
 type ConsentAnswer = "accepted" | "declined";
 
 const storedAnswer = (): ConsentAnswer | undefined => {
   const cookie = document.cookie
     .split("; ")
     .find((entry) => entry.startsWith(`${CONSENT_COOKIE}=`));
-  if (cookie === `${CONSENT_COOKIE}=accepted`) return "accepted";
+  if (cookie === `${CONSENT_COOKIE}=${ACCEPTED}`) return "accepted";
   if (cookie === `${CONSENT_COOKIE}=declined`) return "declined";
   return undefined;
 };
@@ -203,7 +209,9 @@ export const consentSnapshot = () => consent;
 export const openCookieSettings = () => setAsking(analyticsRuns);
 
 export const answerConsent = (consentAnswer: ConsentAnswer) => {
-  document.cookie = `${CONSENT_COOKIE}=${consentAnswer}; Domain=${CONSENT_COOKIE_DOMAIN}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
+  let cookieValue: string = consentAnswer;
+  if (consentAnswer === "accepted") cookieValue = ACCEPTED;
+  document.cookie = `${CONSENT_COOKIE}=${cookieValue}; Domain=${CONSENT_COOKIE_DOMAIN}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
   setAsking(false);
   if (consentAnswer === "accepted") {
     startPostHog();
