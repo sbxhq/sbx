@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 28 December 2026_
+_Last updated: 29 December 2026_
 
 ## Controller
 
@@ -29,7 +29,7 @@ Account data until you delete your account (you can, under Settings, in Profile:
 
 ## Cookies
 
-Without your consent, sbx sets only cookies it needs to work: your session, and for a private preview a cookie for that preview (§ 25(2) TDDDG). If you agree in the banner, PostHog stores an identifier in your browser to recognise your next visit, and links what you do to your account, with your name and email address, while you're signed in (§ 25(1) TDDDG). You can change your choice under "Cookie settings", at the bottom of getsbx.com and in the app's account menu.
+Without your consent, sbx sets only cookies it needs to work: your session, and for a private preview a cookie for that preview (§ 25(2) TDDDG). If you agree in the banner, PostHog stores an identifier in your browser to recognise your next visit, and links what you do to your account, with your name and email address, while you're signed in (§ 25(1) TDDDG). It also records your visit: the pages you see, your clicks and scrolling, and what you type, except passwords, keys and secrets, which are masked first, as are your sandboxes' logs. You can change your choice under "Cookie settings", at the bottom of getsbx.com and in the app's account menu.
 
 ## Your rights
 

@@ -3885,8 +3885,9 @@ The web app has a round feedback bubble in the bottom-right corner of every sign
 grows into a box for the same note; the setup guide sits left of it. The web app adds what helps
 find what the person saw: the page, the browser, the window, language, time zone, theme, the last
 ten errors (uncaught, unhandled rejections, `console.error`, failed queries and mutations), and the
-PostHog replay of the visit where one is recording (production, with consent; only password and
-`data-secret` inputs are masked). Every path mails the note to the support inbox with the person's
+PostHog replay of the visit where one is recording (production, with consent; password and
+`data-secret` inputs, process logs and links that sign someone in are masked, and requests' headers
+and bodies are never recorded). Every path mails the note to the support inbox with the person's
 address as its reply-to, so the team answers by replying. No table and no dashboard: the inbox is
 where support already happens. The recipe prompt has the agent note each hiccup sbx gives it in
 `.sbx/hiccups.md` and, after its report, offer them as feedback.

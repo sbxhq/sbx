@@ -17,7 +17,7 @@ export function CookieConsent({ privacyHref }: { privacyHref: string }) {
     >
       <CardContent className="flex flex-col gap-3">
         <p className="text-muted-foreground">
-          This site uses analytics cookies. You may opt in or opt out.{" "}
+          This site uses analytics cookies and session recordings. You may opt in or opt out.{" "}
           <a href={privacyHref} className="underline underline-offset-3 hover:text-foreground">
             Learn more<span className="sr-only"> about cookies on this site</span>
           </a>

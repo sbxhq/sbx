@@ -41,16 +41,22 @@ const SECRET_IN_URL = new RegExp(
   "g",
 );
 
+const redactSecrets = (text: string) =>
+  text.replace(
+    SECRET_IN_URL,
+    (_match, path?: string, parameter?: string) => `${path ?? parameter ?? ""}redacted`,
+  );
+
 const withoutSecrets = (event: CaptureResult | null) => {
   if (event === null) return null;
   for (const properties of [event.properties, event.$set, event.$set_once]) {
     if (properties === undefined) continue;
     for (const [name, value] of Object.entries(properties)) {
-      if (typeof value !== "string") continue;
-      properties[name] = value.replace(
-        SECRET_IN_URL,
-        (_match, path?: string, parameter?: string) => `${path ?? parameter ?? ""}redacted`,
-      );
+      if (typeof value === "string") properties[name] = redactSecrets(value);
+      // Heatmaps and web vitals nest the page's URL, as a key too. A recording is redacted as made.
+      if (typeof value === "object" && value !== null && event.event !== "$snapshot") {
+        properties[name] = JSON.parse(redactSecrets(JSON.stringify(value)));
+      }
     }
   }
   return event;
@@ -140,7 +146,8 @@ const startPostHog = () => {
       defaults: "2026-08-30",
       person_profiles: "identified_only",
       session_recording: {
-        maskAllInputs: false,
+        // PostHog asks `maskInputFn` only about inputs it would mask, so it has to mask them all.
+        maskAllInputs: true,
         // Keys and secrets stay hidden even while revealed: their inputs carry `data-secret`.
         maskInputFn: (text, element) => {
           if (
@@ -151,13 +158,25 @@ const startPostHog = () => {
           }
           return text;
         },
+        // A process's log is the person's own app talking, and may print its keys.
+        maskTextSelector: "[role=log]",
+        // `before_send` doesn't reach inside a recording: its links and requests are redacted here.
+        maskAttributeFn: (_name, value) => redactSecrets(value),
+        maskCapturedNetworkRequestFn: (request) => ({
+          ...request,
+          name: redactSecrets(request.name ?? ""),
+        }),
+        // Requests carry the keys people save; PostHog's project settings can't turn these on.
+        recordHeaders: false,
+        recordBody: false,
       },
       cross_subdomain_cookie: true,
       before_send: withoutSecrets,
       // What PostHog sends without `before_send`: the first URL it saw, with each flags request
       // and in the person's properties. sbx uses no flags, and PostHog masks these parameters in
-      // the URLs it records itself.
-      advanced_disable_flags: true,
+      // the URLs it records itself. Not `advanced_disable_flags`: it also skips the project's
+      // settings, without which PostHog never starts a recording.
+      advanced_disable_feature_flags: true,
       mask_personal_data_properties: true,
       custom_personal_data_properties: SECRET_PARAMETERS,
     });
