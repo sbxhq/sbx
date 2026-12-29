@@ -47,6 +47,7 @@ export function FeedbackBubble() {
   const [stage, setStage] = useState<Stage>(0);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const sentAt = useRef(0);
+  const bubble = useRef<HTMLButtonElement>(null);
   const clearTimers = () => {
     for (const timer of timers.current) clearTimeout(timer);
     timers.current = [];
@@ -120,6 +121,7 @@ export function FeedbackBubble() {
       <PopoverTrigger
         render={
           <Button
+            ref={bubble}
             size="bubble"
             aria-label="Send feedback"
             className="fixed right-4 bottom-4 z-40"
@@ -128,7 +130,7 @@ export function FeedbackBubble() {
       >
         <MessageSquareIcon />
       </PopoverTrigger>
-      <PopoverContent growFromCorner size="lg">
+      <PopoverContent growFromCorner={bubble} size="lg">
         {/* Both stay mounted in one grid cell: the panel keeps its size and nothing mounts mid-motion. */}
         <div className="grid">
           <div
