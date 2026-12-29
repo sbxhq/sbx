@@ -24,11 +24,12 @@ import { useSlug } from "../organizations/use-slug.ts";
  */
 export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () => void }) {
   const slug = useSlug();
-  const progress = useSetupProgress(props.repositoryId);
+  const progress = useSetupProgress(props.repositoryId, true);
   const now = useNow(false);
   const [starting, setStarting] = useState(false);
   const { repository, sandbox, missingService } = progress;
   const current = progress.parts.find((part) => !part.done)?.id;
+  const sandboxRuns = progress.parts.some((part) => part.id === "sandbox" && part.done);
 
   const openSandbox = sandbox && (
     <Button
@@ -162,7 +163,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
           );
         })}
       </ol>
-      {current !== undefined && current !== "sign-in" && (
+      {current !== undefined && current !== "sign-in" && !sandboxRuns && (
         <Text render={<p />}>No agent? {selfServe}</Text>
       )}
       {repository !== undefined && (

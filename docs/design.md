@@ -1505,7 +1505,8 @@ uses, and each form sits inline on the page.
    Repository     the picker ── POST /api/repositories, on the connection just made
    Agent          one prompt to copy (setupPromptOf), Continue ── startSetup(repositoryId)
                   └─ localStorage "sbx-setup": { repositoryId, dismissed }
-   Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs
+   Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs, and
+                  after that while its rows show (every minute behind the guide's ring)
                     Sign in     an API key exists (the agent's `sbx login`, approved on /device)
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;

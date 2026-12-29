@@ -27,9 +27,11 @@ const runs = (sandboxDetails: SandboxDetails) =>
 /**
  * How far the setup of one repository is, as the four things the person's agent does in order:
  * sign in, save the recipe, have the services it names connected, start a sandbox. Everything reads
- * again every few seconds until the sandbox runs, since the agent is the one changing it.
+ * again every few seconds until the sandbox runs, since the agent is the one changing it, and also
+ * after that while its parts are `shown`: the agent may still change the recipe, such as adding a
+ * service.
  */
-export const useSetupProgress = (repositoryId: RepositoryId) => {
+export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => {
   // The list reads at the agent's pace until this repository has a running sandbox, so the one the
   // agent starts shows within seconds.
   const sandboxes = useQuery({
@@ -44,8 +46,8 @@ export const useSetupProgress = (repositoryId: RepositoryId) => {
   });
   const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === repositoryId) ?? [];
   const running = own.find(runs);
-  const following = running === undefined;
-  const refetchInterval = following && FOLLOW_AGENT;
+  let refetchInterval = POLL_AT_REST;
+  if (shown || running === undefined) refetchInterval = FOLLOW_AGENT;
   const repository = useQuery({ ...repositoryQuery(repositoryId), refetchInterval });
   const recipeSaved = repository.data !== undefined && repository.data.recipeSavedAt !== null;
   const recipe = useQuery({ ...recipeQuery(repositoryId), enabled: recipeSaved, refetchInterval });

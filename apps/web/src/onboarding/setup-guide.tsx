@@ -36,7 +36,7 @@ export function SetupGuide() {
 function GuideButton(props: { repositoryId: RepositoryId }) {
   const slug = useSlug();
   const [open, setOpen] = useState(false);
-  const progress = useSetupProgress(props.repositoryId);
+  const progress = useSetupProgress(props.repositoryId, false);
   // Shown once it knows how far the setup is, so the ring never counts up from a guess.
   if (progress.loading || !progress.signInKnown) return null;
   const total = progress.parts.length;
