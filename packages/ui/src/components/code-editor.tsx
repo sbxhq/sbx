@@ -201,11 +201,13 @@ export type CodeEditorIssue = {
 /** Marks a change that brings in a new `value`: only what the person types is an `onChange`. */
 const valueSync = Annotation.define<boolean>();
 
+const NO_ISSUES: ReadonlyArray<CodeEditorIssue> = [];
+
 function CodeEditor({
   value,
   onChange,
   language,
-  issues,
+  issues = NO_ISSUES,
   revealedLine,
   languageServer,
   languageServerSettings,
@@ -214,9 +216,10 @@ function CodeEditor({
   ...props
 }: {
   value: string;
-  onChange: (value: string) => void;
+  /** Without it the text is only to read; it stays focusable, to select and scroll with the keyboard. */
+  onChange?: ((value: string) => void) | undefined;
   language: keyof typeof LANGUAGES;
-  issues: ReadonlyArray<CodeEditorIssue>;
+  issues?: ReadonlyArray<CodeEditorIssue>;
   languageServer?: CodeEditorLanguageServer | undefined;
   /** Sent to the language server whenever it changes (JSON), as its configuration. */
   languageServerSettings?: unknown;
@@ -230,6 +233,7 @@ function CodeEditor({
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latestOnChange = useRef(onChange);
+  const readOnly = onChange === undefined;
   const client = useRef<LSPClient | null>(null);
   const settingsJson = JSON.stringify(languageServerSettings ?? null);
   const latestSettingsJson = useRef(settingsJson);
@@ -240,6 +244,14 @@ function CodeEditor({
 
   useEffect(() => {
     if (container.current === null) return;
+    let editing: Extension = highlightActiveLine();
+    if (readOnly) {
+      editing = [
+        EditorState.readOnly.of(true),
+        EditorView.editable.of(false),
+        EditorView.contentAttributes.of({ tabindex: "0", "aria-readonly": "true" }),
+      ];
+    }
     let languageServerExtension: Extension = [];
     let worker: Worker | undefined;
     let lspClient: LSPClient | undefined;
@@ -260,7 +272,7 @@ function CodeEditor({
         doc: value,
         extensions: [
           lineNumbers(),
-          highlightActiveLine(),
+          editing,
           history(),
           // Ctrl-Space opens completion already, but macOS keeps it for switching input sources, so
           // Mod-i opens it too, as in VS Code (in place of selecting the enclosing syntax node).
@@ -294,7 +306,7 @@ function CodeEditor({
               transaction.annotation(valueSync),
             );
             if (update.docChanged && !fromValue) {
-              latestOnChange.current(update.state.doc.toString());
+              latestOnChange.current?.(update.state.doc.toString());
             }
           }),
         ],
@@ -313,10 +325,10 @@ function CodeEditor({
       view.current = null;
       client.current = null;
     };
-    // The editor is made once per language and language server (pass a constant one); `value`
-    // reaches it through the effect below.
+    // The editor is made once per language, language server (pass a constant one) and whether it is
+    // read-only; `value` reaches it through the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recreating it would lose the cursor and history
-  }, [language, languageServer]);
+  }, [language, languageServer, readOnly]);
 
   useEffect(() => {
     if (latestSettingsJson.current === settingsJson) return;

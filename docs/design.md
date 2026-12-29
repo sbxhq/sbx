@@ -1497,8 +1497,9 @@ send them to sbx's team as feedback (`sbx feedback`, below):
 
 A team without a sandbox lands on `/get-started` instead of `/sandboxes`. It is a split pane: one
 step at a time on the left, and on the right a picture of what that step adds, drawn from the
-team's own data as it fills in (the provider, the repository, the sandbox's status). Each step
-opens once the one before is done, and the page opens on the first one that isn't. The page adds
+team's own data as it fills in (the provider, the repository, the sandbox's status). While
+following along, the right shows the recipe itself once the agent saved it, read-only and up to date
+with its later saves (`RecipeViewer`). Each step opens once the one before is done, and the page opens on the first one that isn't. The page adds
 no endpoints and no tables: every step reads and writes through the API the rest of the web app
 uses, and each form sits inline on the page.
 

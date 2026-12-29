@@ -23,6 +23,8 @@ import { BoxIcon, FolderGit2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useAgentVendors } from "../agents/use-agent-vendors.ts";
+import { RecipeViewer } from "../repositories/recipe-viewer.tsx";
+import { useRepository } from "../repositories/use-repository.ts";
 import { sandboxStatusOf, type Tone } from "../sandboxes/sandbox-status-of.ts";
 import { GitHubMark } from "../shared/github-mark.tsx";
 import { Section } from "../shared/section.tsx";
@@ -46,7 +48,8 @@ const CAPTIONS: {
  * sidebar's menu, a section, sandbox rows), so it looks like the page it previews. Each step brings
  * its own part into focus and dims the rest; what is real so far (the provider, the repository,
  * the sandbox's status) is shown as it is. The agent's step shows a recipe instead, and the
- * repository's step only a picture. It is a picture, so nothing in it takes focus.
+ * repository's step only a picture. All of that is a picture, so nothing in it takes focus; once
+ * the agent saved the recipe, following along shows the recipe itself.
  */
 export function StepVisual(props: {
   step: OnboardingStep;
@@ -54,22 +57,62 @@ export function StepVisual(props: {
   repository: RepositoryDetails | undefined;
   sandbox: SandboxDetails | undefined;
 }) {
-  if (props.step === "repository") return <RepositoryArt repository={props.repository} />;
+  const { step, repository } = props;
+  if (step === "repository") return <RepositoryArt repository={repository} />;
+  if (step === "sandbox" && repository !== undefined) {
+    return <FollowedSetup {...props} step={step} repository={repository} />;
+  }
+  return <Picture {...props} step={step} />;
+}
+
+/** The recipe the agent saved, following its later saves; the picture until there is one. */
+function FollowedSetup(props: {
+  step: Exclude<OnboardingStep, "repository">;
+  connection: ConnectionDetails | undefined;
+  repository: RepositoryDetails;
+  sandbox: SandboxDetails | undefined;
+}) {
+  // Read on its own: the setup's status keeps this query fresh, not the list the prop is from.
+  const repository = useRepository(props.repository.id);
+  const recipeSavedAt = repository.data?.recipeSavedAt ?? null;
+  if (recipeSavedAt === null) return <Picture {...props} />;
+  return (
+    <div className="grid h-full content-start gap-8 overflow-y-auto px-12 py-16">
+      <Caption title="The recipe" />
+      <RecipeViewer repositoryId={props.repository.id} />
+    </div>
+  );
+}
+
+function Picture(props: {
+  step: Exclude<OnboardingStep, "repository">;
+  connection: ConnectionDetails | undefined;
+  repository: RepositoryDetails | undefined;
+  sandbox: SandboxDetails | undefined;
+}) {
   const caption = CAPTIONS[props.step];
   return (
     <div inert className="flex h-full flex-col">
-      <div className="grid gap-2 px-12 pt-16">
-        <p className="font-heading text-2xl font-medium tracking-tight text-balance text-foreground">
-          {caption.title}
-        </p>
-        {caption.detail !== undefined && (
-          <p className="text-base text-pretty text-muted-foreground">{caption.detail}</p>
-        )}
+      <div className="px-12 pt-16">
+        <Caption title={caption.title} detail={caption.detail} />
       </div>
       <div className="relative mt-12 ml-12 min-h-0 flex-1">
         {props.step === "agent" && <Recipe repository={props.repository} />}
         {props.step !== "agent" && <AppPreview {...props} />}
       </div>
+    </div>
+  );
+}
+
+function Caption(props: { title: string; detail?: string | undefined }) {
+  return (
+    <div className="grid gap-2">
+      <p className="font-heading text-2xl font-medium tracking-tight text-balance text-foreground">
+        {props.title}
+      </p>
+      {props.detail !== undefined && (
+        <p className="text-base text-pretty text-muted-foreground">{props.detail}</p>
+      )}
     </div>
   );
 }

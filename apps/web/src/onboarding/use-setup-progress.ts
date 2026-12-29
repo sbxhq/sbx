@@ -85,7 +85,7 @@ export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => 
     neededServices.every(
       ({ serviceAccount }) => serviceAccount?.keyStatus === KeyStatuses.Accepted,
     );
-  let servicesDetail = "None needed";
+  let servicesDetail = "None in the recipe";
   if (named.length > 0) {
     servicesDetail = named.map(({ serviceId }) => serviceName(serviceId)).join(", ");
   }

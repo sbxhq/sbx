@@ -12,12 +12,10 @@ import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import { CodeEditor, type CodeEditorLanguageServer } from "@sbx/ui/components/code-editor";
 import { FieldError } from "@sbx/ui/components/field";
-import { Tabs, TabsList, TabsTrigger } from "@sbx/ui/components/tabs";
 import { Tray, TrayRow, TrayRowLink } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { pending } from "@sbx/ui/runtime/interaction-states";
 import { useQueryClient } from "@tanstack/react-query";
-import * as Schema from "effect/Schema";
 import { CircleAlertIcon } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
@@ -32,6 +30,7 @@ import { TrayFooter } from "../shared/tray-footer.tsx";
 import { TrayFooterText } from "../shared/tray-footer-text.tsx";
 import type { RecipeServiceContext } from "./service-account-notes.ts";
 import { RecipeEditorSkeleton } from "./recipe-editor-skeleton.tsx";
+import { RecipeFileTabs } from "./recipe-file-tabs.tsx";
 import { recipeQuery, useRecipe } from "./use-recipe.ts";
 import { repositoriesQuery } from "./use-repositories.ts";
 import { repositoryQuery } from "./use-repository.ts";
@@ -52,8 +51,6 @@ const DOCKERFILE_SERVER: CodeEditorLanguageServer = {
     }),
   fileUri: "file:///repository/.sbx/Dockerfile",
 };
-
-const isRecipeFileName = Schema.is(Schema.Literals(Object.values(RecipeFileNames)));
 
 const statusOf = (changed: boolean, problems: number) => {
   let saved = "Saved";
@@ -141,21 +138,7 @@ function Editor(props: { repositoryId: RepositoryId; savedRecipe: RepositoryReci
         <Tray render={<div />}>
           <TrayRow render={<div />} variant="flush">
             <div className="flex items-center justify-between gap-3 px-2 py-1.5">
-              <Tabs
-                value={openFile}
-                onValueChange={(value) => {
-                  if (isRecipeFileName(value)) setOpenFile(value);
-                }}
-              >
-                <TabsList>
-                  <TabsTrigger value={RecipeFileNames.SbxYaml} mono>
-                    sbx.yaml
-                  </TabsTrigger>
-                  <TabsTrigger value={RecipeFileNames.Dockerfile} mono>
-                    Dockerfile
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+              <RecipeFileTabs openFile={openFile} onOpen={setOpenFile} />
               <Text className="pe-1" aria-live="polite">
                 {statusOf(changed, issues.length)}
               </Text>
