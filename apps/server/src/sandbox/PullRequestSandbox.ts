@@ -73,18 +73,6 @@ export class PullRequestSandbox extends Context.Service<PullRequestSandbox>()(
       const pullRequestReport = yield* PullRequestReport;
       const billingPlan = yield* BillingPlan;
 
-      /** On a plan without pull request sandboxes, the repository's setting counts as off. */
-      const asPlanAllows = Effect.fnUntraced(function* (
-        pullRequestRepository: PullRequestRepository,
-      ) {
-        if (
-          yield* billingPlan.includes(pullRequestRepository.organizationId, "pullRequestSandboxes")
-        ) {
-          return pullRequestRepository;
-        }
-        return { ...pullRequestRepository, pullRequestSandboxes: PullRequestSandboxSettings.Off };
-      });
-
       /** An action sbx takes for the pull request; one another event took first is left alone. */
       const act = (keptSandbox: KeptSandbox, action: "restart" | "delete") =>
         sandboxStore.applyAction({ sandboxId: keptSandbox.id, action, actor: Actor.Job() }).pipe(
@@ -208,14 +196,14 @@ export class PullRequestSandbox extends Context.Service<PullRequestSandbox>()(
        * Brings the pull request's sandbox in line with the pull request as GitHub describes it. It
        * runs a head only once a member vouches for it (`vouchingMemberOf`); `reportsWhy` comments
        * when it doesn't, which an event does and the hourly reconcile doesn't, so it doesn't edit
-       * those comments every hour.
+       * those comments every hour. A plan without pull request sandboxes starts no new one, and
+       * leaves those started before to their pull requests.
        */
       const applyPullRequest = Effect.fn("PullRequestSandbox.applyPullRequest")(function* (
-        requestedPullRequestRepository: PullRequestRepository,
+        pullRequestRepository: PullRequestRepository,
         pullRequest: PullRequest,
         pullRequestTrigger: PullRequestTrigger,
       ) {
-        const pullRequestRepository = yield* asPlanAllows(requestedPullRequestRepository);
         const [keptSandbox] = yield* sandboxStore.pullRequestSandboxes(
           pullRequestRepository.id,
           pullRequest.number,
@@ -225,6 +213,15 @@ export class PullRequestSandbox extends Context.Service<PullRequestSandbox>()(
           return;
         }
         if (keptSandbox?.pullRequestHead === pullRequest.head.sha) return;
+        if (
+          keptSandbox === undefined &&
+          !(yield* billingPlan.includes(
+            pullRequestRepository.organizationId,
+            "pullRequestSandboxes",
+          ))
+        ) {
+          return;
+        }
         const vouchingMember = yield* vouchingMemberOf(
           pullRequestRepository,
           pullRequest,
@@ -256,9 +253,8 @@ export class PullRequestSandbox extends Context.Service<PullRequestSandbox>()(
        * deletes nothing.
        */
       const reconcileRepository = Effect.fn("PullRequestSandbox.reconcileRepository")(function* (
-        requestedPullRequestRepository: PullRequestRepository,
+        pullRequestRepository: PullRequestRepository,
       ) {
-        const pullRequestRepository = yield* asPlanAllows(requestedPullRequestRepository);
         const repositorySandboxes = yield* sandboxStore.pullRequestSandboxes(
           pullRequestRepository.id,
           null,

@@ -14,10 +14,11 @@
  * Anyone who can push to a branch can push to a pull request's branch, and its sandbox runs that
  * code with the repository's services and env. So which commit may a sandbox run when the last push
  * came from someone who isn't a member: the author's, the newest, or the newest a member stood
- * behind?
+ * behind? And when the team's plan drops to one without these sandboxes, what happens to the ones
+ * already running?
  *
  * Three things decide it. Qualifying: the pull request is open, comes from the repository itself and
- * the setting (as the plan allows it) wants it: `all`, or `labelled` with the `preview` label. The
+ * the setting wants it: `all`, or `labelled` with the `preview` label. The
  * voucher: the linked member who pushed the head (the `synchronize`'s sender, else the newest push of
  * that commit in GitHub's activity for the branch) or who added `preview` while it was the head. The
  * kept head: the commit sbx recorded for the pull request's sandbox, which its checkout follows.
@@ -26,9 +27,11 @@
  * members and strangers, every head sbx creates a sandbox on or moves one to is one a member vouched
  * for, and a fork's pull request never gets one (docs/design.md, "Pull request sandboxes": "runs a
  * head only once a member vouches for it"; AGENTS.md, Sign-in: "never for a fork"). A pull request
- * gets a sandbox when it qualifies and its head is vouched for, keeps it while it qualifies, and
- * loses it when it closes or stops qualifying, or when a complete listing no longer has it open; a
- * listing GitHub cut short deletes nothing (PullRequestSandbox.ts's doc comments). A vouched new head
+ * gets a sandbox when it qualifies, its head is vouched for and the plan has pull request sandboxes,
+ * keeps it while it qualifies, on any plan, and loses it when it closes or stops qualifying, or when
+ * a complete listing no longer has it open; a listing GitHub cut short deletes nothing
+ * (PullRequestSandbox.ts's doc comments). On a plan without them, a pull request that would get one
+ * gets nothing, not even a comment. A vouched new head
  * restarts a running or failed sandbox and is only recorded otherwise; an unvouched one leaves it
  * where it is, and only an event, never the reconcile, comments on why ("any other push leaves it on
  * the head it has, and the comment says why", AGENTS.md).
@@ -154,6 +157,7 @@ const generatedStep = fc.oneof(
     arbitrary: fc.record({
       kind: fc.constant("setting"),
       setting: fc.constantFrom<PullRequestSandboxSetting>(...SETTINGS),
+      githubAnswers: fc.oneof({ arbitrary: fc.constant(true), weight: 2 }, fc.constant(false)),
     }),
     weight: 1,
   },
@@ -260,7 +264,7 @@ const freshWorld = (pullRequestSandboxSetting: PullRequestSandboxSetting): World
 const advanceGitHub = (world: World, step: Step): Delivered => {
   if (step.kind === "setting") {
     world.setting = step.setting;
-    return { kind: "reconcile", complete: true, githubAnswers: true };
+    return { kind: "reconcile", complete: true, githubAnswers: step.githubAnswers };
   }
   if (step.kind === "plan") {
     world.planAllows = step.allows;
@@ -395,11 +399,9 @@ const cloneWorld = (world: World): World => ({
 // ---------------------------------------------------------------------------------------------
 // The model: sbx's side, from the laws' sentences.
 
-/** Qualifying: open, from the repository itself, and wanted by the setting as the plan allows it. */
+/** Qualifying: open, from the repository itself, and wanted by the setting; the plan has no say. */
 const qualifies = (snapshot: Snapshot, gitHubPullRequest: GitHubPullRequest) => {
-  const world = snapshot;
-  let setting = world.setting;
-  if (!world.planAllows) setting = "off";
+  const { setting } = snapshot;
   if (!gitHubPullRequest.open || gitHubPullRequest.origin !== "repository") return false;
   if (setting === "all") return true;
   return setting === "labelled" && gitHubPullRequest.preview;
@@ -442,6 +444,13 @@ const modelApply = (
     kept.delete(number);
     states.add("a sandbox deleted");
     return [{ kind: "delete", pullRequest: number, head: null }];
+  }
+  if (!snapshot.planAllows) {
+    if (keptSandbox === undefined) {
+      states.add("nothing started on a plan without them");
+      return [];
+    }
+    states.add("a sandbox kept on a plan without them");
   }
   if (keptSandbox?.head === head) return [];
   const vouched = isVouched(snapshot, gitHubPullRequest, labeledBy, pushedBy);
@@ -488,7 +497,10 @@ const modelReconcile = (
       states.add("a sandbox deleted");
       return { kind: "delete", pullRequest: number, head: null };
     });
-  if (snapshot.setting === "off" || !snapshot.planAllows) return deleteAll([...kept.keys()]);
+  if (snapshot.setting === "off") {
+    if (kept.size > 0) states.add("turned off with sandboxes kept");
+    return deleteAll([...kept.keys()]);
+  }
   if (!githubAnswers) return [];
   const listed = PULL_REQUESTS.filter(
     (number) => snapshot.pullRequests.get(number)?.open === true && (complete || number === 1),
@@ -944,18 +956,35 @@ const constructed = [
   },
   {
     name: "the plan stops allowing pull request sandboxes",
-    enters: ["a sandbox created", "a sandbox deleted"],
+    enters: [
+      "a sandbox created",
+      "a sandbox deleted",
+      "a sandbox kept on a plan without them",
+      "nothing started on a plan without them",
+      "turned off with sandboxes kept",
+      "a sandbox moves to a vouched head",
+    ],
     build: (): PullRequestHistory => ({
       setting: "all",
       steps: [
         openBy(1),
-        openBy(2, 2),
         { kind: "plan", allows: false },
+        reconcile(),
+        openBy(2, 2),
+        openBy(3, 2),
+        pushBy(3, 2),
+        pushBy(2),
+        pushBy(3),
+        closeOf(),
+        openBy(1),
         reconcile(),
         { kind: "plan", allows: true },
         reconcile(),
-        { kind: "setting", setting: "off" },
-        { kind: "setting", setting: "all" },
+        pushBy(2),
+        pushBy(1, 2),
+        { kind: "plan", allows: false },
+        { kind: "setting", setting: "off", githubAnswers: false },
+        { kind: "setting", setting: "all", githubAnswers: true },
       ],
     }),
   },
@@ -1009,6 +1038,9 @@ const histories = {
     "not started without a voucher",
     "a cut-short listing deletes nothing",
     "a complete listing deletes a closed pull request's sandbox",
+    "a sandbox kept on a plan without them",
+    "nothing started on a plan without them",
+    "turned off with sandboxes kept",
   ],
   runs: 60,
   fixedSeeds: [1],
@@ -1074,9 +1106,9 @@ oracleProperty({
   owns: ["apps/server/src/sandbox/PullRequestSandbox.ts"],
   law: {
     statement:
-      "For every history, a pull request gets a sandbox when it qualifies (open, from the repository itself, wanted by the setting as the plan allows: all, or labelled with preview) and a member vouched for its head; it keeps it while it qualifies and loses it when an event shows it closed or no longer qualifying, when the setting or the plan turns it off, or when a complete listing no longer has it open; a listing GitHub cut short, or didn't give, deletes nothing.",
+      "For every history, a pull request gets a sandbox when it qualifies (open, from the repository itself, wanted by the setting: all, or labelled with preview), a member vouched for its head and the plan has pull request sandboxes; it keeps it while it qualifies, whatever the plan becomes, and loses it when an event shows it closed or no longer qualifying, when the setting turns it off, or when a complete listing no longer has it open; a listing GitHub cut short, or didn't give, deletes nothing.",
     authority:
-      "AGENTS.md, Sign-in ('gives its open pull requests a sandbox each ... it is deleted when the pull request closes or stops qualifying'); PullRequestSandbox.ts, PullRequestSandbox's, asPlanAllows' and reconcileRepository's doc comments ('A listing GitHub cut short deletes nothing'; 'On a plan without pull request sandboxes, the repository's setting counts as off').",
+      "AGENTS.md, Sign-in ('gives its open pull requests a sandbox each ... it is deleted when the pull request closes or stops qualifying'); PullRequestSandbox.ts, PullRequestSandbox's and reconcileRepository's doc comments ('A listing GitHub cut short deletes nothing'). Decision by Batuhan Cakir (GitHub Batuhan1999), 2026-12-29: when a plan drops to Free, existing pull request sandboxes stay until their pull request closes, and new pull requests get none.",
     limits:
       "The fake store deletes at once, where the real one passes through deleting; a create the plan's running limit or the connection refuses is not generated.",
   },
@@ -1094,6 +1126,16 @@ oracleProperty({
       history: { constructed: "closed, reopened, closed while no one listened" },
       corrupt: (trace) => corruptFirst(trace, "delete", () => []),
     },
+    {
+      name: "a sandbox started on a plan without them",
+      law: "sandboxes",
+      history: { constructed: "the plan stops allowing pull request sandboxes" },
+      corrupt: (trace) =>
+        corruptFirst(trace, "record head", (stepEffect) => [
+          stepEffect,
+          { kind: "create", pullRequest: 2, head: "c2" },
+        ]),
+    },
   ],
 });
 
@@ -1102,7 +1144,7 @@ oracleProperty({
   owns: ["apps/server/src/sandbox/PullRequestSandbox.ts"],
   law: {
     statement:
-      "For every history, a vouched new head restarts a running or failed sandbox and is only recorded for one in any other state; an unvouched head leaves the sandbox on the head it has; and only an event, never the reconcile, reports why a head isn't followed or a sandbox wasn't started.",
+      "For every history, a vouched new head restarts a running or failed sandbox and is only recorded for one in any other state; an unvouched head leaves the sandbox on the head it has; and only an event, never the reconcile, reports why a head isn't followed or a sandbox wasn't started, and on a plan without pull request sandboxes nothing reports the latter.",
     authority:
       "PullRequestSandbox.ts, moveToHead's doc comment ('A running or failed sandbox restarts on it; a paused one moves on its next resume, so pushes don't wake it; an operation in flight restarts on it when it ends') and applyPullRequest's ('reportsWhy comments when it doesn't, which an event does and the hourly reconcile doesn't'); AGENTS.md, Sign-in ('any other push leaves it on the head it has, and the comment says why').",
     limits: "The comment's wording is not observed, only which report is made for which head.",

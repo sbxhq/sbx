@@ -464,7 +464,8 @@ no creator, never for a fork, and runs a head only once a member vouches for it:
 `synchronize` event's sender, else GitHub's activity for the branch) or added the label while it was
 the head. A vouched push records the new head (`pull_request_head`) and restarts it; any other push
 leaves it on the head it has, and the comment says why; it is deleted when the pull request
-closes or stops qualifying. The App writes one comment and a deployment per pull request
+closes or stops qualifying. On a plan without them no new one starts, and those there stay. The App
+writes one comment and a deployment per pull request
 (`sandbox/PullRequestReport.ts`, from the operation's `ReportPullRequest…` steps) with an
 installation token of its own (`pull_requests` and `deployments` write). The design is in
 `docs/design.md`, "Pull request sandboxes".

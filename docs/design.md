@@ -5171,8 +5171,9 @@ event records it, like every change. Polar's customer portal can lower it below 
 stops new members until seats are added again.
 
 **Gates.** `PlanFeatureNotIncluded` (402) refuses an agent account, a pull request sandbox setting
-other than off, and organization-only previews on a plan without them; a pull request sandbox on
-such a plan is treated as off. An agent account's controller stops (`activeAccount`), and
+other than off, and organization-only previews on a plan without them; on such a
+plan a new pull request gets no sandbox, and one that has a sandbox keeps it until it closes. An
+agent account's controller stops (`activeAccount`), and
 `PlanCleanup` deletes the account and its key ("When a plan ends" below). The web app
 says so before anyone fetches a key: Get started leaves its coding agents step out on such a plan,
 and the settings show the plan that has agents and the upgrade instead of Connect. Inviting someone, or
@@ -5289,8 +5290,8 @@ still has an agent account or more running than Free allows, so a cleanup that g
 for those retries, runs again.
 
 Repositories, sandboxes, private previews and a team's members stay, and only the next start, add or
-invitation is refused. Pull request sandboxes go with their setting, as above, and an agent session's
-sandbox is deleted once it has been paused for three days, as on any plan.
+invitation is refused. A pull request sandbox stays until its pull request closes, and an agent
+session's sandbox is deleted once it has been paused for three days, as on any plan.
 
 **Locally,** an organization in Polar's sandbox (test cards, no money) has copies of the products:
 its access token (`polar auth token`) with `SBX_POLAR_ENVIRONMENT=sandbox`, and
