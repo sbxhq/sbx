@@ -1431,11 +1431,12 @@ A person's own coding agent writes the recipe in their checkout, with what sbx k
 repository doesn't: how a template is built, what the base image has, the rules of each file, and
 every service sbx offers, with the ones the organization has accounts for. It is how most people
 make their first template, so it gives the agent the steps an agent took when asked to make Maple
-run in a sandbox: learn how the app runs in development from the repository's own files, give each
-dependency a source (a service, so each sandbox gets its own; the VM, with Docker for the dev
-setup's containers; the app's own development mode instead of an outside account), generate the
-app's secrets once in `setup`, put each step where it belongs (`prepare`, `setup`, processes with
-health paths and pinned ports, a seed), and report a table of the dependencies and their sources.
+run in a sandbox: learn how the app runs in development from the repository's own files, ask the
+person which setup they want where there are several, give each dependency a source (a service, so
+each sandbox gets its own; the VM, with Docker for the dev setup's containers; the app's own
+development mode instead of an outside account), generate the app's secrets once in `setup`, put
+each step where it belongs (`prepare`, `setup`, processes with health paths and pinned ports, a
+seed), and report a table of the dependencies and their sources.
 `sbx recipe prompt <repository>` prints it, and the repository's page copies the same one (Write
 with your agent, beside Save); the agent writes `.sbx/`, checks it and saves it with the CLI. The
 prompt starts by getting that CLI where `sbx whoami` names nobody: it runs `sbx update`, or installs
@@ -1450,7 +1451,7 @@ send them to sbx's team as feedback (`sbx feedback`, below):
 ```
  sbx recipe prompt acme/web ── GET /api/repositories, /:id/recipe, /api/services/accounts
    └─ recipePromptOf (contract, repository/recipeGuide.ts): the steps (getting and signing in the
-      CLI, how the app runs, sources,
+      CLI, how the app runs, which setup the person wants, sources,
       where each step goes, check, save, report), the recipe sbx has now, and
       recipeGuideOf(accounts, app origin): how sbx builds and runs a recipe, each file's rules,
       every service with its options, outputs and whether the organization has an account
@@ -1475,6 +1476,11 @@ send them to sbx's team as feedback (`sbx feedback`, below):
   read from the contract's own definitions when it is printed.
 - Agents copy the example, so it shows the case sbx wants: a database from a service, never one
   started in the VM, and from a service the organization has an account for where it has one.
+- Where a repository can be set up in more than one way (several apps or profiles, Postgres or
+  SQLite, two services that fit one dependency), the agent asks the person once, before it writes
+  anything, with the options, what each costs them and the one it recommends. It asks only what
+  changes the recipe and isn't settled by the repository or the saved recipe, and a run with nobody
+  to answer takes its own recommendation and says so in the report.
 - Every sandbox waits for `setup` (at most `SETUP_TIMEOUT_MINUTES`, which the server and the prompt
   both read from the contract), so the prompt sends data that is slow to make and the same for
   every branch to what a service's resources are made from, and `setup` makes it only where it is
