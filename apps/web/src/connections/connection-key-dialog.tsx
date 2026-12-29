@@ -76,10 +76,7 @@ export function ConnectionKeyDialog(props: {
               </RadioGroup>
             </Field>
           )}
-          <fieldset
-            disabled={settings !== null && connecting.hasListedSettings}
-            className="contents"
-          >
+          <fieldset disabled={settings !== null && connecting.keyFirst} className="contents">
             <KeyFields
               key={provider?.id}
               keyParts={keyParts}

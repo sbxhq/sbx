@@ -11,8 +11,8 @@ import { useState } from "react";
 
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
-import { ServiceAccountForm } from "../services/service-account-form.tsx";
 import { useNow } from "../shared/use-now.ts";
+import { NeededServices } from "./needed-services.tsx";
 import { type SetupPartId, useSetupProgress } from "./use-setup-progress.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
@@ -27,7 +27,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
   const progress = useSetupProgress(props.repositoryId, true);
   const now = useNow(false);
   const [starting, setStarting] = useState(false);
-  const { repository, sandbox, missingService } = progress;
+  const { repository, sandbox, neededServices } = progress;
   const current = progress.parts.find((part) => !part.done)?.id;
   const sandboxRuns = progress.parts.some((part) => part.id === "sandbox" && part.done);
 
@@ -50,6 +50,9 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
   const [preview] = sandbox?.previews ?? [];
   const sandboxStatus = sandbox && sandboxStatusOf(sandbox, now);
 
+  let servicesBody = <Waiting message="Checking what your app needs." />;
+  if (!progress.loading && neededServices.length > 0)
+    servicesBody = <NeededServices neededServices={neededServices} />;
   const body: { [Part in SetupPartId]: ReactNode } = {
     "sign-in": (
       <Waiting message="Approve the sign-in when your agent opens the page.">
@@ -64,18 +67,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
       </Waiting>
     ),
     recipe: <Waiting message="Your agent is writing the recipe." />,
-    services: (missingService && (
-      <Needed
-        message={`Your app uses ${missingService.name}. Your agent waits until you connect it.`}
-      >
-        <ServiceAccountForm
-          service={missingService}
-          serviceAccount={null}
-          footer="inline"
-          onDone={() => undefined}
-        />
-      </Needed>
-    )) ?? <Waiting message="Checking what your app needs." />,
+    services: servicesBody,
     sandbox: (
       <Waiting message={(sandbox && sandboxStatus?.label) ?? "Your agent is starting it."}>
         {openSandbox}
@@ -188,15 +180,5 @@ function Waiting(props: { message: string; children?: ReactNode }) {
       </Text>
       {props.children}
     </div>
-  );
-}
-
-/** A step only the person can do; the agent waits for it. */
-function Needed(props: { message: string; children: ReactNode }) {
-  return (
-    <Alert role="status">
-      <AlertTitle>{props.message}</AlertTitle>
-      <div className="pt-3">{props.children}</div>
-    </Alert>
   );
 }

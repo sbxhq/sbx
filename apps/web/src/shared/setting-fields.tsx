@@ -2,6 +2,7 @@ import type { AccountSettingDefinition, AccountSettings, SettingChoice } from "@
 import { Field, FieldError, FieldLabel } from "@sbx/ui/components/field";
 import { Input } from "@sbx/ui/components/input";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useId } from "react";
 
 import { SettingSelect } from "./setting-select.tsx";
 
@@ -70,6 +71,7 @@ function SettingField(props: {
   onChange: (value: string) => void;
 }) {
   const { definition, settings } = props;
+  const id = useId();
   const waitingFor = definition.dependsOn;
   const ready = waitingFor === undefined || (settings[waitingFor] ?? "") !== "";
   const listed = useQuery({
@@ -79,7 +81,6 @@ function SettingField(props: {
   let placeholder = "Pick one";
   if (listed.isFetching) placeholder = "Loading";
   if (!ready) placeholder = "Pick the one above first";
-  const id = `setting-${definition.name}`;
   if (definition.choices === "entered") {
     return (
       <Field>

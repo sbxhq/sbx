@@ -3,6 +3,8 @@ import {
   type AccountSettings,
   keyOfParts,
   keyPartsComplete,
+  KeyStatuses,
+  readsKeyFirst,
   type ServiceAccountDetails,
   type ServiceDetails,
 } from "@sbx/contract";
@@ -39,16 +41,19 @@ export function ServiceAccountForm(props: {
   const { service, serviceAccount } = props;
   const queryClient = useQueryClient();
   const [keyParts, setKeyParts] = useState<ReadonlyArray<string>>(service.keyParts.map(() => ""));
-  // Settings picked from what the key reaches come after it is checked; the others show at once.
-  const hasListedSettings = service.accountSettings.some(({ choices }) => choices === "listed");
+  // Settings that come from the key show after it is checked; the others show at once.
+  const keyFirst = readsKeyFirst(service.accountSettings);
   const [settings, setSettings] = useState<AccountSettings | null>(() => {
     if (serviceAccount !== null || service.accountSettings.length === 0) return null;
-    if (hasListedSettings) return null;
+    if (keyFirst) return null;
     return {};
   });
   const [error, setError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(serviceAccount === null);
   const [works, setWorks] = useState(false);
+  // A saved key that isn't known to work is checked again, unless it is replaced.
+  const checksSavedKey =
+    !replacing && serviceAccount !== null && serviceAccount.keyStatus !== KeyStatuses.Accepted;
   const key = Redacted.make(keyOfParts(keyParts));
   const needsSettings = serviceAccount === null && service.accountSettings.length > 0;
   const settingsComplete =
@@ -81,8 +86,20 @@ export function ServiceAccountForm(props: {
     await queryClient.invalidateQueries({ queryKey: serviceAccountsQuery.queryKey });
     props.onDone();
   };
+  const checkSavedKey = async (savedServiceAccountDetails: ServiceAccountDetails) => {
+    const { keyStatus } = await runApi((client) =>
+      client.service.checkAccount({ params: { serviceAccountId: savedServiceAccountDetails.id } }),
+    );
+    await queryClient.invalidateQueries({ queryKey: serviceAccountsQuery.queryKey });
+    if (keyStatus !== KeyStatuses.Accepted) throw new Error(`${service.name} refused the key.`);
+    props.onDone();
+  };
   const submit = async () => {
     setError(null);
+    if (serviceAccount !== null && checksSavedKey) {
+      await checkSavedKey(serviceAccount);
+      return;
+    }
     if (!replacing) {
       props.onDone();
       return;
@@ -115,21 +132,23 @@ export function ServiceAccountForm(props: {
     captureAnalyticsEvent("service connected", { service: service.id });
     await finish();
   };
-  let action = `Connect ${service.name}`;
+  // Inline, the row above the form already names the service.
+  let action = "Connect";
+  if (props.footer === "dialog") action = `Connect ${service.name}`;
   if (serviceAccount !== null) action = "Save";
   // Before the settings are picked, the main button reads what the key reaches, which tests it too.
   const checksKey = needsSettings && settings === null;
-  if (checksKey) action = "Check key";
+  if (checksKey || checksSavedKey) action = "Check key";
   let keyLabel = "Key";
   if (service.keyParts.length === 1) keyLabel = service.keyParts[0] ?? keyLabel;
   let keyError: string | null = null;
-  if (settings === null) keyError = error;
+  if (settings === null && replacing) keyError = error;
   const test = replacing && !checksKey && (
     <BusyButton
       type="button"
       variant="outline"
       className="sm:mr-auto"
-      disabled={!keyPartsComplete(keyParts) || (testSettings === null && !hasListedSettings)}
+      disabled={!keyPartsComplete(keyParts) || (testSettings === null && !keyFirst)}
       onAction={testKey}
       onError={(failure) => setError(errorMessage(failure))}
     >
@@ -154,16 +173,14 @@ export function ServiceAccountForm(props: {
           onReplace={() => setReplacing(true)}
         />
       )}
-      <fieldset
-        disabled={settings !== null && hasListedSettings}
-        hidden={!replacing}
-        className="contents"
-      >
+      <fieldset hidden={!replacing} className="contents">
         <KeyFields
           keyParts={service.keyParts}
           values={keyParts}
           onChange={(values) => {
             setKeyParts(values);
+            // What was read from the last key doesn't hold for another.
+            if (keyFirst) setSettings(null);
             setError(null);
             setWorks(false);
           }}
@@ -197,7 +214,7 @@ export function ServiceAccountForm(props: {
           }}
         />
       )}
-      {settings !== null && <FieldError>{error}</FieldError>}
+      {(settings !== null || !replacing) && <FieldError>{error}</FieldError>}
       {props.footer === "dialog" && (
         <DialogFooter>
           {test}

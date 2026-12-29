@@ -2183,6 +2183,10 @@ parked resources can't be removed.
     the settings; a "listed" setting is a picker loaded with the key (Neon's projects), a "fixed" one
     a picker of its choices (a region, with Other for a URL); Save checks with the service and shows
     a refusal on the field it is about.
+  - A setting the key reveals comes after Check key, filled in: every "listed" one, and a "fixed" one
+    marked `detected` (Tinybird's region).
+- **Get started and the setup guide** (`src/onboarding/needed-services.tsx`) list every service the
+  recipe names at once, once each; a row opens in place to the same form.
 - **A sandbox's resources** (in its row's menu, a sheet like its history): each resource's name, service,
   status (making, ready, failed, detached, deleting), its outputs that aren't secret and its error;
   Delete (detached ones first, with what it costs to keep them), Reset (confirm: the data in it goes).

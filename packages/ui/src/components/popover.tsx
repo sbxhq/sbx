@@ -18,8 +18,9 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 const GROW_FROM_CORNER =
   "p-4 shadow-lg ring-0 inset-ring inset-ring-foreground/10 [clip-path:inset(-1.5rem_round_calc(var(--radius-lg)+1.5rem))] [transition:clip-path_320ms_var(--ease-out),opacity_120ms_linear] data-starting-style:[clip-path:inset(calc(100%-2.75rem)_0_0_calc(100%-2.75rem)_round_1.375rem)] data-starting-style:opacity-0 data-ending-style:[clip-path:inset(calc(100%-2.75rem)_0_0_calc(100%-2.75rem)_round_1.375rem)] data-ending-style:opacity-0 data-ending-style:[transition:clip-path_200ms_var(--ease-out),opacity_80ms_linear_100ms] motion-reduce:[clip-path:none] motion-reduce:[transition:opacity_150ms_linear]";
 
+// Scrolls once its content outgrows the space beside its trigger.
 const ZOOM =
-  "origin-(--transform-origin) duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+  "max-h-(--available-height) overflow-y-auto origin-(--transform-origin) duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 
 const popoverSizes = {
   default: "w-72",

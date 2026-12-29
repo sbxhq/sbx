@@ -55,17 +55,23 @@ export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => 
   const apiKeys = useQuery({ ...apiKeysQuery, refetchInterval });
   const services = useServices();
 
-  // Until the saved recipe and the services are read, the services part is unknown, not done.
-  const servicesKnown = recipeSaved && recipe.isSuccess && services.isSuccess;
+  // Until the saved recipe, the services and their accounts are read, the services part is unknown,
+  // not done. Once read it stays known through a failed poll, which would close a key half typed.
+  const servicesKnown =
+    recipeSaved &&
+    recipe.data !== undefined &&
+    services.data !== undefined &&
+    serviceAccounts.data !== undefined;
   let named: ReturnType<typeof recipeServiceLocations> = [];
   if (recipeSaved) named = recipeServiceLocations(recipe.data?.sbxYaml ?? "");
-  const missing = named.flatMap(({ serviceId }) => {
-    const accepted = serviceAccounts.data?.some(
-      (account) => account.serviceId === serviceId && account.keyStatus === KeyStatuses.Accepted,
-    );
-    if (accepted === true) return [];
-    return services.data?.filter((service) => service.id === serviceId) ?? [];
-  });
+  // Two resources of one service share its account, so each service is connected once.
+  const neededServices = (services.data ?? [])
+    .filter((service) => named.some(({ serviceId }) => serviceId === service.id))
+    .map((service) => ({
+      service,
+      serviceAccount:
+        serviceAccounts.data?.find((account) => account.serviceId === service.id) ?? null,
+    }));
   const serviceName = (serviceId: string) =>
     services.data?.find((service) => service.id === serviceId)?.name ?? serviceId;
   const [newest] = own.toSorted(
@@ -74,8 +80,11 @@ export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => 
   const sandbox = running ?? newest;
 
   const signedIn = (apiKeys.data?.apiKeys.length ?? 0) > 0;
-  const servicesDone = servicesKnown && missing.length === 0;
-  const [firstMissing] = missing;
+  const servicesDone =
+    servicesKnown &&
+    neededServices.every(
+      ({ serviceAccount }) => serviceAccount?.keyStatus === KeyStatuses.Accepted,
+    );
   let servicesDetail = "None needed";
   if (named.length > 0) {
     servicesDetail = named.map(({ serviceId }) => serviceName(serviceId)).join(", ");
@@ -92,7 +101,7 @@ export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => 
     recipeSaved,
     parts,
     done: parts.filter((part) => part.done).length,
-    missingService: firstMissing,
+    neededServices,
     sandbox,
     signedIn,
     signInKnown: apiKeys.isSuccess,

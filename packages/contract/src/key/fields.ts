@@ -70,7 +70,13 @@ export const AccountSettingDefinition = Schema.Struct({
   fixed: Schema.optionalKey(Schema.Array(SettingChoice)),
   /** A fixed setting that also takes an https URL of the person's own (a region not listed). */
   otherUrl: Schema.optionalKey(Schema.Boolean),
+  /** A fixed setting the key reveals (the region a token works in). */
+  detected: Schema.optionalKey(Schema.Boolean),
   /** A listed setting whose choices need this setting chosen first. */
   dependsOn: Schema.optionalKey(Schema.String),
 });
 export type AccountSettingDefinition = typeof AccountSettingDefinition.Type;
+
+/** Whether any setting comes from the key, so the key is read before the settings are picked. */
+export const readsKeyFirst = (definitions: ReadonlyArray<AccountSettingDefinition>) =>
+  definitions.some(({ choices, detected }) => choices === "listed" || detected === true);

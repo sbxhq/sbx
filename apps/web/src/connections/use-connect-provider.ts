@@ -4,6 +4,7 @@ import {
   keyOfParts,
   keyPartsComplete,
   type ProviderDetails,
+  readsKeyFirst,
   WebhookSetups,
 } from "@sbx/contract";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,10 +36,10 @@ export const useConnectProvider = (providers: ReadonlyArray<ProviderDetails>) =>
   const keyComplete = keyPartsComplete(keyParts.map((_, index) => values[index] ?? ""));
   const key = Redacted.make(keyOfParts(values));
   const needsSettings = definitions.length > 0;
-  // Settings picked from what the key reaches come after it is read; the others show at once.
-  const hasListedSettings = definitions.some(({ choices }) => choices === "listed");
+  // Settings that come from the key show after it is read; the others show at once.
+  const keyFirst = readsKeyFirst(definitions);
   let initialSettings: AccountSettings | null = null;
-  if (needsSettings && !hasListedSettings) initialSettings = {};
+  if (needsSettings && !keyFirst) initialSettings = {};
   const settings = pickedSettings ?? initialSettings;
   const settingsComplete =
     settings !== null &&
@@ -130,9 +131,9 @@ export const useConnectProvider = (providers: ReadonlyArray<ProviderDetails>) =>
     definitions,
     values,
     settings,
-    hasListedSettings,
+    keyFirst,
     checksKey,
-    testable: keyComplete && (!needsSettings || settingsComplete || hasListedSettings),
+    testable: keyComplete && (!needsSettings || settingsComplete || keyFirst),
     error,
     works,
     keyComplete,

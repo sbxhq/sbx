@@ -1,8 +1,9 @@
-import { servicesGuideOf } from "@sbx/contract";
-import { Command } from "effect/cli";
+import { KeyStatuses, ServiceId, servicesGuideOf } from "@sbx/contract";
+import { Argument, Command } from "effect/cli";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 
+import { RequestRefused } from "../errors.ts";
 import { SbxClient } from "../SbxClient.ts";
 
 const listCommand = Command.make(
@@ -30,9 +31,36 @@ const listCommand = Command.make(
   Command.provide(SbxClient.layer),
 );
 
+const checkCommand = Command.make(
+  "check",
+  {
+    service: Argument.Literals("service", ServiceId.literals).pipe(
+      Argument.withDescription("The service, as a recipe names it"),
+    ),
+  },
+  Effect.fn("service check")(function* ({ service }) {
+    const sbx = yield* SbxClient;
+    const serviceAccounts = yield* sbx.call(sbx.client.service.accounts());
+    const serviceAccount = serviceAccounts.find(({ serviceId }) => serviceId === service);
+    if (serviceAccount === undefined) {
+      return yield* new RequestRefused({ reason: `${service} isn't connected.` });
+    }
+    const { keyStatus, serviceName } = yield* sbx.call(
+      sbx.client.service.checkAccount({ params: { serviceAccountId: serviceAccount.id } }),
+    );
+    if (keyStatus !== KeyStatuses.Accepted) {
+      return yield* new RequestRefused({ reason: `${serviceName} refused the key.` });
+    }
+    yield* Console.log(`${serviceName} accepts the key.`);
+  }),
+).pipe(
+  Command.withDescription("Check a connected service's saved key again"),
+  Command.provide(SbxClient.layer),
+);
+
 export const serviceCommand = Command.make("service").pipe(
   Command.withDescription(
     "The services sbx makes a resource in for each sandbox, such as a database branch",
   ),
-  Command.withSubcommands([listCommand]),
+  Command.withSubcommands([listCommand, checkCommand]),
 );
