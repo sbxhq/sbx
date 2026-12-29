@@ -26,13 +26,13 @@ const RELEASE_IDLE_SECONDS = 30 * 60;
 export const CursorRunner: AgentRunner = {
   name: "Cursor",
   keyLabel: "Service account key",
-  keyHelp:
-    "In Cursor's dashboard, go to Settings → API Keys → Service Accounts, add a service account that can run Cloud Agents, and copy its key. It's shown once. Pools need Cursor's Enterprise plan.",
   keyUrl: "https://cursor.com/dashboard",
   keyRefusal: () => undefined,
   sessionTypeLabel: "Repositories",
   sessionTypeHelp: `Start a Cloud Agent in Cursor on one of these repositories, on the ${CURSOR_POOL} pool.`,
   keyStep: "Add a service account and copy its key",
+  keyNote:
+    "Enterprise only. Under Settings → API Keys → Service Accounts, one that can run Cloud Agents.",
   sessionTypeStep: null,
   sessionTypeOf: fullNameOf,
   installCommands: [

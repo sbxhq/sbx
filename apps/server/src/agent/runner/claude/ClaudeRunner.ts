@@ -44,8 +44,6 @@ const payloadOf = (key: string) => {
 export const ClaudeRunner: AgentRunner = {
   name: "Claude",
   keyLabel: "Environment key",
-  keyHelp:
-    "In claude.ai, go to Admin settings → Cloud environments, add a self-hosted environment, and copy its key. It's shown once.",
   keyUrl: "https://claude.ai/admin-settings/cloud-environments",
   keyRefusal: (key) => {
     if (Option.isSome(decodeEnvironmentKeyPayload(payloadOf(Redacted.value(key)))))
@@ -55,7 +53,9 @@ export const ClaudeRunner: AgentRunner = {
   sessionTypeLabel: "Repositories",
   sessionTypeHelp:
     "Start a session in Claude on one of these repositories, in the sbx environment.",
-  keyStep: "Add a self-hosted environment and copy its key",
+  keyStep: "Add an environment named sbx and copy its key",
+  keyNote:
+    "Owners on Team or Enterprise only. Turn on Allow self-hosted environments, then select New.",
   sessionTypeStep: null,
   sessionTypeOf: fullNameOf,
   installCommands: [

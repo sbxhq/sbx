@@ -2,16 +2,18 @@ import type { AgentSessionType, AgentVendorDetails } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
 import { StepMarker } from "@sbx/ui/components/step-marker";
 import { Tray, TrayRow, TrayRowText, TrayRowTitle } from "@sbx/ui/components/tray";
+import { Text } from "@sbx/ui/components/text";
 import { ArrowUpRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CopyButton } from "../shared/copy-button.tsx";
 import { KeyFields } from "../shared/key-fields.tsx";
+import { codingAgentsGuideUrl } from "./coding-agents-guide-url.ts";
 
 /**
  * Connecting a coding agent, in the order the vendor's page asks for it: make the key, add sbx's
- * session types in the same place, then paste the key here. A vendor that names the repository
- * itself has no session types, so its middle step is left out.
+ * session types in the same place, then paste the key here. A vendor that names the repository itself
+ * has no session types, so that step is left out.
  */
 export function AgentSetupSteps(props: {
   vendor: AgentVendorDetails;
@@ -28,7 +30,7 @@ export function AgentSetupSteps(props: {
   return (
     <ol className="grid gap-5">
       <Numbered number={1}>
-        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {vendor.keyStep}
           <Button
             type="button"
@@ -40,7 +42,18 @@ export function AgentSetupSteps(props: {
             Open {vendor.name}
             <ArrowUpRightIcon data-icon="inline-end" />
           </Button>
-        </span>
+        </div>
+        <Text render={<p />} className="mt-1 text-pretty">
+          {vendor.keyNote}{" "}
+          <a
+            href={codingAgentsGuideUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="ix-link whitespace-nowrap"
+          >
+            Read the docs
+          </a>
+        </Text>
       </Numbered>
       {sessionTypes.length > 0 && (
         <Numbered number={2}>

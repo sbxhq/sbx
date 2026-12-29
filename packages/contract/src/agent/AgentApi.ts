@@ -29,7 +29,7 @@ export const AgentVendorDetails = Schema.Struct({
   name: Schema.String,
   /** What the vendor calls the key a person pastes into sbx. */
   keyLabel: Schema.String,
-  /** Where at the vendor a person makes that key, in a sentence, and the page that does it. */
+  /** How a person makes that key at the vendor, as the CLI prints it, and the page that does it. */
   keyHelp: Schema.String,
   keyUrl: Schema.String,
   /** What the vendor calls the types a person picks a session's machine by. */
@@ -39,10 +39,12 @@ export const AgentVendorDetails = Schema.Struct({
   /** Whose its account is: one member's, or the organization's, which only admins add or remove. */
   owner: AgentAccountOwner,
   /**
-   * The onboarding's short steps at the vendor: making the key, then adding a session type to it;
-   * none for a vendor that names the repository itself, where nothing is added.
+   * The web app's steps: making the key, with a note on what the step leaves out, if anything;
+   * adding a session type to it, null for a vendor that names the repository itself, where nothing
+   * is added.
    */
   keyStep: Schema.String,
+  keyNote: Schema.NullOr(Schema.String),
   sessionTypeStep: Schema.NullOr(Schema.String),
   /** One per repository of the organization, so a person can add them before connecting. */
   sessionTypes: Schema.Array(AgentSessionType),

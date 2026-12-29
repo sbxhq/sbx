@@ -1529,8 +1529,8 @@ uses, and each form sits inline on the page.
                                 a missing one opens its account form inline
                     Sandbox     a sandbox of this repository is ready; a failed one says why, to
                                 copy for the agent
-   Coding agents  optional: an agent account, and the session type to add at the vendor
-                  (AgentVendorDetails.sessionTypes, one per repository)
+   Coding agents  optional: an agent account: its key (AgentVendorDetails.keyStep, keyNote), and
+                  the session type to add at the vendor (sessionTypes, one per repository)
 
  every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
    a progress ring, and a popover with the same four rows (SetupStatus)

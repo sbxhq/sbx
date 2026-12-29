@@ -37,6 +37,7 @@ import { accountUserOf } from "./accountUserOf.ts";
 import { AgentLink } from "./AgentLink.ts";
 import { dispatchKeyOf } from "./dispatchKeyOf.ts";
 import { AgentControllerSync, AgentControllerSyncJob, agentControllerQueueOf } from "./messages.ts";
+import type { AgentRunner } from "./runner/AgentRunner.ts";
 import { agentRunnerOf } from "./runner/agentRunnerOf.ts";
 import { agentAccounts } from "./schema.ts";
 
@@ -66,6 +67,12 @@ const keyStatusOf = (controllerReport: ControllerReport) => {
     case ControllerStates.Failing:
       return { keyStatus: KeyStatuses.Unchecked, controllerProblem: controllerReport.reason };
   }
+};
+
+/** How to make the vendor's key, as sentences for the terminal. */
+const keyHelpOf = (agentRunner: AgentRunner) => {
+  if (agentRunner.keyNote === null) return `${agentRunner.keyStep}.`;
+  return `${agentRunner.keyStep}. ${agentRunner.keyNote}`;
 };
 
 /** Its vendor's name, and the session types of the organization's repositories. */
@@ -120,12 +127,13 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
             id: vendorId,
             name: runner.name,
             keyLabel: runner.keyLabel,
-            keyHelp: runner.keyHelp,
+            keyHelp: keyHelpOf(runner),
             keyUrl: runner.keyUrl,
             sessionTypeLabel: runner.sessionTypeLabel,
             sessionTypeHelp: runner.sessionTypeHelp,
             owner: AGENT_ACCOUNT_OWNERS[vendorId],
             keyStep: runner.keyStep,
+            keyNote: runner.keyNote,
             sessionTypeStep: runner.sessionTypeStep,
             sessionTypes,
           };

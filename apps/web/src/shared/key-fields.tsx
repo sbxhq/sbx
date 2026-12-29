@@ -11,7 +11,7 @@ import { RevealToggle } from "./reveal-toggle.tsx";
 /**
  * An input per part of a key, most keys have one, and one line under them: the hint, the children,
  * or in its place why the key was refused or that a test found it works, so neither moves the
- * dialog.
+ * dialog. With no hint and no test, the line shows only for an error.
  */
 export function KeyFields(props: {
   keyParts: ReadonlyArray<string>;
@@ -25,6 +25,9 @@ export function KeyFields(props: {
   const id = useId();
   const lineId = `${id}-line`;
   const invalid = props.error !== null;
+  const hasHint = props.children !== undefined || props.works !== undefined;
+  let describedBy: string | undefined;
+  if (invalid || hasHint) describedBy = lineId;
   return (
     <div className="grid gap-3">
       {props.keyParts.map((label, index) => {
@@ -35,7 +38,7 @@ export function KeyFields(props: {
           ...IGNORED_BY_PASSWORD_MANAGERS,
           autoFocus: index === 0,
           "aria-invalid": invalid,
-          "aria-describedby": lineId,
+          "aria-describedby": describedBy,
           value: props.values[index] ?? "",
           onChange: (event: { target: { value: string } }) =>
             props.onChange(
@@ -54,7 +57,7 @@ export function KeyFields(props: {
         );
       })}
       {invalid && <FieldError id={lineId}>{props.error}</FieldError>}
-      {!invalid && (
+      {!invalid && hasHint && (
         <FieldDescription id={lineId} aria-live="polite" className="min-h-5">
           {props.works === true && (
             <span className="inline-flex items-center gap-1 text-success">

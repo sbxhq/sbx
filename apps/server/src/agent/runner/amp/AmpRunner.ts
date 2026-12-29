@@ -49,8 +49,6 @@ const ORB_CHECKOUT = `${SANDBOX_HOME}/workspace/repo`;
 export const AmpRunner: AgentRunner = {
   name: "Amp",
   keyLabel: "Orb provider token",
-  keyHelp:
-    "In Amp, open Settings → Orbs, add a provider, and copy its token. Amp shows it only once.",
   keyUrl: "https://ampcode.com/settings/orbs",
   keyRefusal: (key) => {
     // Amp's provider tokens start `aop_`; its access tokens and API keys don't run a provider.
@@ -61,6 +59,7 @@ export const AmpRunner: AgentRunner = {
   sessionTypeHelp:
     "In Amp, edit the provider under Settings → Orbs: turn Repository Setup off, and add these as its orb types. A thread on one gets a sandbox of that repository.",
   keyStep: "Add an orb provider and copy its token",
+  keyNote: null,
   sessionTypeStep: "Turn off Repository Setup and add these orb types",
   sessionTypeOf: ({ owner, name }) => `${owner}-${name}`,
   installCommands: [

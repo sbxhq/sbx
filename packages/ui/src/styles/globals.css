@@ -17,6 +17,17 @@
   line-gap-override: 0%;
 }
 
+/* Fontsource's Inter leaves out the arrow, and a system font's sits below the middle of the text.
+   This is Inter 4.1's own arrow alone, the one drawn to center on capitals. */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./inter-arrow.woff2?no-inline") format("woff2-variations");
+  unicode-range: U+2192;
+}
+
 @custom-variant dark (&:is(.dark *));
 @source "../../../../apps/web/src/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";

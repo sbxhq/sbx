@@ -15,7 +15,6 @@ type RunnerLaunch = {
 export type AgentRunner = {
   readonly name: string;
   readonly keyLabel: string;
-  readonly keyHelp: string;
   readonly keyUrl: string;
   /**
    * Why a pasted key can't be the vendor's, as a sentence; undefined when it may be. The vendor
@@ -25,10 +24,13 @@ export type AgentRunner = {
   readonly sessionTypeLabel: string;
   readonly sessionTypeHelp: string;
   /**
-   * The onboarding's short steps at the vendor: making the key, then adding a session type to it;
-   * null when the vendor names the repository itself and nothing is added.
+   * The steps the web app shows, each a few words with no period: making the key; and adding a
+   * session type to it, null when the vendor names the repository itself and nothing is added.
+   * `keyNote` says only what the key's step and the page `keyUrl` opens
+   * leave out: the plan or role it takes, and where to look.
    */
   readonly keyStep: string;
+  readonly keyNote: string | null;
   readonly sessionTypeStep: string | null;
   /** The session type that names a repository, which a person adds at the vendor. */
   readonly sessionTypeOf: (repository: { readonly owner: string; readonly name: string }) => string;

@@ -32,14 +32,13 @@ const releaseOf = (runnerVersion: string | null) => {
 export const DevinRunner: AgentRunner = {
   name: "Devin",
   keyLabel: "Service user token",
-  keyHelp:
-    "In Devin, open Settings → Devin API → Service users, add a service user whose role has Outposts write, and copy its token. It's shown once.",
   keyUrl: "https://app.devin.ai/settings",
   keyRefusal: () => undefined,
   sessionTypeLabel: "Outposts",
   sessionTypeHelp:
     "In Devin, add a Linux outpost with each of these names under Settings → Environment → Outposts. A session on one gets a sandbox of that repository.",
-  keyStep: "Add a service user with Outposts write and copy its token",
+  keyStep: "Add a service user and copy its token",
+  keyNote: "Under Settings → Devin API → Service users, with Outposts write.",
   sessionTypeStep: "Add a Linux outpost with each of these names",
   sessionTypeOf: ({ owner, name }) => `${owner}-${name}`,
   installCommands: [
