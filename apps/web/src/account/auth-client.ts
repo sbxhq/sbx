@@ -6,11 +6,14 @@ export const authClient = createAuthClient({ plugins: [organizationClient()] });
 
 export class AuthError extends Error {
   readonly code: string | undefined;
+  /** The answer's HTTP status; none when the server answered without data. */
+  readonly status: number | undefined;
 
-  constructor(code: string | undefined, message: string) {
+  constructor(code: string | undefined, message: string, status?: number) {
     super(message);
     this.name = "AuthError";
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -21,6 +24,7 @@ type AuthResult<A> =
       readonly error: {
         readonly code?: string | undefined;
         readonly message?: string | undefined;
+        readonly status: number;
         readonly statusText: string;
       };
     };
@@ -31,6 +35,7 @@ export const authCall = async <A>(call: Promise<AuthResult<A>>): Promise<NonNull
     throw new AuthError(
       authResponse.error.code,
       authResponse.error.message ?? authResponse.error.statusText,
+      authResponse.error.status,
     );
   }
   if (authResponse.data === null || authResponse.data === undefined) {

@@ -1514,7 +1514,8 @@ uses, and each form sits inline on the page.
                   └─ localStorage "sbx-setup": { repositoryId, dismissed }
    Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs, and
                   after that while its rows show (every minute behind the guide's ring)
-                    Sign in     an API key exists (the agent's `sbx login`, approved on /device)
+                    Sign in     an API key exists (the agent's `sbx login`, approved on the page it
+                                opens, or with its code typed in this row)
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
@@ -3786,6 +3787,9 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
                                      last; a revoked key ──▶ 401
 ```
 
+- A code the person types, on `/device` or in the setup's Sign in row, is approved by the button
+  under it (`DeviceCodeForm`): copying it from their own terminal is the check. A link with the code
+  in it always asks for Approve or Deny, since someone else may have sent it.
 - `SBX_URL` and `SBX_API_KEY` take the config file's place, for agents and CI; `sbx logout` then
   refuses, since the key isn't the CLI's to delete.
 - A key acts in the organization its person used last in the web app (a key's session has no
@@ -4122,6 +4126,7 @@ apps/server/src/auth/Auth.ts      the device authorization and bearer plugins; t
                                   get a table, exempt from organization_id like sessions
 apps/web/src/routes/device.tsx    /device: a code typed in, or the one in the link
 apps/web/src/account/enter-device-code.tsx, approve-device.tsx   approving a CLI's sign-in
+apps/web/src/account/device-code-form.tsx                        a typed code, there and in the setup
 apps/web/src/account/api-keys.tsx                                the API keys in Settings → Account
 apps/web/src/sandboxes/connect-dialog.tsx                Connect
 ```

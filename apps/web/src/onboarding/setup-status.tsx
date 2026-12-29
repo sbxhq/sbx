@@ -10,6 +10,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import { DeviceCodeForm } from "../account/device-code-form.tsx";
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
 import { CopyButton } from "../shared/copy-button.tsx";
@@ -56,18 +57,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
   if (!progress.loading && neededServices.length > 0)
     servicesBody = <NeededServices neededServices={neededServices} />;
   const body: { [Part in SetupPartId]: ReactNode } = {
-    "sign-in": (
-      <Waiting message="Approve the sign-in when your agent opens the page.">
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link to="/device" onClick={props.onLeave} />}
-        >
-          Enter code
-        </Button>
-      </Waiting>
-    ),
+    "sign-in": <SignInCli />,
     recipe: <Waiting message="Your agent is writing the recipe." />,
     services: servicesBody,
     sandbox: (
@@ -168,6 +158,18 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
           repositoryId={repository.id}
         />
       )}
+    </div>
+  );
+}
+
+/** The agent's `sbx login`, approved here with the code it shows; the part is done once its key exists. */
+function SignInCli() {
+  const [approved, setApproved] = useState(false);
+  if (approved) return <Waiting message="Approved. Your agent is signing in." />;
+  return (
+    <div className="grid gap-3">
+      <Waiting message="Enter the code your agent shows." />
+      <DeviceCodeForm inline onApproved={() => setApproved(true)} />
     </div>
   );
 }

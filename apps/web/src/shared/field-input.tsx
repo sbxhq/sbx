@@ -25,7 +25,7 @@ export function FieldInput({
   if (props.autoComplete === undefined || props.autoComplete === "off") {
     passwordManagers = IGNORED_BY_PASSWORD_MANAGERS;
   }
-  const lineId = `${field.name}-line`;
+  const lineId = `${props.id ?? field.name}-line`;
   const invalid = !field.state.meta.isValid;
   let describedBy: string | undefined;
   if (invalid || hint !== undefined) describedBy = lineId;
