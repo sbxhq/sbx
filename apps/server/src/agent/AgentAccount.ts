@@ -279,6 +279,14 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
           ),
         );
 
+      const organizationsWithAccounts = database
+        .selectDistinct({ organizationId: agentAccounts.organizationId })
+        .from(agentAccounts)
+        .pipe(
+          Effect.orDie,
+          Effect.map((holders) => holders.map(({ organizationId }) => organizationId)),
+        );
+
       // A member can leave between discovery and launch, or while a controller still has its dispatch key.
       const activeAccount = Effect.fn("AgentAccount.activeAccount")(function* (
         agentAccountId: AgentAccountId,
@@ -296,8 +304,8 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
           .pipe(Effect.orDie);
         if (!account)
           return yield* new AgentAccountNotFound({ message: "This account is no longer active." });
-        // A controller stops, and its jobs are refused, once the organization drops to a plan
-        // without coding agents; the account stays, and works again on a bigger plan.
+        // A controller stops, and its jobs are refused, as soon as the organization drops to a plan
+        // without coding agents; `PlanCleanup` then removes the account.
         if (!(yield* runsAgents(account.organizationId)))
           return yield* new AgentAccountNotFound({
             message:
@@ -436,6 +444,7 @@ export class AgentAccount extends Context.Service<AgentAccount>()(
         remove,
         removeAccountsOf,
         accountsToRun,
+        organizationsWithAccounts,
         activeAccount,
         sessionTypesOf,
         reconcileControllers,

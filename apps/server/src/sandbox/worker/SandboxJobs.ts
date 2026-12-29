@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { BillingPlan } from "../../billing/BillingPlan.ts";
 import { Connection } from "../../connection/Connection.ts";
 import { Database } from "../../database/Database.ts";
 import { Outbox } from "../../outbox/Outbox.ts";
@@ -71,6 +72,7 @@ export class SandboxJobs extends Context.Service<SandboxJobs>()(
       const database = yield* Database;
       const connection = yield* Connection;
       const sandboxStore = yield* SandboxStore;
+      const billingPlan = yield* BillingPlan;
       const outbox = yield* Outbox;
 
       /**
@@ -322,11 +324,47 @@ export class SandboxJobs extends Context.Service<SandboxJobs>()(
         });
       });
 
+      /**
+       * Pauses what the organization's plan no longer runs: every sandbox of an agent session or a
+       * pull request on a plan without them, and the least recently used ones past its running limit. One still
+       * starting can't pause, so the job fails and its retry pauses it.
+       */
+      const pausePastPlan = Effect.fn("SandboxJobs.pausePastPlan")(function* (
+        organizationId: OrganizationId,
+      ) {
+        const { limits } = yield* billingPlan.planOf(organizationId);
+        const runningSandboxes = yield* sandboxStore.runningSandboxesOf(organizationId);
+        const allowed = runningSandboxes.filter(
+          ({ runsAgent, ofPullRequest }) =>
+            (limits.codingAgents || !runsAgent) && (limits.pullRequestSandboxes || !ofPullRequest),
+        );
+        const kept = new Set(allowed.slice(0, limits.runningSandboxes).map(({ id }) => id));
+        const pastPlan = runningSandboxes.filter(({ id }) => !kept.has(id));
+        yield* Effect.forEach(
+          pastPlan.filter(({ state }) => state === SandboxStates.Running),
+          ({ id, revision }) =>
+            sandboxStore
+              .applyAction({
+                sandboxId: id,
+                action: "pause",
+                actor: Actor.Job(),
+                atRevision: revision,
+              })
+              .pipe(Effect.catchTag("SandboxNotFound", () => Effect.void)),
+          { discard: true },
+        );
+        if (pastPlan.every(({ state }) => state === SandboxStates.Running)) return;
+        return yield* Effect.die(
+          new Error("A sandbox past the organization's plan is still starting."),
+        );
+      }, Effect.orDie);
+
       return {
         anyUnusedSandboxes: sandboxStore.anyUnusedPastTtl,
         reconcile,
         destroySandboxLeaks,
         pauseUnusedSandboxes,
+        pausePastPlan,
       };
     }),
   },
@@ -335,6 +373,7 @@ export class SandboxJobs extends Context.Service<SandboxJobs>()(
 
   static readonly layer = this.layerNoDeps.pipe(
     Layer.provide(SandboxStore.layer),
+    Layer.provide(BillingPlan.layer),
     Layer.provide(Database.layer),
     Layer.provide(Connection.layer),
     Layer.provide(Outbox.layer),

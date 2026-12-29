@@ -224,6 +224,17 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
       );
     });
 
+    /** Whether Polar still retries a declined card: the customer's state lists no such subscription. */
+    const retriesPayment = (organizationId: OrganizationId) =>
+      PolarSdk.subscriptionsList({
+        external_customer_id: organizationId,
+        status: "past_due",
+        limit: 1,
+      }).pipe(
+        Effect.map((pastDueSubscriptions) => pastDueSubscriptions.items.length > 0),
+        asPolarCall("retriesPayment"),
+      );
+
     const subscribedOrganizations = PolarSdk.customersList.items({ active: true, limit: 100 }).pipe(
       Stream.runCollect,
       asPolarCall("subscribedOrganizations"),
@@ -312,6 +323,7 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
       catalog,
       deleteCustomer,
       customerState,
+      retriesPayment,
       subscribedOrganizations,
       createCheckout,
       startTrial,

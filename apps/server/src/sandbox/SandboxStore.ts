@@ -32,7 +32,7 @@ import {
   RoleNotAllowed,
   roleRefusalOf,
 } from "@sbx/contract";
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -400,6 +400,54 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
           .pipe(Effect.orDie);
         return counted?.running ?? 0;
       });
+
+      /** The sandboxes `countRunning` counts, last used first, and what each is for. */
+      const runningSandboxesOf = Effect.fn("SandboxStore.runningSandboxesOf")(function* (
+        organizationId: OrganizationId,
+      ) {
+        const runningSandboxes = yield* database
+          .select({
+            id: tables.sandboxes.id,
+            state: tables.sandboxes.state,
+            revision: tables.sandboxes.revision,
+            agentSessionId: agentSessions.id,
+            pullRequestNumber: tables.sandboxes.pullRequestNumber,
+          })
+          .from(tables.sandboxes)
+          .leftJoin(agentSessions, eq(agentSessions.sandboxId, tables.sandboxes.id))
+          .where(
+            and(
+              eq(tables.sandboxes.organizationId, organizationId),
+              inArray(tables.sandboxes.state, [...RunningSandboxState.literals]),
+            ),
+          )
+          .orderBy(desc(tables.sandboxes.lastActiveAt))
+          .pipe(Effect.orDie);
+        return runningSandboxes.map(
+          ({ id, state, revision, agentSessionId, pullRequestNumber }) => ({
+            id,
+            state,
+            revision,
+            runsAgent: agentSessionId !== null,
+            ofPullRequest: pullRequestNumber !== null,
+          }),
+        );
+      });
+
+      /** The organizations with more running sandboxes than the limit, or an agent session in one. */
+      const organizationsRunningPast = Effect.fn("SandboxStore.organizationsRunningPast")(
+        function* (limit: number) {
+          const organizationsPast = yield* database
+            .select({ organizationId: tables.sandboxes.organizationId })
+            .from(tables.sandboxes)
+            .leftJoin(agentSessions, eq(agentSessions.sandboxId, tables.sandboxes.id))
+            .where(inArray(tables.sandboxes.state, [...RunningSandboxState.literals]))
+            .groupBy(tables.sandboxes.organizationId)
+            .having(or(gt(count(), limit), gt(count(agentSessions.id), 0)))
+            .pipe(Effect.orDie);
+          return organizationsPast.map(({ organizationId }) => organizationId);
+        },
+      );
 
       const applyEvent = Effect.fnUntraced(function* (input: {
         readonly sandboxId: SandboxId;
@@ -1110,6 +1158,8 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
 
       return {
         countRunning,
+        runningSandboxesOf,
+        organizationsRunningPast,
         startOperation,
         insertSandbox,
         pullRequestSandboxes,

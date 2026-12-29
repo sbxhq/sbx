@@ -3,6 +3,7 @@ import {
   BillingPeriods,
   type BillingOverview,
   type CurrentSubscription,
+  type Plan,
   type PlanChoice,
   type PlanOffer,
   PLAN_LIMITS,
@@ -49,6 +50,14 @@ const perOf = (planOffer: PlanOffer) => {
   return "a month";
 };
 
+/** What a plan that pays per seat adds to its price. */
+const seatPriceOf = ({ seats, currency }: PlanOffer) => {
+  if (seats === null) return "";
+  const each = `${money(seats.amount, currency)} a person`;
+  if (seats.included === 0) return `, plus ${each}`;
+  return ` for ${seats.included}, then ${each}`;
+};
+
 const dayOf = (date: Date) => date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
 
 const renewalOf = (currentSubscription: CurrentSubscription) => {
@@ -67,10 +76,10 @@ const FEATURE_NAMES: { readonly [Name in PlanFeature]: string } = {
   codingAgents: "Coding agents",
 };
 
-const PRO_ADDS = [
-  `${PLAN_LIMITS[Plans.Pro].runningSandboxes} running sandboxes`,
+const additionsOf = (plan: Plan) => [
+  `${PLAN_LIMITS[plan].runningSandboxes} running sandboxes`,
   ...PlanFeature.literals
-    .filter((feature) => PLAN_LIMITS[Plans.Pro][feature] && !PLAN_LIMITS[Plans.Free][feature])
+    .filter((feature) => PLAN_LIMITS[plan][feature] && !PLAN_LIMITS[Plans.Free][feature])
     .map((feature) => FEATURE_NAMES[feature]),
 ];
 
@@ -97,7 +106,7 @@ export function BillingSection() {
           </RowMessage>
         )}
         {billing.data !== undefined && (
-          <Plan
+          <PlanRows
             overview={billing.data}
             personal={personal}
             confirming={checkout === "succeeded" && billing.data.subscription === null}
@@ -110,7 +119,7 @@ export function BillingSection() {
   );
 }
 
-function Plan(props: {
+function PlanRows(props: {
   overview: BillingOverview;
   personal: boolean;
   confirming: boolean;
@@ -119,6 +128,8 @@ function Plan(props: {
   onRetry: () => Promise<unknown>;
 }) {
   const { plan, limits, usage, subscription, offers } = props.overview;
+  let offeredPlan: PlanChoice["plan"] = Plans.Team;
+  if (props.personal) offeredPlan = Plans.Pro;
   const offer = offers.find(
     (each) => each.plan === subscription?.plan && each.period === subscription.period,
   );
@@ -151,25 +162,37 @@ function Plan(props: {
             detail={offer !== undefined && `${money(offer.amount, offer.currency)} ${perOf(offer)}`}
             className="min-w-48 flex-1"
           />
-          <BusyButton
-            variant="outline"
-            leavesPage
-            onAction={() =>
-              runApi((client) => client.billing.openBillingPortal()).then(({ url }) => {
-                captureAnalyticsEvent("billing portal opened");
-                window.location.assign(url);
-              })
-            }
-          >
-            Manage billing
-          </BusyButton>
+          <ManageBillingButton />
         </TrayRow>
       )}
-      {plan === Plans.Free && props.personal && (
-        <ProOffer offers={offers} disabled={props.confirming} />
+      {plan === Plans.Free && !props.personal && (
+        <TrayRow className="flex-wrap">
+          <TrayRowText title="Payment method and invoices" className="min-w-48 flex-1" />
+          <ManageBillingButton />
+        </TrayRow>
+      )}
+      {plan === Plans.Free && (
+        <PaidPlanOffer plan={offeredPlan} offers={offers} disabled={props.confirming} />
       )}
       {props.personal && <TeamOffer />}
     </>
+  );
+}
+
+function ManageBillingButton() {
+  return (
+    <BusyButton
+      variant="outline"
+      leavesPage
+      onAction={() =>
+        runApi((client) => client.billing.openBillingPortal()).then(({ url }) => {
+          captureAnalyticsEvent("billing portal opened");
+          window.location.assign(url);
+        })
+      }
+    >
+      Manage billing
+    </BusyButton>
   );
 }
 
@@ -195,13 +218,17 @@ function UsageRow(props: { label: string; used: number; limit: number | null; pa
   );
 }
 
-function ProOffer(props: { offers: ReadonlyArray<PlanOffer>; disabled: boolean }) {
+function PaidPlanOffer(props: {
+  plan: PlanChoice["plan"];
+  offers: ReadonlyArray<PlanOffer>;
+  disabled: boolean;
+}) {
   const queryClient = useQueryClient();
   const monthly = props.offers.find(
-    (each) => each.plan === Plans.Pro && each.period === BillingPeriods.Month,
+    (each) => each.plan === props.plan && each.period === BillingPeriods.Month,
   );
   const yearly = props.offers.find(
-    (each) => each.plan === Plans.Pro && each.period === BillingPeriods.Year,
+    (each) => each.plan === props.plan && each.period === BillingPeriods.Year,
   );
   const checkout = (planChoice: PlanChoice) =>
     runApi((client) => client.billing.startCheckout({ payload: planChoice })).then(
@@ -221,16 +248,16 @@ function ProOffer(props: { offers: ReadonlyArray<PlanOffer>; disabled: boolean }
     <TrayRow variant="panel">
       <span className="grid gap-1">
         <span className="flex items-baseline gap-2">
-          <Text variant="title">{PLAN_NAMES[Plans.Pro]}</Text>
+          <Text variant="title">{PLAN_NAMES[props.plan]}</Text>
           {monthly !== undefined && (
             <span className="text-muted-foreground tabular-nums">
-              {money(monthly.amount, monthly.currency)} a month
+              {money(monthly.amount, monthly.currency)} a month{seatPriceOf(monthly)}
             </span>
           )}
         </span>
       </span>
-      <ul className="grid gap-2" aria-label={`What ${PLAN_NAMES[Plans.Pro]} adds`}>
-        {PRO_ADDS.map((addition) => (
+      <ul className="grid gap-2" aria-label={`What ${PLAN_NAMES[props.plan]} adds`}>
+        {additionsOf(props.plan).map((addition) => (
           <li key={addition} className="flex items-center gap-2 text-foreground">
             <CheckIcon aria-hidden="true" className="size-4 text-muted-foreground" />
             {addition}
@@ -241,16 +268,16 @@ function ProOffer(props: { offers: ReadonlyArray<PlanOffer>; disabled: boolean }
         <BusyButton
           leavesPage
           disabled={props.disabled || monthly === undefined}
-          onAction={() => checkout({ plan: Plans.Pro, period: BillingPeriods.Month })}
+          onAction={() => checkout({ plan: props.plan, period: BillingPeriods.Month })}
         >
-          Upgrade to {PLAN_NAMES[Plans.Pro]}
+          Upgrade to {PLAN_NAMES[props.plan]}
         </BusyButton>
         {yearly !== undefined && (
           <BusyButton
             variant="ghost"
             leavesPage
             disabled={props.disabled}
-            onAction={() => checkout({ plan: Plans.Pro, period: BillingPeriods.Year })}
+            onAction={() => checkout({ plan: props.plan, period: BillingPeriods.Year })}
           >
             <span className="tabular-nums">
               Pay yearly, {money(yearly.amount, yearly.currency)}

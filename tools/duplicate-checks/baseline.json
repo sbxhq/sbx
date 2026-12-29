@@ -10,7 +10,6 @@
   "apps/server/src/github/GitHubApp.ts ~ apps/server/src/github/GitHubApp.ts": 84,
   "apps/server/src/repository/Repository.ts ~ apps/server/src/repository/RepositoryVariable.ts": 79,
   "apps/server/src/sandbox/SandboxStore.ts ~ apps/server/src/sandbox/SandboxStore.ts": 77,
-  "apps/server/src/sandbox/worker/SandboxJobs.ts ~ apps/server/src/sandbox/worker/SandboxObserver.ts": 73,
   "apps/server/src/service/client/meilisearch/MeilisearchClient.ts ~ apps/server/src/service/client/opensearch/OpenSearchClient.ts": 83,
   "apps/server/src/service/client/openrouter/OpenRouterClient.ts ~ apps/server/src/service/client/tinybird/TinybirdClient.ts": 73,
   "apps/server/src/service/client/openrouter/OpenRouterClient.ts ~ apps/server/src/service/client/upstash/UpstashClient.ts": 184,

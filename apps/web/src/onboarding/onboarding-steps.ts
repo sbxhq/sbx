@@ -1,7 +1,7 @@
 /**
  * Get started's steps, in order: where sandboxes run, GitHub (optional: private repositories and
- * pull requests), what they run, who sets it up, the result, and coding agents (optional: their
- * sessions run in sbx).
+ * pull requests), what they run, who sets it up, the result, and coding agents (optional, on
+ * a plan that has them: their sessions run in sbx).
  */
 export const ONBOARDING_STEPS = [
   { id: "provider", label: "Provider", optional: false },

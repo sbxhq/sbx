@@ -31,6 +31,8 @@ const sandboxStoreLayer = (billingWorld: BillingWorld) =>
           if (organizationId !== ORGANIZATION_ID) return 0;
           return billingWorld.runningSandboxes;
         }),
+      runningSandboxesOf: unused,
+      organizationsRunningPast: unused,
       startOperation: unused,
       insertSandbox: unused,
       findOne: unused,

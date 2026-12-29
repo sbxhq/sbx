@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useGitHubApp } from "../account/use-github-app.ts";
 import { useLinkedGitHubAccount } from "../account/use-linked-github-account.ts";
 import { useAgentAccounts } from "../agents/use-agent-accounts.ts";
+import { usePlanIncludes } from "../billing/use-plan-includes.ts";
 import { useConnections } from "../connections/use-connections.ts";
 import { AgentPrompt } from "../repositories/agent-prompt.tsx";
 import { githubRepositoriesQuery } from "../repositories/repository-picker.tsx";
@@ -58,12 +59,23 @@ export function GetStartedPage() {
     enabled: Boolean(linkedGitHub.data),
   });
   const githubApp = useGitHubApp();
-  // Without sbx's GitHub App there is nothing to connect, so the step isn't offered.
-  const steps = ONBOARDING_STEPS.filter((each) => each.id !== "github" || Boolean(githubApp.data));
+  const planIncludesAgents = usePlanIncludes("codingAgents");
+  // Without sbx's GitHub App there is nothing to connect, and Free has no coding agents, so those
+  // steps aren't offered.
+  const steps = ONBOARDING_STEPS.filter((each) => {
+    if (each.id === "github") return Boolean(githubApp.data);
+    if (each.id === "coding-agents") return planIncludesAgents === true;
+    return true;
+  });
   const setupRepository = useSetupRepository();
   const [chosenId, setChosenId] = useState<RepositoryId | null>(null);
   const [changing, setChanging] = useState(false);
   const [chosenStep, setChosenStep] = useState<OnboardingStep | null>(null);
+  const [openedSteps, setOpenedSteps] = useState<ReadonlyArray<OnboardingStep>>([]);
+  const openStep = (onboardingStep: OnboardingStep) => {
+    setChosenStep(onboardingStep);
+    setOpenedSteps((earlier) => [...earlier, onboardingStep]);
+  };
 
   const connected = (connections.data ?? []).filter(
     (connection) => connection.keyStatus === KeyStatuses.Accepted,
@@ -99,8 +111,17 @@ export function GetStartedPage() {
   // The page goes no further than the sandbox on its own, so the person sees it running.
   const firstOpen =
     steps.find((each, stepIndex) => each.id === "sandbox" || !passed(stepIndex))?.id ?? "sandbox";
-  const step = chosenStep ?? firstOpen;
+  const step = steps.find((each) => each.id === chosenStep)?.id ?? firstOpen;
   const index = steps.findIndex((each) => each.id === step);
+  // A later step can be done already (an agent connected in the settings), but a tick ahead of the
+  // person reads as a step they skipped, so it shows once they get there.
+  const reachedIndex = Math.max(
+    index,
+    ...steps.flatMap((each, stepIndex) => {
+      if (each.id === firstOpen || openedSteps.includes(each.id)) return [stepIndex];
+      return [];
+    }),
+  );
   const reachable = (stepIndex: number) =>
     steps
       .slice(0, stepIndex)
@@ -112,7 +133,7 @@ export function GetStartedPage() {
     if (step === "agent" && picked !== undefined) startSetup(picked.id);
     const following = steps[index + 1];
     if (following !== undefined) {
-      setChosenStep(following.id);
+      openStep(following.id);
       return;
     }
     if (running !== undefined) {
@@ -125,8 +146,9 @@ export function GetStartedPage() {
   if (step === "sandbox" && running !== undefined) title = "Your sandbox is running";
   let nextLabel = "Continue";
   if (step === "github" && !done.github) nextLabel = "Skip";
-  if (step === "coding-agents" && running !== undefined) nextLabel = "Open the sandbox";
-  if (step === "coding-agents" && running === undefined) nextLabel = "Go to the app";
+  const last = index === steps.length - 1;
+  if (last && running !== undefined) nextLabel = "Open the sandbox";
+  if (last && running === undefined) nextLabel = "Go to the app";
 
   return (
     <SplitLayout>
@@ -147,12 +169,15 @@ export function GetStartedPage() {
               <StepTab
                 disabled={!reachable(eachIndex)}
                 aria-current={currentOf(each.id === step)}
-                onClick={() => setChosenStep(each.id)}
+                onClick={() => openStep(each.id)}
                 aria-label={each.label}
                 className="group/step flex items-center gap-2"
               >
                 <StepMarker
-                  state={markerStateOf(done[each.id], each.id === step)}
+                  state={markerStateOf(
+                    done[each.id] && eachIndex <= reachedIndex,
+                    each.id === step,
+                  )}
                   number={eachIndex + 1}
                 />
                 <span className="hidden group-aria-[current=step]/step:inline xl:inline">
@@ -175,7 +200,7 @@ export function GetStartedPage() {
             </Tray>
           )}
           {!loading && step === "provider" && (
-            <ProviderStep connections={connected} onConnected={() => setChosenStep("provider")} />
+            <ProviderStep connections={connected} onConnected={() => openStep("provider")} />
           )}
           {!loading && step === "github" && <GitHubStep />}
           {!loading && step === "repository" && (
@@ -198,7 +223,7 @@ export function GetStartedPage() {
             <CodingAgentsStep
               repository={picked}
               finishLabel={nextLabel}
-              onBack={() => setChosenStep(steps[index - 1]?.id ?? "provider")}
+              onBack={() => openStep(steps[index - 1]?.id ?? "provider")}
               onFinish={next}
             />
           )}
@@ -211,7 +236,7 @@ export function GetStartedPage() {
                 {index > 0 && (
                   <Button
                     variant="outline"
-                    onClick={() => setChosenStep(steps[index - 1]?.id ?? "provider")}
+                    onClick={() => openStep(steps[index - 1]?.id ?? "provider")}
                   >
                     Back
                   </Button>

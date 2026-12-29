@@ -23,6 +23,8 @@ import { useState } from "react";
 import { errorMessage } from "../account/auth-client.ts";
 import { useAllows } from "../account/use-allows.ts";
 import { useCurrentAccount } from "../account/use-current-account.ts";
+import { NeedsPaidPlanRow } from "../billing/needs-paid-plan-row.tsx";
+import { usePlanIncludes } from "../billing/use-plan-includes.ts";
 import { Logo } from "../shared/logo.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { ConfirmDialog } from "../shared/confirm-dialog.tsx";
@@ -48,8 +50,13 @@ export function CodingAgentsSection() {
   const manageTeamAgents = useAllows("manageTeamAgents");
   const [adding, setAdding] = useState<AgentVendorDetails | null>(null);
   const currentAccount = useCurrentAccount();
+  const planIncludesAgents = usePlanIncludes("codingAgents");
   // Until the role is known, an admin would see "Admins only" for a moment.
-  const pending = vendors.isPending || accounts.isPending || currentAccount.isPending;
+  const pending =
+    vendors.isPending ||
+    accounts.isPending ||
+    currentAccount.isPending ||
+    planIncludesAgents === undefined;
   const loadError = vendors.error ?? accounts.error;
   let teamRefusal: string | null = null;
   if (!manageTeamAgents.allowed) teamRefusal = "Admins only";
@@ -79,6 +86,11 @@ export function CodingAgentsSection() {
   }
   return (
     <>
+      {!planIncludesAgents && (
+        <Tray aria-label="Plan">
+          <NeedsPaidPlanRow what="Coding agents" />
+        </Tray>
+      )}
       {groups.map((group) => {
         const groupVendors = (vendors.data ?? []).filter((vendor) => vendor.owner === group.owner);
         if (groupVendors.length === 0) return null;
@@ -92,6 +104,7 @@ export function CodingAgentsSection() {
                   vendor={vendor}
                   account={accounts.data?.find((each) => each.vendorId === vendor.id) ?? null}
                   refusal={group.refusal}
+                  canConnect={planIncludesAgents}
                   onAdd={() => setAdding(vendor)}
                 />
               ))}
@@ -148,12 +161,16 @@ function AgentRow(props: {
   account: AgentAccountDetails | null;
   /** Who may connect or delete it, when the person may not; null when they may. */
   refusal: string | null;
+  /** The organization's plan has coding agents. */
+  canConnect: boolean;
   onAdd: () => void;
 }) {
   const { vendor, account, refusal } = props;
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
-  const status = agentAccountStatusOf(vendor, account);
+  let status = agentAccountStatusOf(vendor, account);
+  // sbx stops its controller, but the account keeps its last key status.
+  if (!props.canConnect) status = { tone: "idle", state: "Off", detail: null };
   return (
     <TrayRow>
       <TrayRowMark>
@@ -171,7 +188,7 @@ function AgentRow(props: {
         )}
       </TrayRowText>
       {account === null && refusal !== null && <TrayRowState>{refusal}</TrayRowState>}
-      {account === null && refusal === null && (
+      {account === null && refusal === null && props.canConnect && (
         <Button variant="outline" onClick={props.onAdd}>
           Connect
         </Button>

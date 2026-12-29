@@ -15,7 +15,7 @@ import { AgentAccount } from "./agent/AgentAccount.ts";
 import { AgentDispatch } from "./agent/AgentDispatch.ts";
 import { AgentControllers } from "./agent/AgentControllers.ts";
 import { AgentControllerSyncJob } from "./agent/messages.ts";
-import { BillingSyncJob, BillingTrialJob } from "./billing/messages.ts";
+import { BillingSyncJob, BillingTrialJob, PlanCleanupJob } from "./billing/messages.ts";
 import { BillingPlan } from "./billing/BillingPlan.ts";
 import { BillingJobs } from "./billing/worker/BillingJobs.ts";
 import { Connection } from "./connection/Connection.ts";
@@ -122,8 +122,13 @@ const jobBodies = {
     ),
   ),
   [BillingSyncJob.kind]: bodyOf(BillingSyncJob, ({ organizationId }) =>
-    BillingPlan.use((billingPlan) => billingPlan.syncSubscription(organizationId)).pipe(
+    BillingJobs.use((billingJobs) => billingJobs.syncOrganization(organizationId)).pipe(
       asOneStep(BillingSyncJob.kind),
+    ),
+  ),
+  [PlanCleanupJob.kind]: bodyOf(PlanCleanupJob, ({ organizationId }) =>
+    BillingJobs.use((billingJobs) => billingJobs.cleanUpPlan(organizationId)).pipe(
+      asOneStep(PlanCleanupJob.kind),
     ),
   ),
   [BillingTrialJob.kind]: bodyOf(BillingTrialJob, ({ organizationId }) =>

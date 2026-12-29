@@ -1533,8 +1533,9 @@ uses, and each form sits inline on the page.
                                 a missing one opens its account form inline
                     Sandbox     a sandbox of this repository is ready; a failed one says why, to
                                 copy for the agent
-   Coding agents  optional: an agent account: its key (AgentVendorDetails.keyStep, keyNote), and
-                  the session type to add at the vendor (sessionTypes, one per repository)
+   Coding agents  optional, only on a plan with agents: an agent account: its key
+                  (AgentVendorDetails.keyStep, keyNote), and the session type to add at the vendor
+                  (sessionTypes, one per repository)
 
  every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
    a progress ring, and a popover with the same four rows (SetupStatus)
@@ -5171,8 +5172,10 @@ stops new members until seats are added again.
 
 **Gates.** `PlanFeatureNotIncluded` (402) refuses an agent account, a pull request sandbox setting
 other than off, and organization-only previews on a plan without them; a pull request sandbox on
-such a plan is treated as off, and an agent account's controller stops (`activeAccount`) until the
-plan has agents again (the hourly `AgentControllerReconcile` starts it). Inviting someone, or
+such a plan is treated as off. An agent account's controller stops (`activeAccount`), and
+`PlanCleanup` deletes the account and its key ("When a plan ends" below). The web app
+says so before anyone fetches a key: Get started leaves its coding agents step out on such a plan,
+and the settings show the plan that has agents and the upgrade instead of Connect. Inviting someone, or
 accepting an invitation, past the plan's `members`, or Team's seats, fails with
 `member_limit_reached` (402) from Better Auth's hooks (`BillingPlan.memberRefusal`, run on the
 request's own connections), so a team on Free can't grow; a team that stops paying keeps its members
@@ -5223,8 +5226,9 @@ organization is on a plan.
    a failure is retried (five attempts), then parked as a dead letter; the reconcile reads it again
 
  every hour, at a quarter to (Maintenance's BillingReconcile)
-   worker/BillingJobs.reconcile ─▶ BillingSync, keyed by the run, for every organization with a row and
-                                   every Polar customer with an active subscription
+   worker/BillingJobs.reconcile ─▶ BillingSync, keyed by the run, for every organization with a row,
+                                   every Polar customer with an active subscription, and every
+                                   organization with something a cleanup would close
 ```
 
 **The subscription is written only from Polar's state,** never from the checkout's redirect, which
@@ -5258,8 +5262,35 @@ place; `no key update` still lets other transactions insert rows that point at t
 Whoever is refused is told why: the API answers 402 with the plan and limit; a preview that would
 wake a paused sandbox shows a page saying so; `sbx ssh` gets the message; a pull request whose
 sandbox can't start gets it in its comment; a restart sbx starts for a pull request's new head is
-logged and skipped. Moving to a smaller plan stops nothing: what runs keeps running, and only the
-next start or add is refused.
+logged and skipped.
+
+**When a plan ends** (a trial without a card, a cancellation's last day, a card Polar gave up
+charging), the `BillingSync` job that reads Free sends a `PlanCleanup` job, which takes away what
+Free doesn't have. It has a queue of its own, so a cleanup that waits never holds up the sync of a
+new subscription:
+
+```
+ BillingSync ─▶ BillingJobs.syncOrganization
+   BillingPlan.syncSubscription        the row, or Free
+   Free ─▶ PlanCleanup, in plan-cleanup:<organization id>
+             BillingJobs.cleanUpPlan
+               on a paid plan again, or Polar.retriesPayment ─▶ nothing
+               AgentAccount.removeAccountsOf    every agent account and its key
+               SandboxJobs.pausePastPlan        pause every agent session's and pull request's
+                                                sandbox, then the least recently used ones past the
+                                                running limit; one still starting fails the job, and
+                                                its retry pauses it
+```
+
+A declined card makes the subscription `past_due`, which Polar's customer state doesn't list: the
+plan reads Free at once, so nothing new starts and agents take no sessions, but nothing is closed
+while Polar retries the card (up to 21 days). The hourly reconcile syncs every organization that
+still has an agent account or more running than Free allows, so a cleanup that gave up, or waited
+for those retries, runs again.
+
+Repositories, sandboxes, private previews and a team's members stay, and only the next start, add or
+invitation is refused. Pull request sandboxes go with their setting, as above, and an agent session's
+sandbox is deleted once it has been paused for three days, as on any plan.
 
 **Locally,** an organization in Polar's sandbox (test cards, no money) has copies of the products:
 its access token (`polar auth token`) with `SBX_POLAR_ENVIRONMENT=sandbox`, and
@@ -5281,7 +5312,7 @@ apps/server/src/billing/        Polar's home: only it imports `@distilled.cloud/
   Polar.ts                      Polar's API: products, customer state, checkout, customer session
   BillingPlan.ts                planOf, allowRunningSandbox, allowRepository, allowFeature,
                                 memberRefusal, syncSubscription (creates a paid-for team)
-  messages.ts                   BillingSync, its job and its queue
+  messages.ts                   BillingSync and PlanCleanup, their jobs and queues
   api/Billing.ts                overview, startCheckout, startTeamCheckout, changeSeats, openPortal
   api/BillingEvents.ts          the webhook: the signature, then BillingSync stored for the organization
   worker/BillingJobs.ts         the hourly reconcile

@@ -790,7 +790,10 @@ Polar is the payment provider, and `apps/server/src/billing/` is its home: only 
 `@distilled.cloud/polar` or names Polar (`vite.config.ts`, `tools/vendor-checks`). An organization
 is a Polar customer whose external id is its id; its `subscriptions` row is written only from
 Polar's customer state (`BillingPlan.syncSubscription`, run by the `BillingSync` job on a webhook
-event and by the hourly reconcile), never from a checkout's redirect. Limits are checked inside
+event and by the hourly reconcile), never from a checkout's redirect. On Free it sends a
+`PlanCleanup` job (`BillingJobs.cleanUpPlan`), which takes away what the ended plan had: agent
+accounts go with their keys, and agent sessions and sandboxes past the running limit pause; not while
+Polar still retries a declined card. Limits are checked inside
 the transaction that starts a sandbox (`SandboxStore.insertSandbox`, `applyAction` for a resume or
 restart) or adds a repository, with the organization's row locked (`AuthStore.lockOrganization`). Billing is never off: the
 server doesn't start without `SBX_POLAR_ACCESS_TOKEN` and `SBX_POLAR_WEBHOOK_SECRET` (locally, a
