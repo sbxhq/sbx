@@ -63,6 +63,16 @@
  * transition written out in a class can use them too.
  */
 @theme {
+  /* A wait without a known end (`FillingBar`): mostly full after three seconds, and never whole. */
+  --animate-fill: fill 10s var(--ease-out) both;
+  @keyframes fill {
+    from {
+      transform: scaleX(0.04);
+    }
+    to {
+      transform: scaleX(0.92);
+    }
+  }
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-spring: linear(
     0,

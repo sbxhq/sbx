@@ -290,6 +290,25 @@ export class Outbox extends Context.Service<Outbox>()("@sbx/server/outbox/Outbox
       return unfinishedJob !== undefined;
     }, Effect.orDie);
 
+    /** Whether the job stored under this key is still waiting or running; not when none is stored. */
+    const isUnfinished = Effect.fn("Outbox.isUnfinished")(function* (
+      { kind }: { readonly kind: string },
+      job: { readonly queue: string; readonly deduplicationKey: string },
+    ) {
+      const [unfinishedJob] = yield* database
+        .select({ id: outbox.id })
+        .from(outbox)
+        .where(
+          and(
+            eq(outbox.queue, job.queue),
+            eq(outbox.kind, kind),
+            eq(outbox.deduplicationKey, job.deduplicationKey),
+            isNull(outbox.completedAt),
+          ),
+        );
+      return unfinishedJob !== undefined;
+    }, Effect.orDie);
+
     const prune = Effect.fn("Outbox.prune")(function* () {
       yield* database.delete(outbox).where(lt(outbox.completedAt, sql`now() - ${RETENTION}`));
     }, Effect.orDie);
@@ -307,6 +326,7 @@ export class Outbox extends Context.Service<Outbox>()("@sbx/server/outbox/Outbox
       fail,
       runningInstanceOf,
       hasUnfinishedJob,
+      isUnfinished,
       prune,
     };
   }),

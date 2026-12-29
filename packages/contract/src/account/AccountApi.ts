@@ -46,6 +46,8 @@ export const OrganizationSummary = Schema.Struct({
   /** When its first sandbox had its app running, which ends onboarding for good; none before. */
   onboardedAt: Schema.NullOr(Schema.Date),
   plan: Plan,
+  /** On Free only until its trial, which is being set up, is recorded. */
+  trialStarting: Schema.Boolean,
 });
 export type OrganizationSummary = typeof OrganizationSummary.Type;
 

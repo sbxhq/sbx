@@ -6,7 +6,6 @@ import { Text } from "@sbx/ui/components/text";
 import { Link } from "@tanstack/react-router";
 
 import { useAllows } from "../account/use-allows.ts";
-import { useNow } from "../shared/use-now.ts";
 import { useBilling } from "./use-billing.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
@@ -20,14 +19,15 @@ export function UsageStrip() {
   const slug = useSlug();
   const { allowed } = useAllows("manageBilling");
   const billing = useBilling({ enabled: allowed });
-  const now = useNow(false);
   if (!allowed || billing.data === undefined) return null;
   const { plan, usage, limits, subscription } = billing.data;
   const trialing = subscription?.status === "trialing";
   if (plan !== Plans.Free && !trialing) return null;
   let title = PLAN_NAMES[plan];
   if (subscription !== null && trialing) {
-    const daysLeft = Math.max(1, Math.ceil((subscription.currentPeriodEnd.getTime() - now) / DAY));
+    // Counted from when it was read: a page opened before the trial started would count a day more.
+    const msLeft = subscription.currentPeriodEnd.getTime() - billing.dataUpdatedAt;
+    const daysLeft = Math.max(1, Math.ceil(msLeft / DAY));
     title = `${PLAN_NAMES[plan]} trial, ${daysLeft} days left`;
     if (daysLeft === 1) title = `${PLAN_NAMES[plan]} trial, 1 day left`;
   }

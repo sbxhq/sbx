@@ -102,6 +102,7 @@ const historyArbitrary = fc.record({
   runningSandboxes: fc.integer({ min: 0, max: 12 }),
   repositories: fc.integer({ min: 0, max: 5 }),
   recorded: fc.boolean(),
+  trialJobUnfinished: fc.boolean(),
   /** Polar's customer: none, one that paid before, or one paying for Team with seats, or Pro. */
   customer: fc.constantFrom("none", "without a subscription", "team", "pro"),
   customerSeats: fc.integer({ min: 1, max: 12 }),
@@ -195,6 +196,7 @@ type Offer = {
 
 type OverviewView = {
   readonly plan: string;
+  readonly trialStarting: boolean;
   readonly usage: {
     readonly runningSandboxes: number;
     readonly repositories: number;
@@ -348,6 +350,8 @@ const modelOverview = (checkoutHistory: CheckoutHistory): Expected => {
     polarCalls: [],
     overview: {
       plan: storedSubscriptionOf(checkoutHistory)?.plan ?? "free",
+      trialStarting:
+        checkoutHistory.trialJobUnfinished && storedSubscriptionOf(checkoutHistory) === null,
       usage: {
         runningSandboxes: checkoutHistory.runningSandboxes,
         repositories: checkoutHistory.repositories,
@@ -406,6 +410,7 @@ const driver = async (
   const storedBefore = storedSubscriptionOf(checkoutHistory);
   billingWorld.storedSubscription = storedBefore;
   billingWorld.runningSandboxes = checkoutHistory.runningSandboxes;
+  billingWorld.trialJobUnfinished = checkoutHistory.trialJobUnfinished;
   billingWorld.repositories = checkoutHistory.repositories;
   billingWorld.seatPricing = checkoutHistory.seatPricing;
   billingWorld.catalog = PRODUCTS.filter(
@@ -438,6 +443,7 @@ const driver = async (
         if (Exit.isSuccess(overviewExit)) {
           overview = {
             plan: overviewExit.value.plan,
+            trialStarting: overviewExit.value.trialStarting,
             usage: overviewExit.value.usage,
             offers: overviewExit.value.offers,
           };
@@ -964,7 +970,7 @@ oracleProperty({
   owns: OWNS,
   law: {
     statement:
-      "For every organization, the overview shows the recorded plan (Free without one), its running sandboxes, repositories and members, and as offers the products on sale for its kind (Pro for a personal organization, Team for a team), Pro before Team and monthly before yearly, each with its price and, on a plan that pays per seat, the seats the price includes and each one more's price; the portal, when Polar knows the customer, opens at Polar's URL.",
+      "For every organization, the overview shows the recorded plan (Free without one), whether its trial is starting, its running sandboxes, repositories and members, and as offers the products on sale for its kind (Pro for a personal organization, Team for a team), Pro before Team and monthly before yearly, each with its price and, on a plan that pays per seat, the seats the price includes and each one more's price; the portal, when Polar knows the customer, opens at Polar's URL.",
     authority:
       "Billing.ts: offerRank 'Pro before Team, monthly before yearly'; overview 'plan, limits: the subscriptions row, else Free'. docs/design.md, Billing: 'usage: SandboxStore.countRunning, Repository.countRepositories; offers: Polar's products'; Seats: 'seats 1 to 3 at no charge, then $5 each (PlanOffer.seats: included, amount)'. Polar.ts, catalogProductOf: 'None for an archived product'; seatsOf.",
     limits: "The offers' order between equal ranks doesn't occur: one product per plan and period.",
@@ -989,6 +995,8 @@ oracleProperty({
         build: (checkoutHistory) => ({
           ...checkoutHistory,
           organization: "personal",
+          recorded: false,
+          trialJobUnfinished: true,
           offSale: ["product-pro-year"],
           call: { kind: "overview" },
         }),

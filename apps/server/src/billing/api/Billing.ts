@@ -69,7 +69,7 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
       );
 
     const overview = Effect.fn("Billing.overview")(function* (organizationId: OrganizationId) {
-      const planned = yield* billingPlan.planOf(organizationId);
+      const planned = yield* billingPlan.shownPlanOf(organizationId);
       const personal = yield* isPersonal(organizationId);
       // Without Polar the plan still holds; only the offers are missing until it answers.
       const offers = yield* polar.catalog.pipe(
@@ -88,6 +88,7 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
       return {
         plan: planned.plan,
         limits: planned.limits,
+        trialStarting: planned.trialStarting,
         usage: {
           runningSandboxes: yield* sandboxStore.countRunning(organizationId, null),
           repositories: yield* repository.countRepositories(organizationId),

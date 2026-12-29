@@ -25,3 +25,9 @@ export const PlanCleanupJob = OutboxJob("PlanCleanup", PlanCleanup);
 export const BillingTrial = Schema.Struct({ organizationId: OrganizationId });
 
 export const BillingTrialJob = OutboxJob("BillingTrial", BillingTrial);
+
+/** Where a new personal organization's trial job is stored, and found again while it runs. */
+export const newTrialJobOf = (organizationId: OrganizationId) => ({
+  queue: billingQueueOf(organizationId),
+  deduplicationKey: `trial:${organizationId}`,
+});

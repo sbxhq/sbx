@@ -15,8 +15,10 @@ export class Account extends Context.Service<Account>()("@sbx/server/account/api
         yield* authStore.organizationsOf(currentUser.userId),
         (organization) =>
           billingPlan
-            .planOf(organization.id)
-            .pipe(Effect.map((planned) => ({ ...organization, plan: planned.plan }))),
+            .shownPlanOf(organization.id)
+            .pipe(
+              Effect.map(({ plan, trialStarting }) => ({ ...organization, plan, trialStarting })),
+            ),
         { concurrency: "unbounded" },
       );
       const currentOrganization = memberOf.find(

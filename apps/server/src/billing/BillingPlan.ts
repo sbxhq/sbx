@@ -15,13 +15,14 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 
 import { AuthStore } from "../auth/AuthStore.ts";
 import { Database } from "../database/Database.ts";
 import { Outbox } from "../outbox/Outbox.ts";
 import { organizationSecretPath } from "../secret/fields.ts";
 import { SecretStore } from "../secret/SecretStore.ts";
-import { BillingTrial, BillingTrialJob, billingQueueOf } from "./messages.ts";
+import { BillingTrial, BillingTrialJob, newTrialJobOf } from "./messages.ts";
 import { Polar, type SubscriptionMetadata } from "./Polar.ts";
 import { subscriptions } from "./schema.ts";
 
@@ -36,6 +37,9 @@ const FEATURE_NAMES: { readonly [Feature in PlanFeature]: string } = {
  * length is the Pro product's, set in Polar.
  */
 const TRIAL_WINDOW_DAYS = 7;
+
+/** How many more times, a second apart, a trial just made is looked for in Polar's customer state. */
+const TRIAL_LISTED_CHECKS = 5;
 
 const plural = (count: number, one: string, many: string) => {
   if (count === 1) return `${count} ${one}`;
@@ -75,6 +79,21 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
     const planOf = Effect.fn("BillingPlan.planOf")(function* (organizationId: OrganizationId) {
       const plan = (yield* currentSubscription(organizationId))?.plan ?? Plans.Free;
       return { plan, limits: PLAN_LIMITS[plan] };
+    });
+
+    /**
+     * The plan as a person sees it: on Free while its trial starts, it says so. The job is read
+     * before the plan, so a trial recorded in between shows as the plan it gave, never as Free.
+     */
+    const shownPlanOf = Effect.fn("BillingPlan.shownPlanOf")(function* (
+      organizationId: OrganizationId,
+    ) {
+      const trialUnfinished = yield* outbox.isUnfinished(
+        BillingTrialJob,
+        newTrialJobOf(organizationId),
+      );
+      const planned = yield* planOf(organizationId);
+      return { ...planned, trialStarting: trialUnfinished && planned.plan === Plans.Free };
     });
 
     /**
@@ -268,8 +287,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
       organizationId: OrganizationId,
     ) {
       yield* outbox.enqueue(BillingTrialJob, {
-        queue: billingQueueOf(organizationId),
-        deduplicationKey: `trial:${organizationId}`,
+        ...newTrialJobOf(organizationId),
         organizationId: null,
         payload: BillingTrial.make({ organizationId }),
       });
@@ -311,10 +329,17 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
               }).pipe(Effect.as(false)),
           ),
         );
-      yield* syncSubscription(organizationId);
-      // Polar's customer state can lag the subscription just made; a retry is refused the trial
-      // (409) and syncs again.
-      if (started && (yield* currentSubscription(organizationId)) === null) {
+      // Polar's customer state lags the subscription just made by a second or two. One it still
+      // doesn't list fails the job, whose retry is refused the trial (409) and syncs again.
+      const recordedSubscription = yield* syncSubscription(organizationId).pipe(
+        Effect.andThen(currentSubscription(organizationId)),
+        Effect.repeat({
+          schedule: Schedule.spaced("1 second"),
+          times: TRIAL_LISTED_CHECKS,
+          until: (subscription) => subscription !== null || !started,
+        }),
+      );
+      if (started && recordedSubscription === null) {
         return yield* Effect.die(new Error("Polar doesn't list the new trial yet."));
       }
     });
@@ -343,6 +368,7 @@ export class BillingPlan extends Context.Service<BillingPlan>()("@sbx/server/bil
     return {
       currentSubscription,
       planOf,
+      shownPlanOf,
       allowRunningSandbox,
       allowRepository,
       includes,

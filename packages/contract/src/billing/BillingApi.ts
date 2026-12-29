@@ -49,6 +49,8 @@ export type PlanUsage = typeof PlanUsage.Type;
 export const BillingOverview = Schema.Struct({
   plan: Plan,
   limits: PlanLimits,
+  /** On Free only until its trial, which is being set up, is recorded. */
+  trialStarting: Schema.Boolean,
   usage: PlanUsage,
   subscription: Schema.NullOr(CurrentSubscription),
   /** Empty when the payment provider couldn't be asked; the plan and its limits still hold. */

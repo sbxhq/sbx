@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+import { POLL_FOR_TRIAL, POLL_WHILE_CHANGING } from "../shared/polling.ts";
 import { runApi } from "../shared/run-api.ts";
 
 export const billingQuery = queryOptions({
@@ -19,16 +20,17 @@ export const stoppedConfirming = (readAt: number) =>
 
 /**
  * Right after a checkout (`awaitingSubscription`) it is read every two seconds until the
- * subscription is recorded, for two minutes at most.
+ * subscription is recorded, for two minutes at most. So is a trial that starts, until it has.
  */
 export const useBilling = (options: { awaitingSubscription?: boolean; enabled?: boolean } = {}) =>
   useQuery({
     ...billingQuery,
     enabled: options.enabled ?? true,
     refetchInterval: (query) => {
+      if (query.state.data?.trialStarting === true) return POLL_FOR_TRIAL;
       if (options.awaitingSubscription !== true) return false;
       if ((query.state.data?.subscription ?? null) !== null) return false;
       if (stoppedConfirming(query.state.dataUpdatedAt)) return false;
-      return 2000;
+      return POLL_WHILE_CHANGING;
     },
   });

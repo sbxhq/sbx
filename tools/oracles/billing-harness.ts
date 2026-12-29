@@ -8,6 +8,7 @@ import { Database } from "@sbx/server/database/Database";
 import { Outbox } from "@sbx/server/outbox/Outbox";
 import { InfisicalError } from "@sbx/server/secret/errors";
 import { SecretStore } from "@sbx/server/secret/SecretStore";
+import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -131,7 +132,7 @@ export type OrganizationSpec = {
 };
 
 /** What Polar answers when the trial job asks it to create a subscription. */
-export type TrialAnswer = "creates" | "refuses" | "creates but lists it late";
+export type TrialAnswer = "creates" | "refuses";
 
 export type StoredRow = {
   readonly plan: string;
@@ -151,6 +152,14 @@ export type BillingWorld = {
   /** The order things happened in, for the laws about locking and about calling Polar. */
   events: Array<string>;
   trialAnswer: TrialAnswer;
+  /** How long after making a trial Polar's customer state lists it. */
+  trialListedAfterSeconds: number;
+  /** When Polar's customer state lists the trial it made; null once it does, or without one. */
+  trialListedAt: number | null;
+  /** The organization's own trial job is stored and hasn't finished. */
+  trialJobUnfinished: boolean;
+  /** Runs once, after the first read of the outbox or of the subscription: a job that ends then. */
+  afterFirstRead: (() => void) | null;
   /** The products Polar lists: all of them, unless a history takes one off sale. */
   catalog: ReadonlyArray<ProductSpec>;
   /** Which of Polar's environments sbx is configured for, and each request's host and version. */
@@ -182,6 +191,10 @@ export const makeWorld = (
     folders: [],
     events: [],
     trialAnswer: "creates",
+    trialListedAfterSeconds: 0,
+    trialListedAt: null,
+    trialJobUnfinished: false,
+    afterFirstRead: null,
     catalog: PRODUCTS,
     polarEnvironment: "production",
     polarRequests: [],
@@ -447,7 +460,12 @@ const answerPolar = (
   billingWorld: BillingWorld,
   request: HttpClientRequest.HttpClientRequest,
   url: URL,
+  now: number,
 ) => {
+  if (billingWorld.trialListedAt !== null && now >= billingWorld.trialListedAt) {
+    billingWorld.customer = { subscriptions: [TRIAL_SUBSCRIPTION] };
+    billingWorld.trialListedAt = null;
+  }
   const version = request.headers["polar-version"] ?? "none";
   billingWorld.polarRequests.push({ host: url.host, version });
   if (url.host !== POLAR_HOSTS[billingWorld.polarEnvironment]) {
@@ -480,16 +498,15 @@ const answerPolar = (
   if (route === "POST /v1/subscriptions/") {
     billingWorld.events.push(`start trial on ${productIdOf(request)}`);
     // Polar allows one subscription per customer, and a trial only to a customer who had none.
-    const subscribed = (billingWorld.customer?.subscriptions.length ?? 0) > 0;
+    const subscribed =
+      billingWorld.trialListedAt !== null || (billingWorld.customer?.subscriptions.length ?? 0) > 0;
     if (subscribed || billingWorld.trialAnswer === "refuses") {
       return jsonResponse(request, 409, {
         error: "AlreadyActiveSubscriptionError",
         detail: "The customer had a trial.",
       });
     }
-    if (billingWorld.trialAnswer === "creates") {
-      billingWorld.customer = { subscriptions: [TRIAL_SUBSCRIPTION] };
-    }
+    billingWorld.trialListedAt = now + billingWorld.trialListedAfterSeconds * 1000;
     return jsonResponse(request, 201, createdSubscriptionJson());
   }
   if (route === "POST /v1/checkouts/") {
@@ -665,7 +682,9 @@ const productIdOf = (request: HttpClientRequest.HttpClientRequest) => {
 };
 
 const polarHttpClient = (billingWorld: BillingWorld) =>
-  HttpClient.make((request, url) => Effect.sync(() => answerPolar(billingWorld, request, url)));
+  HttpClient.make((request, url) =>
+    Clock.currentTimeMillis.pipe(Effect.map((now) => answerPolar(billingWorld, request, url, now))),
+  );
 
 // --- The subscriptions table, at the SQL connection ---
 
@@ -710,13 +729,21 @@ const valuesOf = (
   ];
 };
 
+const firstReadDone = (billingWorld: BillingWorld) => {
+  const { afterFirstRead } = billingWorld;
+  billingWorld.afterFirstRead = null;
+  afterFirstRead?.();
+};
+
 /** Runs the statements `BillingPlan` sends against one organization's row; any other fails loudly. */
 const runStatement = (billingWorld: BillingWorld, sql: string, params: ReadonlyArray<unknown>) => {
   const selected = SELECT.exec(sql);
   if (selected !== null) {
     const columns = selected[1] ?? "";
     const organizationMatches = selected[2] === undefined || params[0] === ORGANIZATION_ID;
-    return valuesOf(columns, billingWorld.storedSubscription, organizationMatches);
+    const values = valuesOf(columns, billingWorld.storedSubscription, organizationMatches);
+    firstReadDone(billingWorld);
+    return values;
   }
   if (DELETE.test(sql)) {
     if (params[0] === ORGANIZATION_ID) billingWorld.storedSubscription = null;
@@ -887,6 +914,16 @@ const outboxLayer = (billingWorld: BillingWorld) =>
       fail: unused,
       runningInstanceOf: unused,
       hasUnfinishedJob: unused,
+      isUnfinished: ({ kind }, job) =>
+        Effect.sync(() => {
+          const unfinished =
+            billingWorld.trialJobUnfinished &&
+            kind === "BillingTrial" &&
+            job.queue === `billing:${ORGANIZATION_ID}` &&
+            job.deduplicationKey === `trial:${ORGANIZATION_ID}`;
+          firstReadDone(billingWorld);
+          return unfinished;
+        }),
       prune: unused,
     }),
   );

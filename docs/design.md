@@ -5170,7 +5170,12 @@ personal organization queues a `BillingTrial` job (the hourly reconcile queues o
 personal organization younger than 7 days without a subscription, in case it wasn't). The job
 makes the Polar customer and calls Create Subscription on Pro, which Polar allows for a paid product
 without a card from API version 2027-01, the version sbx sends on every call; Polar refuses a customer who
-had a trial before. The subscription is `trialing` and recorded like any other. When it ends without
+had a trial before. Polar's customer state lists the new subscription a second or two late, so the
+job looks for up to 5 seconds before it fails and runs again. The subscription is `trialing` and
+recorded like any other; until it is recorded, the plan says that the trial is starting
+(`trialStarting` on the account and the billing overview, from the unfinished job), and the web app
+reads again every second. A new person sees "Setting up your account" until then, for ten seconds at
+most; after that they get in on Free, and the trial shows once it is recorded. When it ends without
 a card Polar moves it to `trial_ended`, which isn't active, so the next sync reads Free; adding a
 card in Polar's portal (Manage billing) charges it and makes it active again. A checkout never
 grants a trial (`allow_trial: false`). A team has no trial, since it is bought.
@@ -5181,7 +5186,8 @@ grants a trial (`allow_trial: false`). A team has no trial, since it is bought.
  BillingTrial job ── BillingPlan.startTrial
    Polar.customersCreate (external id = organization id), unless the customer exists
    Polar.subscriptionsCreate(Pro)   409: had a trial, nothing starts
-   syncSubscription ── subscriptions row: Pro, trialing, current_period_end = trial end
+   syncSubscription (again each second, up to 5 times, until Polar lists the trial)
+     ── subscriptions row: Pro, trialing, current_period_end = trial end
 ```
 
 ### Teams are bought, not created (built 2026-12-16)
