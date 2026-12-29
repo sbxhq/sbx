@@ -1,4 +1,4 @@
-import { isTransientSandboxState, type SandboxId } from "@sbx/contract";
+import { isTransientSandboxState, type SandboxId, SandboxStatuses } from "@sbx/contract";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
@@ -7,7 +7,7 @@ import { keepUnchanged } from "../shared/keep-unchanged.ts";
 import { POLL_AT_REST, POLL_WHILE_CHANGING } from "../shared/polling.ts";
 import { sandboxesQuery } from "./use-sandboxes.ts";
 
-/** One sandbox, every two seconds while it changes state. */
+/** One sandbox, every two seconds while it changes state or its app starts. */
 export const sandboxQuery = (sandboxId: SandboxId) =>
   queryOptions({
     queryKey: ["sandboxes", sandboxId],
@@ -15,8 +15,10 @@ export const sandboxQuery = (sandboxId: SandboxId) =>
       runApi((client) => client.sandbox.get({ params: { sandboxId } }), signal),
     structuralSharing: keepUnchanged,
     refetchInterval: (query) => {
-      const state = query.state.data?.state;
-      if (state !== undefined && isTransientSandboxState(state)) return POLL_WHILE_CHANGING;
+      const sandbox = query.state.data;
+      if (sandbox === undefined) return POLL_AT_REST;
+      if (isTransientSandboxState(sandbox.state)) return POLL_WHILE_CHANGING;
+      if (sandbox.status === SandboxStatuses.Starting) return POLL_WHILE_CHANGING;
       return POLL_AT_REST;
     },
   });

@@ -4,6 +4,7 @@ import {
   ProcessesUnavailable,
   type SandboxDetails,
   type SandboxProcess,
+  SandboxStatuses,
 } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
 import {
@@ -93,6 +94,8 @@ export function SandboxProcesses(props: {
       [processName]: { opened: current[processName]?.opened ?? 0, open: false },
     }));
   const changing = isTransientSandboxState(sandbox.state);
+  // The VM runs, but its app is still being set up: having no processes yet is no fault to fix.
+  const starting = sandbox.status === SandboxStatuses.Starting;
   // A read that fails after one answered keeps its rows, and their open logs, until the next read:
   // one slow read must not close every log. Being refused replaces them, as nothing may be shown.
   // process-compose answers in no fixed order; by name, the rows hold still between reads.
@@ -104,6 +107,7 @@ export function SandboxProcesses(props: {
     failure = lastFailure;
     listed = undefined;
   }
+  const noneYet = failure instanceof ProcessesUnavailable || listed?.length === 0;
   let comeBack: React.ReactNode;
   if (props.access.actsOnIt && sandbox.actions.includes("resume")) {
     comeBack = (
@@ -112,7 +116,12 @@ export function SandboxProcesses(props: {
       </BusyButton>
     );
   }
-  if (props.access.actsOnIt && comeBack === undefined && sandbox.actions.includes("restart")) {
+  if (
+    props.access.actsOnIt &&
+    comeBack === undefined &&
+    !starting &&
+    sandbox.actions.includes("restart")
+  ) {
     comeBack = (
       <BusyButton variant="outline" onAction={() => runAction("restart")}>
         Restart
@@ -130,7 +139,8 @@ export function SandboxProcesses(props: {
             <TrayRowText title="web" detail="Running · started 4 min ago" />
           </SkeletonRows>
         )}
-        {!changing && failure instanceof ProcessesUnavailable && (
+        {!changing && starting && noneYet && <RowMessage title="Processes are starting." />}
+        {!changing && !starting && failure instanceof ProcessesUnavailable && (
           <RowMessage title={failure.message}>{comeBack}</RowMessage>
         )}
         {!changing && failure instanceof ProcessesNotYours && (
@@ -144,7 +154,9 @@ export function SandboxProcesses(props: {
               <RetryButton onRetry={() => processes.refetch()} />
             </RowMessage>
           )}
-        {!changing && listed?.length === 0 && <RowMessage title="No processes found." />}
+        {!changing && !starting && listed?.length === 0 && (
+          <RowMessage title="No processes found." />
+        )}
         {!changing &&
           listed?.map((sandboxProcess) => {
             const opening = openings[sandboxProcess.name];
