@@ -129,7 +129,7 @@ changes what one means, it changes this file too.
   PlanetScale, where the resource is a database branch. One row in `services`; `ServiceId` in code.
   _Avoid:_ package, catalog entry, add-on, integration.
 - **Service account** — An organization's link to one service: its key (in the secret store) and
-  its settings, such as the Neon project to branch from. One row in `service_accounts`; at most one
+  its settings, such as the Neon project to branch from, or left open for each recipe to name. One row in `service_accounts`; at most one
   per organization and service. _Avoid:_ connection (that word is for providers), credentials,
   integration.
 - **Service resource** — What sbx made at a service for one sandbox, such as its Neon branch:

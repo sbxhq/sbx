@@ -8,6 +8,7 @@ import {
   type ServiceResourceDetails,
   type RepositoryId,
   fullNameOf,
+  recipeServiceGapsOf,
 } from "@sbx/contract";
 import { Argument, Command, Flag } from "effect/cli";
 import * as Console from "effect/Console";
@@ -17,9 +18,15 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { NoSuchServiceResource, RequestRefused, SandboxNotReady } from "../errors.ts";
+import {
+  NoSuchServiceResource,
+  RecipeServicesUnnamed,
+  RequestRefused,
+  SandboxNotReady,
+} from "../errors.ts";
 import { repositoryArgument, repositoryNamed } from "../repository/repositoryNamed.ts";
 import { SbxClient } from "../SbxClient.ts";
+import { guideAccounts } from "../service/guideAccounts.ts";
 import {
   forwardCommand,
   logsCommand,
@@ -132,6 +139,21 @@ const createCommand = Command.make(
       repository,
       yield* sbx.call(sbx.client.repository.list()),
     );
+    const [repositoryRecipe, accounts] = yield* Effect.all(
+      [
+        sbx.call(sbx.client.repository.recipe({ params: { repositoryId: repositoryDetails.id } })),
+        guideAccounts,
+      ],
+      { concurrency: "unbounded" },
+    );
+    const unnamed = recipeServiceGapsOf(repositoryRecipe.sbxYaml, accounts).filter(
+      ({ connected }) => connected,
+    );
+    if (unnamed.length > 0) {
+      return yield* new RecipeServicesUnnamed({
+        gapLines: unnamed.map(({ message }) => `- ${message}`),
+      });
+    }
     let sandboxDetails = yield* sbx.call(
       sbx.client.sandbox.create({
         payload: {

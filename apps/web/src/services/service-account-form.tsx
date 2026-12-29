@@ -4,6 +4,7 @@ import {
   keyOfParts,
   keyPartsComplete,
   KeyStatuses,
+  openSettingsOf,
   readsKeyFirst,
   type ServiceAccountDetails,
   type ServiceDetails,
@@ -20,11 +21,16 @@ import { errorMessage } from "../account/auth-client.ts";
 import { runApi } from "../shared/run-api.ts";
 import { KeyFields } from "../shared/key-fields.tsx";
 import { KeyGuideHint } from "../shared/key-guide-hint.tsx";
+import { CHOSEN_IN_EACH_RECIPE } from "../shared/chosen-in-each-recipe.ts";
 import { runPending } from "../shared/run-pending.ts";
 import { SavedSecret } from "../shared/saved-secret.tsx";
 import { SavedSettings } from "../shared/saved-settings.tsx";
 import { SettingFields } from "../shared/setting-fields.tsx";
 import { serviceAccountsQuery } from "./use-service-accounts.ts";
+
+/** Settings without the ones left for each recipe to pick, which the form holds as empty. */
+const pickedOf = (accountSettings: AccountSettings): AccountSettings =>
+  Object.fromEntries(Object.entries(accountSettings).filter(([, value]) => value !== ""));
 
 /**
  * Connects a service with its key, or edits an account: its key, kept behind a mask until replaced,
@@ -56,14 +62,17 @@ export function ServiceAccountForm(props: {
     !replacing && serviceAccount !== null && serviceAccount.keyStatus !== KeyStatuses.Accepted;
   const key = Redacted.make(keyOfParts(keyParts));
   const needsSettings = serviceAccount === null && service.accountSettings.length > 0;
+  const openSettings = openSettingsOf(service.id);
   const settingsComplete =
     settings !== null &&
-    service.accountSettings.every((definition) => (settings[definition.name] ?? "") !== "");
+    service.accountSettings.every(
+      ({ name }) => (settings[name] ?? "") !== "" || openSettings[name] !== undefined,
+    );
   // A key is tested with the settings it will be used with; before they are picked, reading what
   // the key reaches (as Continue does) tests it.
   let testSettings: AccountSettings | null = serviceAccount?.settings ?? {};
   if (needsSettings) testSettings = null;
-  if (needsSettings && settingsComplete) testSettings = settings;
+  if (needsSettings && settingsComplete) testSettings = pickedOf(settings);
   const testKey = async () => {
     setError(null);
     setWorks(false);
@@ -126,7 +135,7 @@ export function ServiceAccountForm(props: {
     if (needsSettings && !settingsComplete) throw new Error("Pick each setting.");
     await runApi((client) =>
       client.service.addAccount({
-        payload: { serviceId: service.id, key, settings: settings ?? {} },
+        payload: { serviceId: service.id, key, settings: pickedOf(settings ?? {}) },
       }),
     );
     captureAnalyticsEvent("service connected", { service: service.id });
@@ -191,13 +200,18 @@ export function ServiceAccountForm(props: {
         </KeyFields>
       </fieldset>
       {serviceAccount !== null && (
-        <SavedSettings definitions={service.accountSettings} settings={serviceAccount.settings} />
+        <SavedSettings
+          definitions={service.accountSettings}
+          settings={serviceAccount.settings}
+          unset={CHOSEN_IN_EACH_RECIPE}
+        />
       )}
       {settings !== null && (
         <SettingFields
           owner={service.id}
           definitions={service.accountSettings}
           settings={settings}
+          openSettings={openSettings}
           listChoices={(setting, accountSettings, signal) =>
             runApi(
               (client) =>

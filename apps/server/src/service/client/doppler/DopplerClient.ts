@@ -27,6 +27,7 @@ const PAGE_SIZE = 100;
 
 /** A config's name is its environment's slug and sbx's 31 characters, at most 60 in all. */
 const MAX_ENVIRONMENT_SLUG_LENGTH = 29;
+const fitsConfigName = (environment: string) => environment.length <= MAX_ENVIRONMENT_SLUG_LENGTH;
 
 /** The one service token sbx keeps on a config; making another removes the rest. */
 const TOKEN_NAME = "sbx";
@@ -49,6 +50,16 @@ const settingsOf = (operation: string, serviceAccountSettings: AccountSettings) 
         setting,
       );
     }),
+    Effect.filterOrFail(
+      ({ environment }) => fitsConfigName(environment),
+      () =>
+        ServiceError.refused(
+          Services.Doppler,
+          operation,
+          `Choose an environment whose slug has at most ${MAX_ENVIRONMENT_SLUG_LENGTH} characters: a config's name adds sbx's 31, and Doppler takes 60.`,
+          "environment",
+        ),
+    ),
   );
 
 const locationOf = (operation: string, serviceLocation: ServiceLocation) =>
@@ -102,18 +113,8 @@ export const DopplerClient = (configuration: {
       asServiceCall("listEnvironments"),
     );
 
-  const check = ({ project, environment }: DopplerSettings) => {
-    if (environment.length > MAX_ENVIRONMENT_SLUG_LENGTH) {
-      return Effect.fail(
-        ServiceError.refused(
-          Services.Doppler,
-          "check",
-          `Choose an environment whose slug has at most ${MAX_ENVIRONMENT_SLUG_LENGTH} characters: a config's name adds sbx's 31, and Doppler takes 60.`,
-          "environment",
-        ),
-      );
-    }
-    return environmentsOf(project).pipe(
+  const check = ({ project, environment }: DopplerSettings) =>
+    environmentsOf(project).pipe(
       Effect.flatMap((environments) => {
         if (environments.some(({ id }) => id === environment)) return Effect.void;
         return Effect.fail(
@@ -128,7 +129,6 @@ export const DopplerClient = (configuration: {
         );
       }),
     );
-  };
 
   const detect = Effect.gen(function* () {
     const [onlyProject, ...otherProjects] = yield* projects;
@@ -152,7 +152,7 @@ export const DopplerClient = (configuration: {
     return environmentsOf(project).pipe(
       Effect.map((environments) =>
         environments.flatMap(({ id, name }) => {
-          if (id === undefined) return [];
+          if (id === undefined || !fitsConfigName(id)) return [];
           return [{ value: id, label: name ?? id }];
         }),
       ),

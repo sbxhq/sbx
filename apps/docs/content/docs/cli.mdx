@@ -80,16 +80,17 @@ Commands take a repository as `owner/name`, and a sandbox by its id or the start
 
 ## Team
 
-| Command                                 | Does                                                |
-| --------------------------------------- | --------------------------------------------------- |
-| `sbx connection list`                   | Lists providers, their keys and base images.        |
-| `sbx connection build-image <provider>` | Builds a provider's base image again.               |
-| `sbx service list`                      | Lists services, their options and outputs.          |
-| `sbx agents list`                       | Lists coding agent accounts.                        |
-| `sbx agents add <agent>`                | Connects one: `amp`, `claude`, `cursor` or `devin`. |
-| `sbx agents remove <agent>`             | Disconnects one.                                    |
-| `sbx cleanup list`                      | Lists what sbx couldn't clean up.                   |
-| `sbx cleanup retry <cleanup>`           | Tries again.                                        |
-| `sbx cleanup dismiss <cleanup>`         | Stops trying, after you cleaned up yourself.        |
+| Command                                   | Does                                                 |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `sbx connection list`                     | Lists providers, their keys and base images.         |
+| `sbx connection build-image <provider>`   | Builds a provider's base image again.                |
+| `sbx service list`                        | Lists services, their options and outputs.           |
+| `sbx service choices <service> <setting>` | Lists what a recipe can name, such as Neon projects. |
+| `sbx agents list`                         | Lists coding agent accounts.                         |
+| `sbx agents add <agent>`                  | Connects one: `amp`, `claude`, `cursor` or `devin`.  |
+| `sbx agents remove <agent>`               | Disconnects one.                                     |
+| `sbx cleanup list`                        | Lists what sbx couldn't clean up.                    |
+| `sbx cleanup retry <cleanup>`             | Tries again.                                         |
+| `sbx cleanup dismiss <cleanup>`           | Stops trying, after you cleaned up yourself.         |
 
 `sbx sandbox list`, `sbx env list`, `sbx connection list` and `sbx agents list` take `--json`.

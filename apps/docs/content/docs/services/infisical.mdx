@@ -3,9 +3,9 @@ title: Infisical
 description: An Infisical project per sandbox, with a copy of your secrets.
 ---
 
-| Each sandbox gets    | Starts with            | Options |
-| -------------------- | ---------------------- | ------- |
-| A project of its own | A copy of your secrets | `from`  |
+| Each sandbox gets    | Starts with            | Options           |
+| -------------------- | ---------------------- | ----------------- |
+| A project of its own | A copy of your secrets | `project`, `from` |
 
 ## Connect
 
@@ -21,7 +21,7 @@ Create a machine identity with the organization's **Admin** role and [Universal 
 
 ### Paste it in sbx
 
-In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Infisical and paste its client ID and client secret. Pick the project and environment, then click **Connect Infisical**.
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Infisical and paste its client ID and client secret. Pick the project and environment, or leave them on **Chosen in each recipe** to use several, then click **Connect Infisical**.
 
 </Step>
 </Steps>
@@ -49,9 +49,10 @@ env:
 
 ## Options
 
-| Option | What it does                                             | Example                   |
-| ------ | -------------------------------------------------------- | ------------------------- |
-| `from` | The environment to copy. Defaults to the one you picked. | `with: { from: staging }` |
+| Option    | What it does                                                                      | Example                                      |
+| --------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
+| `project` | The project to copy, by its id. Needed when the account leaves it to each recipe. | `with: { project: <project id>, from: dev }` |
+| `from`    | The environment to copy. Defaults to the one you picked.                          | `with: { from: staging }`                    |
 
 <Callout title="Good to know">
 

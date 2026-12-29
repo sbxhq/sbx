@@ -1,8 +1,17 @@
-import { type ServiceId, ServiceRecipes, Services } from "@sbx/contract";
+import {
+  type AccountSettings,
+  type ServiceId,
+  ServiceRecipes,
+  Services,
+  openSettingsOf,
+  settingsLeftOpen,
+  settingsWithRecipe,
+} from "@sbx/contract";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import type { CallGuards } from "../../external/calls.ts";
@@ -45,19 +54,61 @@ const withStoredShapes = <Id extends ServiceId, Settings, Location extends Servi
         ),
       ),
     );
+  /** The account's settings with the ones the recipe names, decoded to the service's own. */
+  const settingsFor = Effect.fnUntraced(function* (
+    operation: string,
+    accountSettings: AccountSettings,
+    storedServiceOptions: StoredServiceOptions,
+  ) {
+    const settings = settingsWithRecipe(
+      serviceClient.serviceId,
+      accountSettings,
+      storedServiceOptions,
+    );
+    if (Result.isFailure(settings)) {
+      return yield* ServiceError.refused(
+        serviceClient.serviceId,
+        operation,
+        settings.failure.message,
+        settings.failure.setting,
+      );
+    }
+    return yield* serviceClient.settingsOf(operation, settings.success);
+  });
+  const check = Effect.fnUntraced(function* (accountSettings: AccountSettings) {
+    const [firstLeftOpen] = settingsLeftOpen(serviceClient.serviceId, accountSettings);
+    if (firstLeftOpen === undefined) {
+      yield* serviceClient.check(yield* serviceClient.settingsOf("check", accountSettings));
+      return;
+    }
+    // With a setting left open there is no whole place to look up: what the account picked before
+    // it has to be among what the key reaches, and listing the open one tests the key.
+    for (const setting of Object.keys(openSettingsOf(serviceClient.serviceId))) {
+      const settingChoices = yield* serviceClient.settingChoices(setting, accountSettings);
+      if (setting === firstLeftOpen.setting) return;
+      if (settingChoices.some(({ value }) => value === accountSettings[setting])) continue;
+      return yield* new ServiceError({
+        serviceId: serviceClient.serviceId,
+        operation: "check",
+        failure: "not-found",
+        retryable: false,
+        message: `The key can't see the account's ${setting}.`,
+        setting,
+      });
+    }
+  });
   return {
     serviceId: serviceClient.serviceId,
-    check: (settings) =>
-      serviceClient.settingsOf("check", settings).pipe(Effect.flatMap(serviceClient.check)),
+    check,
     detect: serviceClient.detect,
     settingChoices: serviceClient.settingChoices,
-    find: (settings, serviceResourceId) =>
-      serviceClient.settingsOf("find", settings).pipe(
+    find: (settings, serviceResourceId, options) =>
+      settingsFor("find", settings, options).pipe(
         Effect.flatMap((serviceSettings) => serviceClient.find(serviceSettings, serviceResourceId)),
         Effect.map(Option.map((location): ServiceLocation => location)),
       ),
     create: (settings, serviceResourceId, options) =>
-      Effect.all([serviceClient.settingsOf("create", settings), optionsOf("create", options)]).pipe(
+      Effect.all([settingsFor("create", settings, options), optionsOf("create", options)]).pipe(
         Effect.flatMap(([serviceSettings, serviceOptions]) =>
           serviceClient.create(serviceSettings, serviceResourceId, serviceOptions),
         ),

@@ -1878,6 +1878,44 @@ DELETE /api/services/accounts/:id                  refused while it has resource
   replaces one that works), the row before the key, a replacement marks the key unchecked first, a
   cached client per account that marks the key rejected when the service says unauthorized.
 
+**A setting left to each recipe.** An organization with several Neon projects has one account, and
+each repository names its own project. A service's recipe definition lists the settings an account
+may leave open and the option under `with` that names each (`openSettings` in `service/fields.ts`):
+
+```
+ service       setting an account may leave open   option
+ Neon          project                             project
+ PlanetScale   database                            database
+ Supabase      project                             project
+ Doppler       project, environment                project, environment
+ Infisical     project, environment                project, from (which also overrides a picked one)
+
+ account.settings { }  +  with: { project: b }   ─▶ project b
+ account.settings { a }                          ─▶ project a
+ account.settings { a }  +  with: { project: b } ─▶ refused: the account only uses a
+ account.settings { }                            ─▶ refused: name one under with: project
+```
+
+- `settingsWithRecipe` (contract, `service/openSettings.ts`) is that rule; the registry applies it
+  before a client finds or creates, and the editor shows the same refusal on the `service:` line. A
+  picked project stays a limit: any member can change a recipe, so naming another would reach past
+  what the admin picked.
+- A key saved with a setting left open is checked by listing what that setting can be.
+- `POST /api/services/accounts/:id/setting-choices` lists those choices with the stored key, for any
+  member, since every member writes recipes, and only for a setting the account leaves open.
+  `sbx service choices <service> <setting>` prints them, and `sbx recipe prompt` and
+  `sbx service list` name them (the first 30) beside each service. A service is often connected
+  after the agent read the prompt, so `sbx recipe save` lists what each service still needs, and
+  `sbx sandbox create` refuses a recipe that leaves a project unnamed, both with the choices.
+- The editor's completions under `services:` (`repositories/service-completions.ts`) add any offered
+  service whole, connected ones first, with the options it needs, then list the choices for each.
+  They come from the services' recipe definitions, so a new service has them without code; a
+  setting that depends on another (an environment) is listed for the project the recipe names.
+- A resource that failed takes the recipe's options as they are at the next start, so a missing or
+  mistyped project is fixed in the recipe. When its project changed, a new one is made: the old one is
+  detached if it has a location, and otherwise deleted through its operation, since an attempt whose
+  answer was lost may have started a branch in the old project. One that was ready stays where it is.
+
 ### The recipe
 
 ```yaml
@@ -1912,7 +1950,8 @@ env:
   service: neon   ◆ red           the service isn't offered, or was turned off
   ```
 
-- Changing `with:` changes only resources made from then on; existing sandboxes keep theirs.
+- Changing `with:` changes only resources made from then on, and ones that failed before they were
+  made; existing sandboxes keep theirs.
 - **Built (2026-11-30):** `RecipeService` is a union with a member per service, so the editor's
   JSON Schema branches on `service` and the server decodes typed options (`NeonOptions`).
   `checkRecipe` reports a `${services.<name>.<output>}` whose name or output doesn't exist, and

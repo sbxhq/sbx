@@ -3,9 +3,9 @@ title: Supabase
 description: A Supabase preview branch per sandbox.
 ---
 
-| Each sandbox gets                | Starts with              | Options |
-| -------------------------------- | ------------------------ | ------- |
-| A preview branch of your project | Your migrations, no data | `data`  |
+| Each sandbox gets                | Starts with              | Options           |
+| -------------------------------- | ------------------------ | ----------------- |
+| A preview branch of your project | Your migrations, no data | `project`, `data` |
 
 ## Connect
 
@@ -21,7 +21,7 @@ Create an access token at [supabase.com/dashboard/account/tokens](https://supaba
 
 ### Paste it in sbx
 
-In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Supabase and paste the key. Pick the project, then click **Connect Supabase**.
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Supabase and paste the key. Pick the project, or leave it on **Chosen in each recipe** to use several, then click **Connect Supabase**.
 
 <Screenshot
   name="connect-supabase"
@@ -58,9 +58,10 @@ env:
 
 ## Options
 
-| Option | What it does                                                                  | Example                |
-| ------ | ----------------------------------------------------------------------------- | ---------------------- |
-| `data` | `none` (default) or `copy`, to copy your project's data. Some plans allow it. | `with: { data: copy }` |
+| Option    | What it does                                                                         | Example                                   |
+| --------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `project` | The project to branch, by its ref. Needed when the account leaves it to each recipe. | `with: { project: abcdefghijklmnopqrst }` |
+| `data`    | `none` (default) or `copy`, to copy your project's data. Some plans allow it.        | `with: { data: copy }`                    |
 
 <Callout title="Good to know">
 

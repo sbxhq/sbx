@@ -3,6 +3,7 @@ import {
   KeyStatuses,
   type KeyStatus,
   newId,
+  openSettingsOf,
   type OrganizationId,
   ServiceAccountAlreadyAdded,
   ServiceAccountId,
@@ -16,6 +17,7 @@ import {
   ServiceNotOffered,
   ServiceNotReached,
   ServicesNotConnected,
+  settingsLeftOpen,
 } from "@sbx/contract";
 import { and, asc, countDistinct, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -288,7 +290,11 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
         serviceAccountSettings: AccountSettings,
       ) {
         const service = yield* offeredService(serviceId);
-        const invalidSetting = invalidSettingOf(service.accountSettings, serviceAccountSettings);
+        const invalidSetting = invalidSettingOf(
+          service.accountSettings,
+          serviceAccountSettings,
+          openSettingsOf(serviceId),
+        );
         if (invalidSetting !== undefined) {
           return yield* new ServiceAccountSettingInvalid({ serviceId, ...invalidSetting });
         }
@@ -358,7 +364,11 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
       ) {
         const { serviceId, settings } = addServiceAccount;
         const service = yield* offeredService(serviceId);
-        const invalidSetting = invalidSettingOf(service.accountSettings, settings);
+        const invalidSetting = invalidSettingOf(
+          service.accountSettings,
+          settings,
+          openSettingsOf(serviceId),
+        );
         if (invalidSetting !== undefined) {
           return yield* new ServiceAccountSettingInvalid({ serviceId, ...invalidSetting });
         }
@@ -444,6 +454,40 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
         return yield* get(organizationId, serviceAccountId);
       });
 
+      /** What a recipe can name for a setting the account leaves open, asked with its stored key. */
+      const openSettingChoices = Effect.fn("ServiceAccount.openSettingChoices")(function* (
+        organizationId: OrganizationId,
+        serviceAccountId: ServiceAccountId,
+        setting: string,
+        recipeAccountSettings: AccountSettings,
+      ) {
+        const { serviceId, serviceName, settings, accountSettings } = yield* get(
+          organizationId,
+          serviceAccountId,
+        );
+        const refused = (message: string) =>
+          new ServiceAccountSettingInvalid({ serviceId, setting, message });
+        const leftOpen = settingsLeftOpen(serviceId, settings).map((open) => open.setting);
+        if (!leftOpen.includes(setting)) {
+          let hint = "It leaves none open.";
+          if (leftOpen.length > 0) hint = `It leaves open: ${leftOpen.join(", ")}.`;
+          return yield* refused(
+            `The ${serviceName} account doesn't leave a ${setting} to its recipes. ${hint}`,
+          );
+        }
+        // Only what the account leaves open is the recipe's to name.
+        const knownSettings: Record<string, string> = { ...settings };
+        for (const open of leftOpen) knownSettings[open] = recipeAccountSettings[open] ?? "";
+        const dependsOn = accountSettings.find(({ name }) => name === setting)?.dependsOn;
+        if (dependsOn !== undefined && !knownSettings[dependsOn]) {
+          return yield* refused(`Name the ${dependsOn} first.`);
+        }
+        const serviceClient = yield* clients.get(serviceAccountId);
+        return yield* serviceClient
+          .settingChoices(setting, knownSettings)
+          .pipe(Effect.mapError(asked(serviceName)));
+      });
+
       const remove = Effect.fn("ServiceAccount.remove")(function* (
         organizationId: OrganizationId,
         serviceAccountId: ServiceAccountId,
@@ -476,6 +520,7 @@ export class ServiceAccount extends Context.Service<ServiceAccount>()(
         add,
         replaceKey,
         check,
+        openSettingChoices,
         remove,
         clientFor: (serviceAccountId: ServiceAccountId) => clients.get(serviceAccountId),
       };

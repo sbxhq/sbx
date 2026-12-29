@@ -76,6 +76,12 @@ export const ListServiceSettingChoices = Schema.Struct({
   settings: AccountSettings,
 });
 
+/** A setting the account leaves open, and the settings a recipe names before it. */
+export const ListOpenSettingChoices = Schema.Struct({
+  setting: Schema.String,
+  settings: AccountSettings,
+});
+
 const serviceParams = { serviceId: ServiceId };
 const serviceAccountParams = { serviceAccountId: ServiceAccountId };
 
@@ -143,6 +149,18 @@ export class ServiceApi extends HttpApiGroup.make("service")
         ServiceAccountSettingInvalid,
       ],
     }).annotate(RequiredAction, "manageServiceAccounts"),
+    // Every member writes recipes, so every member may read what one can name.
+    HttpApiEndpoint.post("openSettingChoices", "/accounts/:serviceAccountId/setting-choices", {
+      params: serviceAccountParams,
+      payload: ListOpenSettingChoices,
+      success: Schema.Array(SettingChoice),
+      error: [
+        ServiceAccountNotFound,
+        ServiceNotReached,
+        ServiceAccountKeyRejected,
+        ServiceAccountSettingInvalid,
+      ],
+    }),
     HttpApiEndpoint.delete("removeAccount", "/accounts/:serviceAccountId", {
       params: serviceAccountParams,
       error: [ServiceAccountNotFound, ServiceAccountInUse],

@@ -1,11 +1,21 @@
-import * as SchemaAST from "effect/SchemaAST";
+import * as Result from "effect/Result";
 
 import { CLI_RELEASES_REPOSITORY } from "../account/cli.ts";
 import { SBX_PORTS_IN_WORDS } from "../sandbox/vm.ts";
 import { type ServiceId, ServiceRecipes, Services } from "../service/fields.ts";
+import type { SettingChoice } from "../key/fields.ts";
+import {
+  openSettingsOf,
+  openSettingsToList,
+  settingsLeftOpen,
+  settingsWithRecipe,
+} from "../service/openSettings.ts";
+import { recipeOptionsOf } from "../service/recipeOptionsOf.ts";
+import type { ServiceAccountDetails } from "../service/ServiceApi.ts";
 import {
   DEFAULT_SANDBOX_SIZE,
   type RecipeFiles,
+  recipeServiceLocations,
   recipeSettingsJsonSchema,
   SANDBOX_SIZES,
   SETUP_TIMEOUT_MINUTES,
@@ -57,18 +67,68 @@ const optionsHeading = (requiredCount: number) => {
   return "  - Options under `with:`, which the service needs:";
 };
 
-const accountNote = (hasAccount: boolean) => {
-  if (hasAccount) return "The organization has an account.";
-  return "The organization has no account yet.";
+/** What the guide needs of an organization's account: which service, and what it leaves open. */
+export type GuideAccount = Pick<
+  ServiceAccountDetails,
+  "serviceId" | "settings" | "keyStatus" | "accountSettings"
+> & {
+  /** What the account's key reaches for the settings it leaves open, where it could be listed. */
+  readonly choices: ReadonlyArray<{
+    readonly setting: string;
+    readonly choices: ReadonlyArray<SettingChoice>;
+  }>;
 };
 
-const serviceEntry = (serviceId: ServiceId, hasAccount: boolean) => {
+/** More than this and the prompt names the command that lists them all. */
+const LISTED_CHOICES = 30;
+
+const choiceNote = ({ value, label }: SettingChoice) => {
+  if (label === value) return `\`${value}\``;
+  return `\`${value}\` (${label.replace(/\s+/gu, " ")})`;
+};
+
+const choicesNote = (serviceId: ServiceId, guideAccount: GuideAccount, setting: string) => {
+  const command = `\`sbx service choices ${serviceId} ${setting}`;
+  const dependsOn = openSettingsToList(guideAccount).find(
+    (open) => open.setting === setting,
+  )?.dependsOn;
+  if (dependsOn !== undefined) {
+    return `list them with ${command} --within ${dependsOn.setting}=<${dependsOn.setting}>\``;
+  }
+  const choices = guideAccount.choices.find((listed) => listed.setting === setting)?.choices ?? [];
+  if (choices.length === 0) return `list them with ${command}\``;
+  const listed = choices.slice(0, LISTED_CHOICES).map(choiceNote).join(", ");
+  if (choices.length <= LISTED_CHOICES) return listed;
+  return `${listed} and ${choices.length - LISTED_CHOICES} more, from ${command}\``;
+};
+
+const accountNote = (guideAccount: GuideAccount | undefined) => {
+  if (guideAccount === undefined) return "Not connected.";
+  return "Connected.";
+};
+
+/** The options the recipe has to name for this account, each with what it can be. */
+const leftOpenLines = (serviceId: ServiceId, account: GuideAccount | undefined) => {
+  if (account === undefined) return [];
+  const leftOpen = settingsLeftOpen(serviceId, account.settings);
+  if (leftOpen.length === 0) return [];
+  return [
+    "  - Name under `with:` (ask the person when you can't tell which the app uses):",
+    ...leftOpen.map(
+      ({ setting, option }) => `    - \`${option}\`: ${choicesNote(serviceId, account, setting)}`,
+    ),
+  ];
+};
+
+const serviceEntry = (serviceId: ServiceId, account: GuideAccount | undefined) => {
   const recipeDefinition = ServiceRecipes[serviceId];
-  const options = Object.entries(recipeDefinition.options.fields).map(([option, schema]) => ({
-    option,
-    required: !SchemaAST.isOptional(schema.ast),
-    description: SchemaAST.resolveDescription(schema.ast),
-  }));
+  // Named above where the account leaves them open, and refused where it picked one.
+  const accountOptions = Object.values(openSettingsOf(serviceId))
+    .filter(({ overridesAccount }) => account !== undefined && overridesAccount !== true)
+    .map(({ option }) => option);
+  const options = recipeOptionsOf(serviceId).filter(
+    ({ option }) => !accountOptions.includes(option),
+  );
   const optionLines = options.map(({ option, required, description }) =>
     optionNote(option, required, description),
   );
@@ -76,7 +136,8 @@ const serviceEntry = (serviceId: ServiceId, hasAccount: boolean) => {
     optionLines.unshift(optionsHeading(options.filter(({ required }) => required).length));
   }
   return [
-    `- \`${serviceId}\`: ${recipeDefinition.description}. ${accountNote(hasAccount)}`,
+    `- \`${serviceId}\`: ${recipeDefinition.description}. ${accountNote(account)}`,
+    ...leftOpenLines(serviceId, account),
     ...optionLines,
     "  - Outputs:",
     ...Object.entries(recipeDefinition.outputs).map(
@@ -86,28 +147,76 @@ const serviceEntry = (serviceId: ServiceId, hasAccount: boolean) => {
   ].join("\n");
 };
 
+/** What a recipe's service still needs before a sandbox can start; `connected` tells the two apart. */
+export type RecipeServiceGap = { readonly connected: boolean; readonly message: string };
+
+/**
+ * What each service in a recipe still needs, as the accounts are now: a service is often connected
+ * after the agent read the prompt, so the prompt couldn't name its projects.
+ */
+export const recipeServiceGapsOf = (
+  sbxYaml: string,
+  accounts: ReadonlyArray<GuideAccount>,
+): ReadonlyArray<RecipeServiceGap> =>
+  recipeServiceLocations(sbxYaml).flatMap(
+    ({ name, serviceId, options }): ReadonlyArray<RecipeServiceGap> => {
+      const account = accounts.find((each) => each.serviceId === serviceId);
+      if (account === undefined) {
+        let message = `services.${name}: ${serviceId} isn't connected.`;
+        const [setting] = Object.keys(openSettingsOf(serviceId));
+        if (setting !== undefined) {
+          message = `${message} Once it is, \`sbx service list\` shows whether to name a ${setting}.`;
+        }
+        return [{ connected: false, message }];
+      }
+      const settings = settingsWithRecipe(serviceId, account.settings, options);
+      if (Result.isSuccess(settings)) return [];
+      const unnamed = settingsLeftOpen(serviceId, account.settings).filter(
+        ({ option }) => options[option] === undefined,
+      );
+      if (unnamed.length === 0) {
+        return [{ connected: true, message: `services.${name}: ${settings.failure.message}` }];
+      }
+      return unnamed.map(({ setting, option }) => ({
+        connected: true,
+        message: `services.${name}: name \`${option}\` under \`with:\`: ${choicesNote(serviceId, account, setting)}`,
+      }));
+    },
+  );
+
 /** Shared by the prompt and `sbx service list`, so both describe the services alike. */
 export const servicesGuideOf = (
   offeredServiceIds: ReadonlyArray<ServiceId>,
-  accountServiceIds: ReadonlyArray<ServiceId>,
+  accounts: ReadonlyArray<GuideAccount>,
   organizationUrl: string,
 ) =>
   [
     `Each service makes a resource of its own for every sandbox, such as a database branch, from the organization's account, before \`setup\` runs; its outputs reach the app through \`env\`. sbx refuses to start a sandbox whose recipe names a service the organization has no account for until a person adds one under Settings → Services (${servicesSettingsUrl(organizationUrl)}).`,
     "",
     ...offeredServiceIds.map((serviceId) =>
-      serviceEntry(serviceId, accountServiceIds.includes(serviceId)),
+      serviceEntry(
+        serviceId,
+        accounts.find((account) => account.serviceId === serviceId),
+      ),
     ),
   ].join("\n");
 
 // The example's database comes from a service the organization has where it can, since agents copy it.
-const exampleServiceOf = (serviceIds: ReadonlyArray<ServiceId>) =>
-  [...serviceIds, ...Object.values(Services)].find(
+const exampleServiceOf = (accounts: ReadonlyArray<GuideAccount>) =>
+  [...accounts.map(({ serviceId }) => serviceId), ...Object.values(Services)].find(
     (serviceId) =>
       ServiceRecipes[serviceId].kind === "database" && "url" in ServiceRecipes[serviceId].outputs,
   );
 
-const exampleOf = (exampleServiceId: ServiceId | undefined) => {
+const exampleWithLines = (account: GuideAccount | undefined) => {
+  if (account === undefined) return [];
+  const leftOpen = settingsLeftOpen(account.serviceId, account.settings);
+  if (leftOpen.length === 0) return [];
+  return ["    with:", ...leftOpen.map(({ option }) => `      ${option}: <${option}>`)];
+};
+
+const exampleOf = (accounts: ReadonlyArray<GuideAccount>) => {
+  const exampleServiceId = exampleServiceOf(accounts);
   const dockerfile = ["```dockerfile", "FROM sbx", "RUN mise use --global node@22 pnpm@9", "```"];
   const processes = [
     "processes:",
@@ -140,6 +249,7 @@ const exampleOf = (exampleServiceId: ServiceId | undefined) => {
     "services:",
     "  db:",
     `    service: ${exampleServiceId}`,
+    ...exampleWithLines(accounts.find(({ serviceId }) => serviceId === exampleServiceId)),
     "env:",
     "  DATABASE_URL: ${services.db.url}",
     "  APP_URL: ${previews.app.url}",
@@ -149,10 +259,10 @@ const exampleOf = (exampleServiceId: ServiceId | undefined) => {
 
 /**
  * What an agent needs beyond the repository: how sbx runs a recipe and every service it offers.
- * `serviceIds` are the organization's accounts; `organizationUrl` is its pages in sbx's web app,
+ * `accounts` are the organization's accounts; `organizationUrl` is its pages in sbx's web app,
  * `https://<app>/<slug>`, for its settings link.
  */
-export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, organizationUrl: string) =>
+export const recipeGuideOf = (accounts: ReadonlyArray<GuideAccount>, organizationUrl: string) =>
   [
     "## How sbx builds and runs a recipe",
     "",
@@ -201,11 +311,11 @@ export const recipeGuideOf = (serviceIds: ReadonlyArray<ServiceId>, organization
     "",
     "### Services",
     "",
-    servicesGuideOf(Object.values(Services), serviceIds, organizationUrl),
+    servicesGuideOf(Object.values(Services), accounts, organizationUrl),
     "",
     "### An example",
     "",
-    ...exampleOf(exampleServiceOf(serviceIds)),
+    ...exampleOf(accounts),
     "",
     "### sbx.yaml's JSON Schema",
     "",
@@ -233,7 +343,7 @@ const savedRecipeSection = (recipeFiles: RecipeFiles) => [
 export const recipePromptOf = (
   repositoryDetails: RepositoryDetails,
   repositoryRecipe: RepositoryRecipe,
-  serviceIds: ReadonlyArray<ServiceId>,
+  accounts: ReadonlyArray<GuideAccount>,
   organizationUrl: string,
 ) => {
   const appOrigin = new URL(organizationUrl).origin;
@@ -275,7 +385,7 @@ export const recipePromptOf = (
     "",
     "## 3. Give each dependency a source",
     "",
-    "- **A service below**, when one offers it (the one picked in step 2, when several do), so each sandbox gets its own: a database comes from a service with the same engine, an analytics store from the service that hosts it. Its outputs reach the app through `env`, and `setup` brings the resource to the branch's schema (migrations, a schema deploy). Name the service even when the organization has no account for it yet; the person adds one before the first sandbox. `sbx service list` lists them as they are now, with the accounts the organization has.",
+    "- **A service below**, when one offers it (the one picked in step 2, when several do), so each sandbox gets its own: a database comes from a service with the same engine, an analytics store from the service that hosts it. Its outputs reach the app through `env`, and `setup` brings the resource to the branch's schema (migrations, a schema deploy). Name the service even when the organization has no account for it yet; the person adds one before the first sandbox. A service connected after you read this isn't in the list below: `sbx service list` shows them as they are now, with the projects or databases to name. Run it again once the person has connected one, and before the first sandbox.",
     "- **The VM**, for the rest: system packages in the Dockerfile and a process for each server. Containers the dev setup runs (a sync engine, a cloud emulator) need Docker, which the base image doesn't have: install it in the Dockerfile where it isn't there already, add `user` to the `docker` group, and run each container as a process that waits until `docker info` answers.",
     "- **The app's own development mode**, for outside accounts: where the app can run without one (its own sign-in instead of an OAuth provider, a local mail catcher), use that. ",
     `- **A repository environment variable**, for a credential from an outside account, which only the person has and the app can't run without (a payment provider's test key, a development OAuth app's secret): every sandbox gets it in its env, and it never sits in the recipe. \`sbx env list ${fullName}\` shows the ones the repository has. Copy a credential there only with the person's go-ahead, and never print its value: \`sbx env import ${fullName} <file> --type secret\` for values the checkout already has (an \`.env.local\`; import a file that holds only the names the app needs), or leave it to the person, with \`sbx env set ${fullName} <NAME>\`, which reads the value from stdin. A value that isn't secret and is the same in every sandbox belongs in the recipe's \`env\` instead. These credentials are the only values to ask the person for: a password or key that only this app checks is yours to make up, as below.`,
@@ -300,7 +410,7 @@ export const recipePromptOf = (
     "## 5. Check and save it",
     "",
     "1. Run `sbx recipe check` in the repository's root and fix every issue it lists, until it lists none.",
-    `2. Run \`sbx recipe save ${fullName}\` to save the recipe in sbx.`,
+    `2. Run \`sbx recipe save ${fullName}\` to save the recipe in sbx. It lists what each service still needs.`,
     "",
     "sbx keeps the recipe you saved, so leave `.sbx/` uncommitted: whether the files also go into the repository is the person's choice.",
     "",
@@ -315,6 +425,6 @@ export const recipePromptOf = (
     `When \`.sbx/hiccups.md\` lists any, this is part of the work, not an extra. If you go on to start a sandbox, add what you meet there and do this after it, whether or not its app came up. Show the list to the person and ask whether to send it to sbx's team as feedback. Send it only once they say yes, and as they edited it: \`sbx feedback - -f type=recipe -f repository=${fullName} < .sbx/hiccups.md\`. Delete the file only once they have answered, sent or not.`,
     "",
     ...savedRecipe,
-    recipeGuideOf(serviceIds, organizationUrl),
+    recipeGuideOf(accounts, organizationUrl),
   ].join("\n");
 };

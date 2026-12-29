@@ -95,6 +95,7 @@ export type AnyServiceClient = {
   readonly find: (
     settings: AccountSettings,
     serviceResourceId: ServiceResourceId,
+    options: StoredServiceOptions,
   ) => Effect.Effect<Option.Option<ServiceLocation>, ServiceError>;
   readonly create: (
     settings: AccountSettings,

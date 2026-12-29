@@ -3,9 +3,9 @@ title: Neon
 description: A Neon branch per sandbox, with your data.
 ---
 
-| Each sandbox gets        | Starts with | Options            |
-| ------------------------ | ----------- | ------------------ |
-| A branch of your project | Your data   | `database`, `role` |
+| Each sandbox gets        | Starts with | Options                       |
+| ------------------------ | ----------- | ----------------------------- |
+| A branch of your project | Your data   | `project`, `database`, `role` |
 
 ## Connect
 
@@ -21,7 +21,7 @@ Create an [API key](https://neon.com/docs/manage/api-keys) in Neon.
 
 ### Paste it in sbx
 
-In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Neon and paste the key. Pick the project, then click **Connect Neon**.
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Neon and paste the key. Pick the project, or leave it on **Chosen in each recipe** to use several, then click **Connect Neon**.
 
 </Step>
 </Steps>
@@ -47,13 +47,15 @@ env:
 
 ## Options
 
-| Option     | What it does                                                   | Example                     |
-| ---------- | -------------------------------------------------------------- | --------------------------- |
-| `database` | The database to connect to. Defaults to the branch's only one. | `with: { database: app }`   |
-| `role`     | The role to connect as. Defaults to the database's owner.      | `with: { role: app_owner }` |
+| Option     | What it does                                                                        | Example                                   |
+| ---------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| `project`  | The project to branch, by its id. Needed when the account leaves it to each recipe. | `with: { project: misty-cloud-41028837 }` |
+| `database` | The database to connect to. Defaults to the branch's only one.                      | `with: { database: app }`                 |
+| `role`     | The role to connect as. Defaults to the database's owner.                           | `with: { role: app_owner }`               |
 
 <Callout title="Good to know">
 
+- `sbx service choices neon project` lists the projects your key reaches, and so does the recipe editor.
 - `url` goes through Neon's pooler. Run migrations over `directUrl`.
 - Neon's free plan allows 10 branches per project, so about 9 sandboxes. Pausing doesn't free a branch; deleting the sandbox does.
 

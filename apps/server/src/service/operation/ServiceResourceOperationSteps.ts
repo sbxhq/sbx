@@ -151,7 +151,9 @@ export class ServiceResourceOperationSteps extends Context.Service<ServiceResour
         /** The resource an earlier create already started, named after its id. */
         const findResource = () =>
           serviceClient().pipe(
-            Effect.flatMap((client) => client.find(targetResource.settings, targetResource.id)),
+            Effect.flatMap((client) =>
+              client.find(targetResource.settings, targetResource.id, targetResource.options),
+            ),
             asServiceStep("FindResource", Schema.Option(ServiceLocation)),
           );
 

@@ -3,9 +3,9 @@ title: PlanetScale
 description: A PlanetScale branch per sandbox, with your schema.
 ---
 
-| Each sandbox gets         | Starts with          | Options  |
-| ------------------------- | -------------------- | -------- |
-| A branch of your database | Your schema, no data | `parent` |
+| Each sandbox gets         | Starts with          | Options              |
+| ------------------------- | -------------------- | -------------------- |
+| A branch of your database | Your schema, no data | `database`, `parent` |
 
 ## Connect
 
@@ -21,7 +21,7 @@ Create a [service token](https://planetscale.com/docs/api/service-tokens) with `
 
 ### Paste it in sbx
 
-In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to PlanetScale and paste its ID and token. Pick the organization and database, then click **Connect PlanetScale**.
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to PlanetScale and paste its ID and token. Pick the organization and the database, or leave the database on **Chosen in each recipe** to use several, then click **Connect PlanetScale**.
 
 </Step>
 </Steps>
@@ -45,9 +45,10 @@ env:
 
 ## Options
 
-| Option   | What it does                                              | Example                     |
-| -------- | --------------------------------------------------------- | --------------------------- |
-| `parent` | The branch to start from. Defaults to the default branch. | `with: { parent: staging }` |
+| Option     | What it does                                                              | Example                     |
+| ---------- | ------------------------------------------------------------------------- | --------------------------- |
+| `database` | The database to branch. Needed when the account leaves it to each recipe. | `with: { database: shop }`  |
+| `parent`   | The branch to start from. Defaults to the default branch.                 | `with: { parent: staging }` |
 
 <Callout title="Good to know">
 

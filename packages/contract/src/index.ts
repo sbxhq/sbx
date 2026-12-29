@@ -50,6 +50,8 @@ export * from "./sandbox/states.ts";
 export * from "./sandbox/vm.ts";
 export * from "./service/errors.ts";
 export * from "./service/fields.ts";
+export * from "./service/openSettings.ts";
+export * from "./service/recipeOptionsOf.ts";
 export * from "./service/ServiceApi.ts";
 export * from "./service/ServiceResourceApi.ts";
 export * from "./webhook/errors.ts";

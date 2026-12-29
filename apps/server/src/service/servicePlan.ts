@@ -13,6 +13,8 @@ export type RecordedResource<Service extends string = ServiceId> = {
   readonly status: ServiceResourceStatus;
   /** Whether anything was made at the service for it (a location is recorded). */
   readonly located: boolean;
+  /** Not ready, and the recipe names another project or database for it than when it was recorded. */
+  readonly moved: boolean;
 };
 
 /** A service the recipe names. */
@@ -24,17 +26,20 @@ export type WantedService<Options, Service extends string = ServiceId> = {
 
 /**
  * What an operation does to a sandbox's resources, given the recipe as it is now. Nothing here
- * deletes a resource: `forget` only drops a row that holds nothing at the service (a refusal before
- * anything was made).
+ * deletes a resource that was made: `forget` only drops a row that holds nothing at the service (a
+ * refusal before anything was made), and `replace` deletes what an attempt whose answer was lost may
+ * have started.
  */
 export type ServicePlan<Options, Service extends string = ServiceId> = {
   /** Attached and named again as they are; made already or being made. */
   readonly keep: ReadonlyArray<ServiceResourceId>;
   /** Refused last time and named again: made again in the same row. */
   readonly retry: ReadonlyArray<ServiceResourceId>;
+  /** Refused before anything was recorded as made, and moved: deleted, and made anew in `make`. */
+  readonly replace: ReadonlyArray<ServiceResourceId>;
   /** Detached, and named again with the same service: back in the app's env. */
   readonly reattach: ReadonlyArray<ServiceResourceId>;
-  /** No longer named, or named for another service now: kept, out of the app's env. */
+  /** No longer named, or named for another service, project or database now: kept, out of the app's env. */
   readonly detach: ReadonlyArray<ServiceResourceId>;
   readonly forget: ReadonlyArray<ServiceResourceId>;
   /** Named with nothing to keep, retry or reattach: a new resource each. */
@@ -65,7 +70,8 @@ const letGo = (
 
 /**
  * The plan for a sandbox's resources: data in, data out, walked against its rules in
- * `tools/service-plan`. Options never cause a re-make: they apply only when a resource is made.
+ * `tools/service-plan`. Options never cause a
+ * ready resource to be made again: they apply only when a resource is made.
  */
 export const servicePlan = <Options, Service extends string = ServiceId>(
   recordedResources: ReadonlyArray<RecordedResource<Service>>,
@@ -73,6 +79,7 @@ export const servicePlan = <Options, Service extends string = ServiceId>(
 ): ServicePlan<Options, Service> => {
   const keep: Array<ServiceResourceId> = [];
   const retry: Array<ServiceResourceId> = [];
+  const replace: Array<ServiceResourceId> = [];
   const reattach: Array<ServiceResourceId> = [];
   const detach: Array<ServiceResourceId> = [];
   const forget: Array<ServiceResourceId> = [];
@@ -90,6 +97,12 @@ export const servicePlan = <Options, Service extends string = ServiceId>(
     const current = attached.find(
       ({ name, serviceId }) => name === wanted.name && serviceId === wanted.serviceId,
     );
+    if (current?.status === ServiceResourceStatuses.Failed && current.moved) {
+      if (current.located) detach.push(current.id);
+      else replace.push(current.id);
+      make.push(wanted);
+      continue;
+    }
     if (current?.status === ServiceResourceStatuses.Failed) {
       retry.push(current.id);
       continue;
@@ -103,8 +116,9 @@ export const servicePlan = <Options, Service extends string = ServiceId>(
     // The newest detached one of the same name and service, which the ids order by.
     const detached = recordedResources
       .filter(
-        ({ name, serviceId, status }) =>
+        ({ name, serviceId, status, moved }) =>
           status === ServiceResourceStatuses.Detached &&
+          !moved &&
           name === wanted.name &&
           serviceId === wanted.serviceId,
       )
@@ -116,5 +130,5 @@ export const servicePlan = <Options, Service extends string = ServiceId>(
     make.push(wanted);
   }
 
-  return { keep, retry, reattach, detach, forget, make };
+  return { keep, retry, replace, reattach, detach, forget, make };
 };

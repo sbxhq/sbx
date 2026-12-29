@@ -336,7 +336,7 @@ export const InfisicalClient = (configuration: {
           ServiceError.refused(
             Services.Infisical,
             "create",
-            `The account's project has no environment ${environment} to copy from.`,
+            `The project has no environment ${environment} to copy from.`,
           ),
         ),
       ),

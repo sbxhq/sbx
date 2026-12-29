@@ -21,6 +21,7 @@ import type * as React from "react";
 import { useState } from "react";
 
 import { errorMessage } from "../account/auth-client.ts";
+import { useOpenSettingChoices } from "../services/use-open-setting-choices.ts";
 import { useServiceAccounts } from "../services/use-service-accounts.ts";
 import { useServices } from "../services/use-services.ts";
 import { runApi } from "../shared/run-api.ts";
@@ -78,6 +79,7 @@ function Editor(props: { repositoryId: RepositoryId; savedRecipe: RepositoryReci
   const [failure, setFailure] = useState<string | null>(null);
   const serviceAccounts = useServiceAccounts();
   const services = useServices();
+  const openSettingChoices = useOpenSettingChoices(serviceAccounts.data ?? [], files.sbxYaml);
   const issues = checkRecipe(files);
   const changed =
     files.dockerfile !== props.savedRecipe.dockerfile ||
@@ -92,6 +94,7 @@ function Editor(props: { repositoryId: RepositoryId; savedRecipe: RepositoryReci
         keyStatus,
         settings,
         accountSettings: accountSettings.map(({ name, label }) => ({ name, label })),
+        choices: openSettingChoices.filter((each) => each.serviceId === serviceId),
       })),
     };
   }

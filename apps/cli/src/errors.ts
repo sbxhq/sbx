@@ -1,3 +1,4 @@
+import { ServiceId } from "@sbx/contract";
 import { CliError } from "effect/cli";
 import { HttpClientError } from "effect/http";
 import * as Schema from "effect/Schema";
@@ -320,6 +321,16 @@ export class NoSuchCleanup extends Schema.TaggedError<NoSuchCleanup>()("NoSuchCl
   }
 }
 
+/** The recipe leaves out a project or database that an account leaves to each recipe. */
+export class RecipeServicesUnnamed extends Schema.TaggedError<RecipeServicesUnnamed>()(
+  "RecipeServicesUnnamed",
+  { gapLines: Schema.Array(Schema.String) },
+) {
+  override get [CliError.userMessage]() {
+    return ["Fix the recipe and save it, then try again:", ...this.gapLines].join("\n");
+  }
+}
+
 /** A sandbox `--wait` watched settled without its app up. */
 export class SandboxNotReady extends Schema.TaggedError<SandboxNotReady>()("SandboxNotReady", {
   sshHost: Schema.String,
@@ -336,5 +347,14 @@ export class FeedbackNoteMissing extends Schema.TaggedError<FeedbackNoteMissing>
 ) {
   override get [CliError.userMessage]() {
     return 'No feedback came in. Write it as an argument, sbx feedback "<note>", or pipe it in with sbx feedback -.';
+  }
+}
+
+export class ServiceAccountMissing extends Schema.TaggedError<ServiceAccountMissing>()(
+  "ServiceAccountMissing",
+  { serviceId: ServiceId, settingsUrl: Schema.String },
+) {
+  override get [CliError.userMessage]() {
+    return `The organization has no ${this.serviceId} account. Add one under Settings → Services: ${this.settingsUrl}`;
   }
 }

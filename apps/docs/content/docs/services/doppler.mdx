@@ -3,9 +3,9 @@ title: Doppler
 description: A Doppler branch config per sandbox.
 ---
 
-| Each sandbox gets | Starts with                | Options |
-| ----------------- | -------------------------- | ------- |
-| A branch config   | Your secrets, kept in sync | None    |
+| Each sandbox gets | Starts with                | Options                  |
+| ----------------- | -------------------------- | ------------------------ |
+| A branch config   | Your secrets, kept in sync | `project`, `environment` |
 
 ## Connect
 
@@ -21,7 +21,7 @@ Create a service account with access to the project, and a token for it.
 
 ### Paste it in sbx
 
-In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Doppler and paste the key. Pick the project and environment, then click **Connect Doppler**.
+In [Settings → Services](https://app.getsbx.com/settings/services), click **Connect** next to Doppler and paste the key. Pick the project and environment, or leave them on **Chosen in each recipe** to use several, then click **Connect Doppler**.
 
 </Step>
 </Steps>
@@ -43,7 +43,10 @@ env:
 
 ## Options
 
-None.
+| Option        | What it does                                                                                    | Example                                    |
+| ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `project`     | The project to use. Needed when the account leaves it to each recipe.                           | `with: { project: web, environment: dev }` |
+| `environment` | The environment to inherit from, by its slug. Needed when the account leaves it to each recipe. | `with: { environment: dev }`               |
 
 <Callout title="Good to know">
 

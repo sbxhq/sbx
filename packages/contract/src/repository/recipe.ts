@@ -570,22 +570,38 @@ export const checkRecipe = (recipeFiles: RecipeFiles): ReadonlyArray<RecipeIssue
   ...checkSbxYaml(recipeFiles.sbxYaml),
 ];
 
+/** A service without its `with:` options that have no value yet, as while someone types one. */
+const withoutEmptyOptions = (writtenService: Schema.Json): Schema.Json => {
+  const service = Schema.decodeUnknownResult(
+    Schema.Struct({ service: Schema.Json, with: Schema.NullOr(Schema.JsonObject) }),
+  )(writtenService);
+  if (Result.isFailure(service)) return writtenService;
+  const options = Record.filter(service.success.with ?? {}, (value) => value !== null);
+  return { service: service.success.service, with: options };
+};
+
 /**
- * The services a recipe names, by name, read even from a recipe with other problems, for the
- * editor's completions and the account check.
+ * A recipe's `services:`, each read by itself, even from a recipe with other problems, so a service
+ * being written hides neither the others nor what it already names.
  */
-export const recipeServicesOf = (sbxYaml: string): Readonly<Record<string, ServiceId>> => {
+const readRecipeServices = (sbxYaml: string): Readonly<Record<string, RecipeService>> => {
   const settings = Result.try({
     try: () => parseDocument(sbxYaml).toJS(),
     catch: () => null,
   });
   if (Result.isFailure(settings)) return {};
   const services = Schema.decodeUnknownResult(
-    Schema.Struct({ services: Schema.Record(Schema.String, RecipeService) }),
+    Schema.Struct({ services: Schema.Record(Schema.String, Schema.Json) }),
   )(settings.success);
   if (Result.isFailure(services)) return {};
-  return Record.map(services.success.services, (recipeService) => recipeService.service);
+  return Record.filterMap(services.success.services, (writtenService) =>
+    Schema.decodeUnknownResult(RecipeService)(withoutEmptyOptions(writtenService)),
+  );
 };
+
+/** The services a recipe names, by name, for the editor's completions and the account check. */
+export const recipeServicesOf = (sbxYaml: string): Readonly<Record<string, ServiceId>> =>
+  Record.map(readRecipeServices(sbxYaml), (recipeService) => recipeService.service);
 
 /** The ports a recipe opens as previews, by name; none from a recipe that doesn't read, for the editor. */
 export const recipePreviewNamesOf = (sbxYaml: string): ReadonlyArray<string> => {
@@ -596,14 +612,23 @@ export const recipePreviewNamesOf = (sbxYaml: string): ReadonlyArray<string> => 
   );
 };
 
-/** Each recipe service's `service:` value and where it is in sbx.yaml, as offsets. */
+/** Each recipe service's `service:` value, its options, and where it is in sbx.yaml, as offsets. */
 export const recipeServiceLocations = (sbxYaml: string) => {
-  const recipeServices = recipeServicesOf(sbxYaml);
+  const recipeServices = readRecipeServices(sbxYaml);
   const document = parseDocument(sbxYaml);
-  return Object.entries(recipeServices).flatMap(([name, serviceId]) => {
+  return Object.entries(recipeServices).flatMap(([name, recipeService]) => {
     const serviceNode = document.getIn(["services", name, "service"], true);
     if (!isNode(serviceNode) || !serviceNode.range) return [];
-    return [{ name, serviceId, from: serviceNode.range[0], to: serviceNode.range[1] }];
+    const options: Schema.JsonObject = { ...recipeService.with };
+    return [
+      {
+        name,
+        serviceId: recipeService.service,
+        options,
+        from: serviceNode.range[0],
+        to: serviceNode.range[1],
+      },
+    ];
   });
 };
 

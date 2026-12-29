@@ -2,6 +2,10 @@
   "name": "@sbx/web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./repositories/service-account-notes": "./src/repositories/service-account-notes.ts",
+    "./repositories/service-completions": "./src/repositories/service-completions.ts"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",

@@ -43,6 +43,15 @@ export const ServiceHandlers = HttpApiBuilder.group(
         const { organizationId } = yield* CurrentUser;
         return yield* serviceAccount.check(organizationId, params.serviceAccountId);
       }),
+      openSettingChoices: Effect.fn(function* ({ params, payload }) {
+        const { organizationId } = yield* CurrentUser;
+        return yield* serviceAccount.openSettingChoices(
+          organizationId,
+          params.serviceAccountId,
+          payload.setting,
+          payload.settings,
+        );
+      }),
       removeAccount: Effect.fn(function* ({ params }) {
         const { organizationId } = yield* CurrentUser;
         return yield* serviceAccount.remove(organizationId, params.serviceAccountId);

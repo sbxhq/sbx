@@ -6,9 +6,11 @@ import { Input } from "@sbx/ui/components/input";
 export function SavedSettings(props: {
   definitions: ReadonlyArray<AccountSettingDefinition>;
   settings: AccountSettings;
+  /** What a setting without a value reads as. */
+  unset?: string;
 }) {
   return props.definitions.map((definition) => {
-    const value = props.settings[definition.name] ?? "";
+    const value = props.settings[definition.name] ?? props.unset ?? "";
     const label = definition.fixed?.find((choice) => choice.value === value)?.label ?? value;
     return (
       <Field key={definition.name}>

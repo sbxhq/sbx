@@ -14,7 +14,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 /**
  * Every sandbox of up to two recorded resources (two names, two services, every status, with and
- * without a location) against every recipe of up to two services, with two option values, so the
+ * without a location, moved to another project or not) against every recipe of up to two services, with two option values, so the
  * plan's rules hold in every case, not only in the ones a test thought of.
  */
 const SERVICES = ["first", "second"] as const;
@@ -38,12 +38,26 @@ const possibleResources = (serviceResourceId: ServiceResourceId) =>
               (status !== ServiceResourceStatuses.Ready &&
                 status !== ServiceResourceStatuses.Detached),
           )
-          .map((located): RecordedResource<Service> => ({
+          // Only one that isn't ready can have moved.
+          .flatMap((located) => {
+            if (
+              status !== ServiceResourceStatuses.Failed &&
+              status !== ServiceResourceStatuses.Detached
+            ) {
+              return [{ located, moved: false }];
+            }
+            return [
+              { located, moved: false },
+              { located, moved: true },
+            ];
+          })
+          .map(({ located, moved }): RecordedResource<Service> => ({
             id: serviceResourceId,
             name,
             serviceId,
             status,
             located,
+            moved,
           })),
       ),
     ),
@@ -98,6 +112,7 @@ const cases = sandboxes.flatMap((recordedResources) =>
 const touched = (plan: ReturnType<typeof servicePlan<string, Service>>) => [
   ...plan.keep,
   ...plan.retry,
+  ...plan.replace,
   ...plan.reattach,
   ...plan.detach,
   ...plan.forget,
@@ -114,6 +129,22 @@ describe("servicePlan", () => {
         const forgotten = recordedResources.find((recordedResource) => recordedResource.id === id);
         expect(forgotten?.located).toBe(false);
         expect(forgotten?.status).toBe(ServiceResourceStatuses.Failed);
+      }
+    }
+  });
+
+  it("replaces only a refused resource that moved before anything was made for it", () => {
+    for (const { recordedResources, plan } of cases) {
+      for (const id of plan.replace) {
+        const replaced = recordedResources.find((recordedResource) => recordedResource.id === id);
+        expect(replaced).toMatchObject({
+          located: false,
+          moved: true,
+          status: ServiceResourceStatuses.Failed,
+        });
+      }
+      for (const id of [...plan.retry, ...plan.reattach]) {
+        expect(recordedResources.find((candidate) => candidate.id === id)?.moved).toBe(false);
       }
     }
   });
@@ -159,7 +190,8 @@ describe("servicePlan", () => {
     for (const { recordedResources, wantedServices, plan } of cases) {
       for (const recordedResource of recordedResources) {
         const wanted = wantedServices.find(({ name }) => name === recordedResource.name);
-        const stillNamed = wanted?.serviceId === recordedResource.serviceId;
+        const stillNamed =
+          wanted?.serviceId === recordedResource.serviceId && !recordedResource.moved;
         const attachedAndMade =
           (recordedResource.status === ServiceResourceStatuses.Ready ||
             recordedResource.status === ServiceResourceStatuses.Failed) &&

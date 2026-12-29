@@ -1,6 +1,8 @@
 import {
+  type AccountSettings,
   newId,
   newOperationId,
+  openSettingsOf,
   OperationId,
   type OrganizationId,
   type SandboxId,
@@ -21,6 +23,7 @@ import * as Schema from "effect/Schema";
 import { Database } from "../database/Database.ts";
 import { organizationSecretPath, SecretName } from "../secret/fields.ts";
 import { SecretStore } from "../secret/SecretStore.ts";
+import type { StoredServiceOptions } from "./client/ServiceClient.ts";
 import { Outbox } from "../outbox/Outbox.ts";
 import { serviceAccounts, serviceResources, services } from "./schema.ts";
 import { ServiceResourceRecord } from "./ServiceResourceRecord.ts";
@@ -90,6 +93,19 @@ export type AwaitedResource = typeof AwaitedResource.Type;
 /** How often, and how long, the sandbox operation reads its resources while they are made or deleted. */
 const AWAIT_POLLING = Schedule.spaced("2 seconds");
 const AWAIT_PATIENCE = "30 minutes";
+
+/** Whether the recipe now names another project or database for it than when it was recorded. */
+const isPlacedElsewhere = (
+  serviceId: ServiceId,
+  accountSettings: AccountSettings,
+  recordedStoredServiceOptions: StoredServiceOptions,
+  wantedStoredServiceOptions: StoredServiceOptions,
+) =>
+  Object.entries(openSettingsOf(serviceId)).some(
+    ([setting, { option }]) =>
+      (recordedStoredServiceOptions[option] ?? accountSettings[setting]) !==
+      (wantedStoredServiceOptions[option] ?? accountSettings[setting]),
+  );
 
 class StillRunning extends Schema.TaggedError<StillRunning>()("StillRunning", {}) {}
 
@@ -165,18 +181,27 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
       const recordPlan = Effect.fn("ServiceResourceStore.recordPlan")(function* (
         organizationId: OrganizationId,
         sandboxId: SandboxId,
-        wantedServices: ReadonlyArray<
-          WantedService<(typeof serviceResources.$inferInsert)["options"]>
-        >,
+        wantedServices: ReadonlyArray<WantedService<StoredServiceOptions>>,
       ) {
         const transaction = database;
         return yield* Effect.gen(function* () {
           const recorded = (yield* transaction
-            .select()
+            .select({
+              resource: serviceResources,
+              accountSettings: serviceAccounts.settings,
+            })
             .from(serviceResources)
-            .where(eq(serviceResources.sandboxId, sandboxId))).map((resource) =>
-            decodeServiceResource(resource),
+            .innerJoin(serviceAccounts, eq(serviceAccounts.id, serviceResources.serviceAccountId))
+            .where(eq(serviceResources.sandboxId, sandboxId))).map(
+            ({ resource, accountSettings }) => ({
+              ...decodeServiceResource(resource),
+              accountSettings,
+            }),
           );
+          const optionsWantedFor = (resource: (typeof recorded)[number]) =>
+            wantedServices.find(
+              ({ name, serviceId }) => name === resource.name && serviceId === resource.serviceId,
+            )?.options ?? resource.options;
           const plan = servicePlan(
             recorded.map((resource) => ({
               id: resource.id,
@@ -184,20 +209,28 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
               serviceId: resource.serviceId,
               status: resource.status,
               located: resource.location !== null,
+              moved:
+                resource.outputs === null &&
+                isPlacedElsewhere(
+                  resource.serviceId,
+                  resource.accountSettings,
+                  resource.options,
+                  optionsWantedFor(resource),
+                ),
             })),
             wantedServices,
           );
           const toAwait: Array<ResourceOperation> = [];
           const refusals: Array<string> = [];
-          const makeAgain = Effect.fnUntraced(function* (
-            serviceResourceId: ServiceResourceId,
-            name: string,
-          ) {
+          /** Never ready, so the recipe's options as they are now apply. */
+          const makeAgain = Effect.fnUntraced(function* (unready: (typeof recorded)[number]) {
+            const { id: serviceResourceId, name } = unready;
             const operationId = newOperationId();
             yield* transaction
               .update(serviceResources)
               .set({
                 status: ServiceResourceStatuses.Creating,
+                options: optionsWantedFor(unready),
                 error: null,
                 outputs: null,
                 operationId,
@@ -222,13 +255,24 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
           }
           for (const id of plan.retry) {
             const retried = recorded.find((resource) => resource.id === id);
-            if (retried !== undefined) yield* makeAgain(id, retried.name);
+            if (retried !== undefined) yield* makeAgain(retried);
+          }
+          for (const serviceResourceId of plan.replace) {
+            const operationId = newOperationId();
+            yield* transaction
+              .update(serviceResources)
+              .set({ status: ServiceResourceStatuses.Deleting, operationId })
+              .where(eq(serviceResources.id, serviceResourceId));
+            yield* startOperation(
+              { organizationId, serviceResourceId, operationId },
+              ServiceResourceActions.Delete,
+            );
           }
           for (const id of plan.reattach) {
             const reattached = recorded.find((resource) => resource.id === id);
             if (reattached === undefined) continue;
             if (reattached.outputs === null) {
-              yield* makeAgain(id, reattached.name);
+              yield* makeAgain(reattached);
               continue;
             }
             yield* transaction

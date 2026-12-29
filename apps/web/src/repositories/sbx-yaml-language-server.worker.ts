@@ -17,6 +17,7 @@ import {
   createConnection,
   type Diagnostic,
   DiagnosticSeverity,
+  type Position,
   TextDocuments,
   TextDocumentSyncKind,
 } from "vscode-languageserver/browser";
@@ -28,6 +29,7 @@ import {
   serviceAccountNotes,
   ServiceAccountNoteSeverities,
 } from "./service-account-notes.ts";
+import { serviceCompletions } from "./service-completions.ts";
 
 // YAML's completion, hover and errors, against the JSON Schema of the same `RecipeSettings` the
 // server decodes a saved recipe with.
@@ -152,6 +154,33 @@ const referenceCompletions = (
   }));
 };
 
+/** Until the editor sends the organization's services, nothing about its accounts is known. */
+let recipeServiceContext = Option.none<RecipeServiceContext>();
+
+/** A snippet's placeholder, `${1:0}` or `${1|a,b|}`: the editor would write the bar's as text. */
+const PLACEHOLDER = /\$\{(\d+)[:|][^}]*\}/gu;
+
+/**
+ * The schema's completions without its noise: "object" and a second entry for a key that several
+ * shapes allow, and placeholders such as a port of 0, which leave the cursor in an empty value.
+ */
+const schemaCompletions = async (textDocument: TextDocument, position: Position) => {
+  const completionList = await yamlLanguageService.doComplete(textDocument, position, false);
+  return completionList.items.flatMap((completionItem, index, all) => {
+    const { label, textEdit } = completionItem;
+    const isRepeated = all.findIndex((other) => other.label === label) < index;
+    if (label === "object" || isRepeated) return [];
+    if (textEdit === undefined) return [completionItem];
+    const newText = textEdit.newText.replace(PLACEHOLDER, "$$$1");
+    return [{ ...completionItem, textEdit: { ...textEdit, newText } }];
+  });
+};
+
+const accountCompletions = (sbxYaml: string, position: Position) => {
+  if (Option.isNone(recipeServiceContext)) return undefined;
+  return serviceCompletions(sbxYaml, position, recipeServiceContext.value);
+};
+
 connection.onInitialize(() => ({
   capabilities: {
     textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -169,9 +198,10 @@ connection.onCompletion(({ textDocument, position }) => {
   });
   const completions =
     serviceReferenceCompletions(document.getText(), linePrefix) ??
-    referenceCompletions(document.getText(), linePrefix);
+    referenceCompletions(document.getText(), linePrefix) ??
+    accountCompletions(document.getText(), position);
   if (completions !== undefined) return [...completions];
-  return yamlLanguageService.doComplete(document, position, false);
+  return schemaCompletions(document, position);
 });
 
 connection.onHover(({ textDocument, position }) => {
@@ -179,9 +209,6 @@ connection.onHover(({ textDocument, position }) => {
   if (document === undefined) return null;
   return yamlLanguageService.doHover(document, position);
 });
-
-/** Until the editor sends the organization's services, the `service:` lines get no notes. */
-let recipeServiceContext = Option.none<RecipeServiceContext>();
 
 const NOTE_SEVERITIES = {
   [ServiceAccountNoteSeverities.Connected]: DiagnosticSeverity.Information,

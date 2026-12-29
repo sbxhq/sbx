@@ -3,6 +3,7 @@ import {
   type AccountSettings,
   type KeyStatus,
   KeyStatuses,
+  type OpenSetting,
   ProviderApiUrl,
 } from "@sbx/contract";
 import * as Duration from "effect/Duration";
@@ -35,11 +36,13 @@ const KEY_CHECK_SKIPPED = "The key couldn't be checked";
 
 /**
  * The first setting that is missing, unknown or not one of its choices, by the definitions of the
- * provider's or service's row, with what to tell the person; none when all are fine.
+ * provider's or service's row, with what to tell the person; none when all are fine. One of
+ * `openSettings` may be left out, and so must then be the settings that depend on it.
  */
 export const invalidSettingOf = (
   accountSettingDefinitions: ReadonlyArray<AccountSettingDefinition>,
   accountSettings: AccountSettings,
+  openSettings: Readonly<Record<string, OpenSetting>> = {},
 ) => {
   for (const name of Object.keys(accountSettings)) {
     if (!accountSettingDefinitions.some((definition) => definition.name === name)) {
@@ -48,11 +51,19 @@ export const invalidSettingOf = (
   }
   for (const definition of accountSettingDefinitions) {
     const value = accountSettings[definition.name];
-    if (value === undefined || value.trim() === "") {
+    const unset = value === undefined || value.trim() === "";
+    if (unset && openSettings[definition.name] !== undefined) continue;
+    if (unset) {
       if (definition.choices === "entered") {
         return { setting: definition.name, message: "Enter a public https:// address." };
       }
       return { setting: definition.name, message: `Choose the ${definition.label.toLowerCase()}.` };
+    }
+    if (definition.dependsOn !== undefined && !accountSettings[definition.dependsOn]?.trim()) {
+      return {
+        setting: definition.name,
+        message: `Choose the ${definition.dependsOn} too, or leave out the ${definition.name}.`,
+      };
     }
     if (definition.choices === "listed") continue;
     if ((definition.fixed ?? []).some((choice) => choice.value === value)) continue;

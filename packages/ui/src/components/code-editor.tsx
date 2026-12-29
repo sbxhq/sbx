@@ -291,14 +291,15 @@ function CodeEditor({
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": props["aria-label"] }),
           EditorView.updateListener.of((update) => {
-            // A picked completion ending in "." is a path's first part (`${previews.web.`); the
-            // client ignores the server's command to suggest again, so the next part opens here.
+            // A picked completion ending in "." (`${previews.web.`) or a space (`project: `) wants
+            // what follows; the client ignores the server's command to suggest again, so the next
+            // list opens here.
             const head = update.state.selection.main.head;
             if (
               update.transactions.some((transaction) =>
                 transaction.isUserEvent("input.complete"),
               ) &&
-              update.state.sliceDoc(head - 1, head) === "."
+              /[. ]/u.test(update.state.sliceDoc(head - 1, head))
             ) {
               queueMicrotask(() => startCompletion(update.view));
             }

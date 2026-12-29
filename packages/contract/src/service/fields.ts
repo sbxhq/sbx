@@ -52,7 +52,22 @@ export type ServiceRecipeDefinition<Options extends Schema.Top, Output extends s
   readonly kind: ServiceKind;
   readonly options: Options;
   readonly outputs: Readonly<Record<Output, ServiceOutputDefinition>>;
+  /** The account settings an account may leave open, by name, each before one that depends on it. */
+  readonly openSettings?: Readonly<Record<string, OpenSetting<keyof Options["Type"] & string>>>;
 };
+
+/** An account setting each recipe picks for itself where the account leaves it open. */
+export type OpenSetting<Option extends string = string> = {
+  /** The option under `with` that names it. */
+  readonly option: Option;
+  /** Whether a recipe may also name another value than the one the account picked. */
+  readonly overridesAccount?: true;
+};
+
+/** A project or database of the account's, as the service addresses it. */
+const AccountPlace = Schema.String.check(
+  Schema.isPattern(/^[^\s/]+$/u, { message: "Write it as the service does, without spaces" }),
+);
 
 const PostgresName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name it" }),
@@ -60,6 +75,12 @@ const PostgresName = Schema.String.check(
 );
 
 export const NeonOptions = Schema.Struct({
+  project: Schema.optionalKey(
+    AccountPlace.annotate({
+      description:
+        "The Neon project to branch, by its id. Needed when the account leaves it to each recipe.",
+    }),
+  ),
   database: Schema.optionalKey(
     PostgresName.annotate({
       description:
@@ -89,6 +110,7 @@ const neonRecipe: ServiceRecipeDefinition<typeof NeonOptions, NeonOutput> = {
   kind: "database",
   description: "A Neon branch per sandbox, made from the project's default branch with its data",
   options: NeonOptions,
+  openSettings: { project: { option: "project" } },
   outputs: {
     url: {
       secret: true,
@@ -112,6 +134,11 @@ const BranchName = Schema.String.check(
 );
 
 export const PlanetScaleOptions = Schema.Struct({
+  database: Schema.optionalKey(
+    AccountPlace.annotate({
+      description: "The database to branch. Needed when the account leaves it to each recipe.",
+    }),
+  ),
   parent: Schema.optionalKey(
     BranchName.annotate({
       description:
@@ -133,8 +160,9 @@ export type PlanetScaleOutput = typeof PlanetScaleOutput.Type;
 const planetScaleRecipe: ServiceRecipeDefinition<typeof PlanetScaleOptions, PlanetScaleOutput> = {
   summary: "A database branch per sandbox",
   kind: "database",
-  description: "A PlanetScale branch per sandbox, in the database the account names",
+  description: "A PlanetScale branch per sandbox, in the database the account or the recipe names",
   options: PlanetScaleOptions,
+  openSettings: { database: { option: "database" } },
   outputs: {
     url: { secret: true, description: "The resource's connection URL, with its password" },
     host: { secret: false, description: "The resource's host" },
@@ -176,10 +204,16 @@ const EnvironmentSlug = Schema.String.check(
 );
 
 export const InfisicalOptions = Schema.Struct({
+  project: Schema.optionalKey(
+    AccountPlace.annotate({
+      description:
+        "The Infisical project to copy, by its id. Needed when the account leaves it to each recipe.",
+    }),
+  ),
   from: Schema.optionalKey(
     EnvironmentSlug.annotate({
       description:
-        "The environment of the account's project each resource copies its secrets from; the account's environment when left out.",
+        "The slug of the project's environment each resource copies its secrets from; the account's environment when left out.",
     }),
   ),
 });
@@ -200,6 +234,10 @@ const infisicalRecipe: ServiceRecipeDefinition<typeof InfisicalOptions, Infisica
   description:
     "An Infisical project per sandbox, with a copy of the secrets of the account's project and a client secret of its own for the account's sandbox identity",
   options: InfisicalOptions,
+  openSettings: {
+    project: { option: "project" },
+    environment: { option: "from", overridesAccount: true },
+  },
   outputs: {
     url: { secret: false, description: "The Infisical the resource's project is on" },
     projectId: { secret: false, description: "The resource's project" },
@@ -214,6 +252,12 @@ const infisicalRecipe: ServiceRecipeDefinition<typeof InfisicalOptions, Infisica
 };
 
 export const SupabaseOptions = Schema.Struct({
+  project: Schema.optionalKey(
+    AccountPlace.annotate({
+      description:
+        "The Supabase project to branch, by its ref. Needed when the account leaves it to each recipe.",
+    }),
+  ),
   data: Schema.optionalKey(
     Schema.Literals(["none", "copy"]).annotate({
       description:
@@ -241,8 +285,9 @@ const supabaseRecipe: ServiceRecipeDefinition<typeof SupabaseOptions, SupabaseOu
   summary: "A preview branch per sandbox",
   kind: "database",
   description:
-    "A Supabase preview branch per sandbox, of the project the account names, with its own database, API URL and keys",
+    "A Supabase preview branch per sandbox, of the project the account or the recipe names, with its own database, API URL and keys",
   options: SupabaseOptions,
+  openSettings: { project: { option: "project" } },
   outputs: {
     url: {
       secret: true,
@@ -491,7 +536,19 @@ const turbopufferRecipe: ServiceRecipeDefinition<typeof TurbopufferOptions, Turb
   },
 };
 
-export const DopplerOptions = Schema.Struct({});
+export const DopplerOptions = Schema.Struct({
+  project: Schema.optionalKey(
+    AccountPlace.annotate({
+      description: "The Doppler project to use. Needed when the account leaves it to each recipe.",
+    }),
+  ),
+  environment: Schema.optionalKey(
+    AccountPlace.annotate({
+      description:
+        "The environment to inherit from, by its slug. Needed when the account leaves it to each recipe.",
+    }),
+  ),
+});
 export type DopplerOptions = typeof DopplerOptions.Type;
 
 export const DopplerOutput = Schema.Literals(["token", "project", "config"]);
@@ -503,6 +560,10 @@ const dopplerRecipe: ServiceRecipeDefinition<typeof DopplerOptions, DopplerOutpu
   description:
     "A Doppler branch config per sandbox in the account's environment, inheriting its secrets, with a read-only service token for it",
   options: DopplerOptions,
+  openSettings: {
+    project: { option: "project" },
+    environment: { option: "environment" },
+  },
   outputs: {
     token: { secret: true, description: "A service token that reads the resource's config" },
     project: { secret: false, description: "The account's project" },

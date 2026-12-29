@@ -6,6 +6,7 @@ import {
   type RecipeFiles,
   type RecipeIssue,
   recipePromptOf,
+  recipeServiceGapsOf,
   type TemplateDetails,
   fullNameOf,
 } from "@sbx/contract";
@@ -20,6 +21,7 @@ import { RecipeFileUnreadable, RecipeHasIssues } from "../errors.ts";
 import { repositoryArgument, repositoryNamed } from "../repository/repositoryNamed.ts";
 import { repositoryPageOf } from "../repository/repositoryPageOf.ts";
 import { SbxClient } from "../SbxClient.ts";
+import { guideAccounts } from "../service/guideAccounts.ts";
 
 const pathOf = (recipeFileName: RecipeFileName) => `.sbx/${recipeFileName}`;
 
@@ -59,8 +61,8 @@ const promptCommand = Command.make(
   { repository: repositoryArgument },
   Effect.fn("recipe prompt")(function* ({ repository }) {
     const sbx = yield* SbxClient;
-    const [repositories, serviceAccounts] = yield* Effect.all(
-      [sbx.call(sbx.client.repository.list()), sbx.call(sbx.client.service.accounts())],
+    const [repositories, accounts] = yield* Effect.all(
+      [sbx.call(sbx.client.repository.list()), guideAccounts],
       { concurrency: "unbounded" },
     );
     const repositoryDetails = yield* repositoryNamed(repository, repositories);
@@ -68,12 +70,7 @@ const promptCommand = Command.make(
       sbx.client.repository.recipe({ params: { repositoryId: repositoryDetails.id } }),
     );
     yield* Console.log(
-      recipePromptOf(
-        repositoryDetails,
-        repositoryRecipe,
-        serviceAccounts.map(({ serviceId }) => serviceId),
-        yield* sbx.organizationUrl,
-      ),
+      recipePromptOf(repositoryDetails, repositoryRecipe, accounts, yield* sbx.organizationUrl),
     );
   }),
 ).pipe(
@@ -125,6 +122,11 @@ const saveCommand = Command.make(
     const repositoryPage = repositoryPageOf(repositoryDetails, yield* sbx.organizationUrl);
     yield* Console.log(
       `Saved the recipe of ${fullNameOf(repositoryDetails)}: ${repositoryPage.href}`,
+    );
+    const gaps = recipeServiceGapsOf(recipeFiles.sbxYaml, yield* guideAccounts);
+    if (gaps.length === 0) return;
+    yield* Console.log(
+      ["Before a sandbox can start:", ...gaps.map(({ message }) => `- ${message}`)].join("\n"),
     );
   }),
 ).pipe(

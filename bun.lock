@@ -383,6 +383,7 @@
       "dependencies": {
         "@sbx/contract": "workspace:*",
         "@sbx/server": "workspace:*",
+        "@sbx/web": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {

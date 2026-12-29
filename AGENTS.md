@@ -681,7 +681,9 @@ the `services` row describes them (`account_settings`: a "listed" setting is pic
 service answers with the key, a "fixed" one from its own list). `ServiceAccount`
 (`/api/services`; Settings → Services) lists the offered services, `detect`s what a pasted key
 reveals and lists a setting's choices with it (the key is used for that call only), and adds,
-re-keys, checks and removes accounts; settings can't change once added.
+re-keys, checks and removes accounts; settings can't change once added. A service's `openSettings`
+(its recipe definition) are the ones an account may leave for each recipe to name under `with`
+(`settingsWithRecipe`); an account that picked one keeps its recipes to it.
 
 Connections and service accounts share one **key lifecycle** (`secret/keys.ts`): check before
 saving (`keyStatusBeforeSaving`: a refused key never replaces one that works), the row before the
