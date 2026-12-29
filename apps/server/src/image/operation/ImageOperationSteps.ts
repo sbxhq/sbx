@@ -289,10 +289,9 @@ export class ImageOperationSteps extends Context.Service<ImageOperationSteps>()(
 
         /** Records why the build failed; sandboxes keep starting from the previous image. */
         const recordFailed = (message: string) =>
-          finishOperation(imageId, operationId, {
-            status: ImageStatuses.Failed,
-            error: message,
-          }).pipe(Effect.asVoid, asStep("RecordImageFailed", Schema.Void));
+          image
+            .recordFailed(imageId, operationId, message)
+            .pipe(asStep("RecordImageFailed", Schema.Void));
 
         return {
           readDefaultBranchHead,

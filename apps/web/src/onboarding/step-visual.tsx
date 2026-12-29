@@ -304,6 +304,7 @@ function ProviderBadge(props: { connection: ConnectionDetails | undefined }) {
   if (connection === undefined) return <Badge variant="outline">Runs on your provider</Badge>;
   let tone: Tone = "progress";
   if (connection.baseImageStatus === ImageStatuses.Built) tone = "success";
+  if (connection.baseImageStatus === ImageStatuses.Failed) tone = "danger";
   return (
     <Badge variant="outline">
       <StatusDot tone={tone} />

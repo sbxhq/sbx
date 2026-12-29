@@ -1,11 +1,9 @@
-import { type ConnectionDetails, ImageStatuses } from "@sbx/contract";
+import type { ConnectionDetails } from "@sbx/contract";
 import { BusyButton, BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import { Field, FieldError, FieldLabel, FieldTitle } from "@sbx/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@sbx/ui/components/radio-group";
-import { Spinner } from "@sbx/ui/components/spinner";
-import { Tray, TrayRow, TrayRowMark, TrayRowText } from "@sbx/ui/components/tray";
-import { CheckIcon } from "lucide-react";
+import { Tray, TrayRowText } from "@sbx/ui/components/tray";
 
 import { errorMessage } from "../account/auth-client.ts";
 import { useAllows } from "../account/use-allows.ts";
@@ -19,7 +17,7 @@ import { RowMessage } from "../shared/row-message.tsx";
 import { runPending } from "../shared/run-pending.ts";
 import { SettingFields } from "../shared/setting-fields.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";
-import { baseImageLineOf } from "./base-image-line-of.ts";
+import { ConnectedProvider } from "./connected-provider.tsx";
 
 /**
  * The first step: the team's connected providers with their base image, or the form that
@@ -32,29 +30,11 @@ export function ProviderStep(props: {
 }) {
   if (props.connections.length > 0) {
     return (
-      <Tray aria-label="Connected providers">
-        {props.connections.map((connection) => {
-          const building =
-            connection.baseImageStatus === ImageStatuses.Building ||
-            connection.baseImageStatus === null;
-          return (
-            <TrayRow key={connection.id}>
-              <TrayRowMark>
-                <Logo id={connection.providerId} />
-              </TrayRowMark>
-              <TrayRowText
-                className="flex-1"
-                title={connection.providerName}
-                detail={baseImageLineOf(connection)}
-              />
-              {building && <Spinner aria-label="Building" />}
-              {connection.baseImageStatus === ImageStatuses.Built && (
-                <CheckIcon aria-hidden="true" className="size-4" />
-              )}
-            </TrayRow>
-          );
-        })}
-      </Tray>
+      <div className="grid gap-6">
+        {props.connections.map((connection) => (
+          <ConnectedProvider key={connection.id} connection={connection} />
+        ))}
+      </div>
     );
   }
   return <ConnectProviderForm onConnected={props.onConnected} />;

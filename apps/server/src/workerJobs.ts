@@ -1,4 +1,4 @@
-import { DeadLetterId, OrganizationId } from "@sbx/contract";
+import { DeadLetterId, type JobId, OrganizationId } from "@sbx/contract";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -25,6 +25,7 @@ import { DeadLetterRetryJob } from "./dead-letter/DeadLetterRetry.ts";
 import { runDeadLetterRetry } from "./dead-letter/runDeadLetterRetry.ts";
 import { GitHubApplyJob } from "./github/messages.ts";
 import { GitHubJobs } from "./github/worker/GitHubJobs.ts";
+import { Image } from "./image/Image.ts";
 import { ImageOperationJob } from "./image/ImageOperation.ts";
 import { ImageOperationSteps } from "./image/operation/ImageOperationSteps.ts";
 import { runImageOperation } from "./image/operation/runImageOperation.ts";
@@ -59,6 +60,7 @@ export const JobServices = Layer.mergeAll(
   DeadLetter.layer,
   Connection.layer,
   SandboxOperationSteps.layer,
+  Image.layer,
   ImageOperationSteps.layer,
   WebhookOperationSteps.layer,
   ServiceResourceOperationSteps.layer,
@@ -164,6 +166,32 @@ const StartedJob = Schema.Struct({
   deadLetterId: Schema.NullOr(DeadLetterId),
 });
 
+/**
+ * Where a job that failed every attempt ends: a dead letter, or, for an image, its own row, which
+ * would say `building` with nothing building it. That row shows why and can be built again, so the
+ * image needs no dead letter besides.
+ */
+export const giveUpJob = Effect.fn("giveUpJob")(function* (
+  jobId: JobId,
+  startedJob: typeof StartedJob.Type,
+  failure: string,
+) {
+  if (startedJob.kind !== ImageOperationJob.kind) {
+    const deadLetter = yield* DeadLetter;
+    return yield* deadLetter.parkJob({ id: jobId, ...startedJob }, failure);
+  }
+  const { imageId, operationId } = yield* Schema.decodeEffect(
+    Schema.toCodecJson(ImageOperationJob.payload),
+  )(startedJob.payload).pipe(Effect.orDie);
+  const image = yield* Image;
+  yield* image.recordFailed(imageId, operationId, failure);
+  yield* Effect.logError("An image's build failed after all its retries", {
+    jobId,
+    imageId,
+    failure,
+  });
+});
+
 /** One attempt at a job; `Start` answers none once a newer claim owns it, so a stale attempt ends there. */
 export const runJob = Effect.fn("runJob")(function* (jobClaim: JobClaim) {
   const outbox = yield* Outbox;
@@ -195,7 +223,7 @@ export const runJob = Effect.fn("runJob")(function* (jobClaim: JobClaim) {
       });
     }
     if (yield* outbox.complete(jobClaim)) {
-      yield* deadLetter.parkJob({ id: jobClaim.jobId, ...startedJob.value }, failure);
+      yield* giveUpJob(jobClaim.jobId, startedJob.value, failure);
     }
   });
   yield* finish.pipe(outbox.withTransaction, asStep("Finish", Schema.Void));

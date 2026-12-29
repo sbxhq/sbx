@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@sbx/ui/components/dialog";
+import { Text } from "@sbx/ui/components/text";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { runApi } from "../shared/run-api.ts";
@@ -50,6 +51,11 @@ export function BaseImageDialog(props: {
         <DialogHeader>
           <DialogTitle>{props.connection.providerName} base image</DialogTitle>
         </DialogHeader>
+        {props.connection.baseImageStatus === ImageStatuses.Failed && (
+          <Text variant="error" className="wrap-anywhere">
+            {props.connection.baseImageError}
+          </Text>
+        )}
         <BuildLog label="Base image build log" log={log.data?.log} empty={empty} />
         {props.canManage && !building && (
           <DialogFooter>

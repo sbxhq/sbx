@@ -19,6 +19,7 @@ import {
   ProviderNotOffered,
   ProviderNotReached,
   ConnectionUnavailable,
+  type ImageStatus,
   ImageStatuses,
   type ListConnectionSettingChoices,
   newId,
@@ -99,6 +100,17 @@ const asked = (providerName: string) => (providerError: ProviderError) =>
     providerId: providerError.providerId,
     message: `${providerName} didn't answer: ${providerError.message}`,
   });
+
+/** Why no sandbox starts on a connection without a base image: whether waiting for it helps. */
+const noBaseImageMessageOf = (connectionDetails: {
+  readonly providerName: string;
+  readonly baseImageStatus: ImageStatus | null;
+}) => {
+  if (connectionDetails.baseImageStatus === ImageStatuses.Building) {
+    return `sbx is still building its image on ${connectionDetails.providerName}. Try again once it is built.`;
+  }
+  return `sbx has no image on ${connectionDetails.providerName} to start a sandbox from. Build it under Settings → Providers.`;
+};
 
 /** An organization's connections, and the client that talks to each one's provider. */
 export class Connection extends Context.Service<Connection>()("@sbx/server/connection/Connection", {
@@ -537,11 +549,11 @@ export class Connection extends Context.Service<Connection>()("@sbx/server/conne
         Effect.mapError(({ message }) => new ConnectionKeyNotChecked({ connectionId, message })),
       );
       yield* recordKeyStatus(connectionId, keyStatus);
-      return {
-        ...connectionDetails,
-        keyStatus,
-        unavailableUntil: yield* connectionUnavailableUntil(connectionDetails),
-      };
+      // A key saved unchecked, as the provider didn't answer, started no build.
+      if (keyStatus === KeyStatuses.Accepted && connectionDetails.baseImageStatus === null) {
+        yield* image.startBuild(organizationId, connectionId, null);
+      }
+      return yield* get(organizationId, connectionId);
     });
 
     const remove = Effect.fn("Connection.remove")(function* (
@@ -654,7 +666,7 @@ export class Connection extends Context.Service<Connection>()("@sbx/server/conne
         if (connectionDetails.baseImageBuiltAt === null) {
           return yield* new BaseImageNotBuilt({
             connectionId: connectionDetails.id,
-            message: `sbx is still building its image on ${connectionDetails.providerName}. Try again once it is built.`,
+            message: noBaseImageMessageOf(connectionDetails),
           });
         }
         return connectionDetails;

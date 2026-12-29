@@ -4,6 +4,7 @@ import {
   ImageStatuses,
   newId,
   newOperationId,
+  type OperationId,
   type OrganizationId,
   type RepositoryId,
 } from "@sbx/contract";
@@ -115,6 +116,22 @@ export class Image extends Context.Service<Image>()("@sbx/server/image/Image", {
       }).pipe(outbox.withTransaction, Effect.orDie);
     });
 
+    /**
+     * Ends a build as failed, with why, while it is still the image's: sandboxes keep starting from
+     * the previous image, and the build can be started again.
+     */
+    const recordFailed = Effect.fn("Image.recordFailed")(function* (
+      imageId: ImageId,
+      operationId: OperationId,
+      message: string,
+    ) {
+      yield* database
+        .update(images)
+        .set({ status: ImageStatuses.Failed, error: message, operationId: null })
+        .where(and(eq(images.id, imageId), eq(images.operationId, operationId)))
+        .pipe(Effect.orDie);
+    });
+
     /** The image sandboxes start from; none before its first build. */
     const referenceOf = (connectionId: ConnectionId, repositoryId: RepositoryId | null) =>
       findImage(connectionId, repositoryId).pipe(
@@ -172,6 +189,7 @@ export class Image extends Context.Service<Image>()("@sbx/server/image/Image", {
     return {
       findImage,
       startBuild,
+      recordFailed,
       referenceOf,
       logOf,
       deleteImageUnlessRecorded,

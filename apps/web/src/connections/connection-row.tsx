@@ -19,14 +19,12 @@ import {
   TrayRowTitle,
 } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PencilIcon, Trash2Icon } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Logo } from "../shared/logo.tsx";
-import { errorMessage } from "../account/auth-client.ts";
 import { runApi } from "../shared/run-api.ts";
 import { ConfirmDialog } from "../shared/confirm-dialog.tsx";
 import { RowMenu } from "../shared/row-menu.tsx";
@@ -35,6 +33,7 @@ import { BaseImageDialog } from "./base-image-dialog.tsx";
 import { ConnectionDialog, webhookEndpointQuery } from "./connection-dialog.tsx";
 import { connectionStatusOf } from "./connection-status.ts";
 import { removeWebhookAndWait } from "./remove-webhook-and-wait.ts";
+import { useBuildBaseImage } from "./use-build-base-image.ts";
 import { connectionsQuery } from "./use-connections.ts";
 import { webhooksQuery } from "./use-webhooks.ts";
 
@@ -71,15 +70,7 @@ export function ConnectionRow(props: {
     if (open) setOpened(nextOpened);
     else setOpened(null);
   };
-  const buildBaseImage = useMutation({
-    mutationFn: () =>
-      runApi((client) =>
-        client.connection.buildBaseImage({ params: { connectionId: connection.id } }),
-      ),
-    onSuccess: () => captureAnalyticsEvent("base image built", { provider: connection.providerId }),
-    onError: (error) => toast.error(`Couldn't start the build: ${errorMessage(error)}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: connectionsQuery.queryKey }),
-  });
+  const buildBaseImage = useBuildBaseImage(connection);
   let state: React.ReactNode = null;
   if (status.tone !== "success") state = status.state;
   if (props.canManage && status.fix === "replace-key") {

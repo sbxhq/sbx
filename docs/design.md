@@ -701,6 +701,9 @@ server while a job runs.
   `dead-letter:<id>` (`DeadLetterRetry`), `agent-controller:<agent account id>`
   (`AgentControllerSync`), `organization-deletion:<organization id>` (`OrganizationDeletion`).
 - **Parked jobs** become dead letters (`run_job`, see "Dead letters"), and their queue moves on.
+  An `ImageOperation` is the exception (`workerJobs.giveUpJob`): its image records `failed` with
+  the reason instead, so the row doesn't say `building` with nothing building it, and the person
+  builds it again from there.
   A GitHub delivery has no organization to park it for, so it is logged and dropped; the hourly
   `GitHubReconcile` sends every installation's queue the same message.
 - Why Workflows: Effect's Cloudflare cluster (`@effect/platform-cloudflare`) was experimental and
@@ -1514,7 +1517,8 @@ uses, and each form sits inline on the page.
 ```
  /get-started (onboarding/get-started-page.tsx), each step done when its data says so
    Provider       connection form inline (useConnectProvider) ── POST /api/connections
-                  done: a connection whose key is accepted; its base image starts building
+                  done: a connection whose key is accepted; its base image starts building,
+                  and its row says the person can continue
    GitHub         optional, only when sbx has a GitHub App: link the account, install the App
                   done: a repository GitHub answers names an installation
    Repository     the picker ── POST /api/repositories, on the connection just made
@@ -1554,13 +1558,14 @@ The image is a row in `images` (`image/schema.ts`), one per connection, not colu
 connection: the build, its log and its outcome live with the image, and one workflow builds it.
 
 ```
- Connect (key accepted) / key replaced, no image yet / Build or Rebuild in the connection form
+ Connect (key accepted) / key replaced or checked, no image yet / Build or Rebuild in the connection form
    └─ Image.startBuild ── one transaction: upsert images (status = building, new operation_id,
                           log cleared) + ImageOperation.execute (discard)
  ImageOperation (image/ImageOperation.ts; steps and body in image/operation/)
    ReadImageOperation ─▶ BuildImage (buildImage, its output appended to images.log)
      ├─ Built  ─▶ RecordImageBuilt (reference, built_at) ─▶ DeletePreviousImage (if it differs)
      └─ Failed / ProviderError / NoConnection ─▶ DiscardImageBuild ─▶ RecordImageFailed (error)
+   the job fails its last attempt ─▶ giveUpJob: Image.recordFailed (error), no dead letter
  Connection.list / get ── left join images: baseImageStatus, baseImageError, baseImageBuiltAt
  Sandbox.create ─▶ connectionForNewSandbox: BaseImageNotBuilt (409) until built_at is set
  CreateProviderSandbox ─▶ create({ …, image: images.reference })

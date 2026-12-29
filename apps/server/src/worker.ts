@@ -18,14 +18,13 @@ import { AgentControllers } from "./agent/AgentControllers.ts";
 import { Auth } from "./auth/Auth.ts";
 import { EdgeCache, type EdgeCacheStore } from "./cache/EdgeCache.ts";
 import { minuteOf } from "./cron.ts";
-import { DeadLetter } from "./dead-letter/DeadLetter.ts";
 import { InvocationDatabase, makeInvocationConnections } from "./database/InvocationDatabase.ts";
 import { AfterResponse } from "./http/AfterResponse.ts";
 import { WorkerWebSockets } from "./http/webSockets.ts";
 import { JobClaim, Outbox } from "./outbox/Outbox.ts";
 import { OutboxListener } from "./outbox/OutboxListener.ts";
 import { ServerConfig } from "./ServerConfig.ts";
-import { JobServices, maintenanceDue, runJob, runMaintenance } from "./workerJobs.ts";
+import { giveUpJob, JobServices, maintenanceDue, runJob, runMaintenance } from "./workerJobs.ts";
 import { workerHttp } from "./workerHttp.ts";
 import { WorkflowSignal } from "./workflow/signals.ts";
 import { WorkflowStep } from "./workflow/steps.ts";
@@ -157,7 +156,6 @@ const restartAttempt = Effect.fnUntraced(function* (
 const dispatchJobs = Effect.fn("dispatchJobs")(
   function* (workflowInstances: WorkflowInstances) {
     const outbox = yield* Outbox;
-    const deadLetter = yield* DeadLetter;
     const claimedBy = `dispatch-${Crypto.randomUUID()}`;
     const claims = yield* outbox.claim(claimedBy, DISPATCH_BATCH);
     yield* Effect.forEach(
@@ -186,8 +184,9 @@ const dispatchJobs = Effect.fn("dispatchJobs")(
             if ((yield* outbox.fail(jobClaim)) === "rescheduled") return;
             const terminatedJob = yield* outbox.start(jobClaim);
             if (Option.isNone(terminatedJob) || !(yield* outbox.complete(jobClaim))) return;
-            yield* deadLetter.parkJob(
-              { id: jobClaim.jobId, ...terminatedJob.value },
+            yield* giveUpJob(
+              jobClaim.jobId,
+              terminatedJob.value,
               "Its Workflow instance was terminated before it finished.",
             );
           }).pipe(outbox.withTransaction);
