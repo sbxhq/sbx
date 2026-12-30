@@ -10,9 +10,11 @@ import {
   DialogTitle,
 } from "@sbx/ui/components/dialog";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import type * as React from "react";
 
 import { useAllows } from "../account/use-allows.ts";
+import { CreateTeamDialog } from "../organizations/create-team-dialog.tsx";
 import { useSlug } from "../organizations/use-slug.ts";
 
 export type LimitReached = {
@@ -59,6 +61,7 @@ export function LimitDialog(props: {
   const slug = useSlug();
   const manageBilling = useAllows("manageBilling");
   const { limitReached } = props;
+  const [creatingTeam, setCreatingTeam] = useState(false);
   let detail = "";
   let upgrade: React.ReactNode = null;
   let nextPlan: Plan | null = null;
@@ -75,19 +78,37 @@ export function LimitDialog(props: {
       </Button>
     );
   }
+  // Pro is only ever a person's own: Team is a new team beside it, not a bigger plan for this one.
+  if (upgrade !== null && nextPlan === Plans.Team) {
+    upgrade = (
+      <Button
+        onClick={() => {
+          props.onOpenChange(false);
+          setCreatingTeam(true);
+        }}
+      >
+        Create a team
+      </Button>
+    );
+  }
   if (nextPlan !== null && !manageBilling.allowed) detail = `${manageBilling.whoMay} Ask them.`;
   return (
-    <Dialog open={limitReached !== null} onOpenChange={props.onOpenChange}>
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>{limitReached !== null && titleOf(limitReached)}</DialogTitle>
-          <DialogDescription>{detail}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          {props.children ?? <DialogClose render={<Button variant="outline" />}>Close</DialogClose>}
-          {upgrade}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={limitReached !== null} onOpenChange={props.onOpenChange}>
+        <DialogContent size="md">
+          <DialogHeader>
+            <DialogTitle>{limitReached !== null && titleOf(limitReached)}</DialogTitle>
+            <DialogDescription>{detail}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            {props.children ?? (
+              <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+            )}
+            {upgrade}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
+    </>
   );
 }

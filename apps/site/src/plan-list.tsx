@@ -47,7 +47,7 @@ const offers: ReadonlyArray<{
     plan: Plans.Team,
     price: "$12.99",
     period: "/ month",
-    cta: "Start a 7-day trial",
+    cta: "Create a team",
     features: ["3 seats, then $5 each", `Everything in ${PLAN_NAMES[Plans.Pro]}`],
     featured: false,
   },

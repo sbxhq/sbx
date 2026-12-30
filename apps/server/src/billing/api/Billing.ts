@@ -1,6 +1,7 @@
 import {
   AlreadySubscribed,
   BillingPeriod,
+  BillingPeriods,
   BillingUnavailable,
   newId,
   NoBillingAccount,
@@ -41,6 +42,9 @@ const PLAN_FOR_OTHER_KIND: { readonly [Name in PaidPlan]: string } = {
     "Team is for a team: create one to buy it. Your personal organization moves to Pro.",
 };
 
+type TeamToBuy = { readonly teamToCreate: TeamToCreate; readonly ownerEmail: string };
+type CheckoutUrls = { readonly successUrl: string; readonly returnUrl: string };
+
 /** Pro before Team, monthly before yearly. */
 const offerRank = (planOffer: PlanOffer) =>
   PaidPlan.literals.indexOf(planOffer.plan) * BillingPeriod.literals.length +
@@ -72,11 +76,10 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
       const planned = yield* billingPlan.shownPlanOf(organizationId);
       const personal = yield* isPersonal(organizationId);
       // Without Polar the plan still holds; only the offers are missing until it answers.
-      const offers = yield* polar.catalog.pipe(
+      const onSale = yield* polar.catalog.pipe(
         Effect.map((catalog) =>
           catalog
             .flatMap((catalogProduct) => Option.toArray(catalogProduct.offer))
-            .filter((planOffer) => PAID_PLAN_FOR_PERSONAL[planOffer.plan] === personal)
             .toSorted((left, right) => offerRank(left) - offerRank(right)),
         ),
         Effect.catchTag("PolarError", (error) =>
@@ -95,7 +98,12 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
           seats: yield* authStore.countMembers(organizationId),
         },
         subscription: yield* billingPlan.currentSubscription(organizationId),
-        offers,
+        offers: onSale.filter((planOffer) => PAID_PLAN_FOR_PERSONAL[planOffer.plan] === personal),
+        newTeamOffer:
+          onSale.find(
+            (planOffer) =>
+              planOffer.plan === Plans.Team && planOffer.period === BillingPeriods.Month,
+          ) ?? null,
       };
     });
 
@@ -120,7 +128,10 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
         organizationId,
         authStore.countMembers(organizationId),
         null,
-        settingsUrl,
+        {
+          successUrl: new URL("/settings/billing?checkout=succeeded", authUrl).href,
+          returnUrl: settingsUrl,
+        },
       );
       return { url };
     });
@@ -133,8 +144,8 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
       planChoice: PlanChoice,
       organizationId: OrganizationId,
       countSeatsTaken: Effect.Effect<number>,
-      teamToCreate: TeamToCreate | null,
-      returnUrl: string,
+      teamToBuy: TeamToBuy | null,
+      checkoutUrls: CheckoutUrls,
     ) {
       const catalog = yield* polar.catalog.pipe(Effect.mapError(unavailable));
       const catalogProduct = catalog.find(
@@ -153,24 +164,29 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
       if (productSeats !== null) {
         seats = Math.max(productSeats.included, yield* countSeatsTaken, 1);
       }
+      if (teamToBuy !== null) {
+        yield* polar
+          .createTeamCustomer(organizationId, teamToBuy.ownerEmail)
+          .pipe(Effect.mapError(unavailable));
+      }
       return yield* polar
         .createCheckout({
           productId: catalogProduct.productId,
           organizationId,
           seats,
-          teamToCreate,
-          successUrl: new URL("/settings/billing?checkout=succeeded", authUrl).href,
-          returnUrl,
+          teamToCreate: teamToBuy?.teamToCreate ?? null,
+          ...checkoutUrls,
         })
         .pipe(Effect.mapError(unavailable));
     });
 
     /**
      * A team is bought before it exists: the checkout is for an organization id that has no row
-     * yet, and the first sync of its paid subscription creates the team, owned by whoever paid.
+     * yet, and the first sync of its paid subscription creates the team, owned by whoever paid. It
+     * returns to a page that waits for that and opens the team.
      */
     const startTeamCheckout = Effect.fn("Billing.startTeamCheckout")(function* (
-      userId: UserId,
+      buyer: { readonly userId: UserId; readonly email: string },
       teamChoice: TeamChoice,
     ) {
       const organizationId = yield* Schema.decodeEffect(OrganizationId)(newId("organization")).pipe(
@@ -180,8 +196,17 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
         { plan: Plans.Team, period: teamChoice.period },
         organizationId,
         Effect.succeed(1),
-        { sbx_team_name: teamChoice.name.trim(), sbx_team_owner_user_id: userId },
-        new URL("/", authUrl).href,
+        {
+          teamToCreate: {
+            sbx_team_name: teamChoice.name.trim(),
+            sbx_team_owner_user_id: buyer.userId,
+          },
+          ownerEmail: buyer.email,
+        },
+        {
+          successUrl: new URL(`/teams/${organizationId}`, authUrl).href,
+          returnUrl: new URL("/", authUrl).href,
+        },
       );
       return { url };
     });

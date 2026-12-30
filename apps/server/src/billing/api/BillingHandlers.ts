@@ -20,7 +20,7 @@ export const BillingHandlers = HttpApiBuilder.group(
         return yield* billing.startCheckout((yield* CurrentUser).organizationId, payload);
       }),
       startTeamCheckout: Effect.fn(function* ({ payload }) {
-        return yield* billing.startTeamCheckout((yield* CurrentUser).userId, payload);
+        return yield* billing.startTeamCheckout(yield* CurrentUser, payload);
       }),
       changeSeats: Effect.fn(function* ({ payload }) {
         return yield* billing.changeSeats((yield* CurrentUser).organizationId, payload);

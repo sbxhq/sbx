@@ -44,7 +44,7 @@ const isUserId = Schema.is(UserId);
 /** "3 of 4 seats used": only for who sees billing, on the plan that pays per seat. */
 const seatNoteOf = (used: number, seats: number | null) => {
   if (seats === null) return null;
-  if (used >= seats) return `All ${seats} seats used. Inviting adds one to the next bill.`;
+  if (used >= seats) return `All ${seats} seats used. Add one in Plan and billing.`;
   return `${used} of ${seats} seats used`;
 };
 
@@ -87,7 +87,7 @@ export function PeopleSection() {
       queryClient.invalidateQueries({ queryKey: membersQuery(organization?.id).queryKey }),
   });
   const seatNote = seatNoteOf(
-    (members.data?.members.length ?? 0) + (invitations.data?.length ?? 0),
+    members.data?.members.length ?? 0,
     billing.data?.subscription?.seats ?? null,
   );
   const roles = assignableRoles(role ?? "member");

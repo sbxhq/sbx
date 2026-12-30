@@ -65,6 +65,7 @@ import {
   isCrash,
   makeWorld,
   ORGANIZATION_ID,
+  OWNER_EMAIL,
   OWNER_USER_ID,
   PORTAL_URL,
   PRODUCTS,
@@ -208,6 +209,8 @@ type OverviewView = {
 type CheckoutView = {
   readonly answer: Answer;
   readonly polarCalls: ReadonlyArray<string>;
+  /** A team's checkout may make its customer first; a refused call makes none. */
+  readonly customersCreated: number;
   readonly rowUnchanged: boolean;
   readonly overview: OverviewView | null;
 };
@@ -430,7 +433,10 @@ const driver = async (
       }
       if (call.kind === "team checkout") {
         exit = yield* Effect.exit(
-          billing.startTeamCheckout(OWNER_USER_ID, { name: call.name, period: call.period }),
+          billing.startTeamCheckout(
+            { userId: OWNER_USER_ID, email: OWNER_EMAIL },
+            { name: call.name, period: call.period },
+          ),
         );
       }
       if (call.kind === "seats") {
@@ -457,6 +463,7 @@ const driver = async (
             event.startsWith("change") ||
             event === "portal session",
         ),
+        customersCreated: billingWorld.events.filter((event) => event === "create customer").length,
         overview,
       };
     }),
@@ -468,6 +475,7 @@ const driver = async (
   const checkoutView: CheckoutView = {
     answer: checkoutAnswer.answer,
     polarCalls: checkoutAnswer.polarCalls,
+    customersCreated: checkoutAnswer.customersCreated,
     rowUnchanged: JSON.stringify(billingWorld.storedSubscription) === JSON.stringify(storedBefore),
     overview: checkoutAnswer.overview,
   };
@@ -514,6 +522,9 @@ const reachedStates = (checkoutHistory: CheckoutHistory) => {
   }
   if (call.kind === "checkout" && succeeded && call.plan === "pro") states.push("a Pro checkout");
   if (call.kind === "team checkout" && succeeded) states.push("a team bought");
+  if (call.kind === "team checkout" && succeeded && checkoutHistory.customer !== "none") {
+    states.push("a team bought by an existing customer");
+  }
   if (expected.outcomes.length > 1) states.push("several refusals");
   for (const expectedOutcome of expected.outcomes) {
     if (expectedOutcome !== "succeeded") states.push(`refused: ${expectedOutcome}`);
@@ -543,6 +554,7 @@ const ALL_STATES = [
   "a team checkout of one seat",
   "a Pro checkout",
   "a team bought",
+  "a team bought by an existing customer",
   "several refusals",
   "refused: AlreadySubscribed",
   "refused: PlanNotForOrganization",
@@ -685,7 +697,7 @@ oracleProperty({
     limits: "Which new organization id is chosen is not compared, only that it isn't this one.",
   },
   histories: historiesFor(
-    ["a team bought"],
+    ["a team bought", "a team bought by an existing customer"],
     [
       {
         name: "a padded team name",
@@ -693,6 +705,27 @@ oracleProperty({
         build: (checkoutHistory) => ({
           ...free(checkoutHistory),
           call: { kind: "team checkout", name: "  Acme  ", period: "year" },
+        }),
+      },
+      {
+        name: "a person on Pro buys a team",
+        enters: ["a team bought", "a team bought by an existing customer"],
+        build: (checkoutHistory) => ({
+          ...free(checkoutHistory),
+          organization: "personal",
+          recorded: true,
+          customer: "pro",
+          call: { kind: "team checkout", name: "Acme", period: "month" },
+        }),
+      },
+      {
+        name: "a person whose trial ended buys a team",
+        enters: ["a team bought", "a team bought by an existing customer"],
+        build: (checkoutHistory) => ({
+          ...free(checkoutHistory),
+          organization: "personal",
+          customer: "without a subscription",
+          call: { kind: "team checkout", name: "Acme", period: "month" },
         }),
       },
     ],
@@ -778,6 +811,15 @@ oracleProperty({
         }),
       },
       {
+        name: "a team bought while Team is off sale",
+        enters: ["refused: BillingUnavailable"],
+        build: (checkoutHistory) => ({
+          ...free(checkoutHistory),
+          offSale: ["product-team-month"],
+          call: { kind: "team checkout", name: "Acme", period: "month" },
+        }),
+      },
+      {
         name: "the portal before paying",
         enters: ["refused: NoBillingAccount"],
         build: (checkoutHistory) => ({
@@ -808,8 +850,16 @@ oracleProperty({
       "refusals",
       observations,
       expected,
-      (actual) => ({ outcome: actual.answer.outcome, polarCalls: actual.polarCalls }),
-      (actual) => ({ outcome: allowedOutcome(actual, expected), polarCalls: [] }),
+      (actual) => ({
+        outcome: actual.answer.outcome,
+        polarCalls: actual.polarCalls,
+        customersCreated: actual.customersCreated,
+      }),
+      (actual) => ({
+        outcome: allowedOutcome(actual, expected),
+        polarCalls: [],
+        customersCreated: 0,
+      }),
     );
   },
   calibrations: [

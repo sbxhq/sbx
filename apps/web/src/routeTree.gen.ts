@@ -23,6 +23,7 @@ import { Route as InvitationsInvitationIdRouteImport } from './routes/invitation
 import { Route as SignedInSlugIndexRouteImport } from './routes/_signed-in/$slug/index.tsx'
 import { Route as SignedInSlugSplatRouteImport } from './routes/_signed-in/$slug/$.tsx'
 import { Route as SignedInSlugGetStartedRouteImport } from './routes/_signed-in/$slug/get-started.tsx'
+import { Route as SignedInTeamsOrganizationIdRouteImport } from './routes/_signed-in/teams/$organizationId.tsx'
 import { Route as SignedInSlugRepositoriesIndexRouteImport } from './routes/_signed-in/$slug/repositories/index.tsx'
 import { Route as SignedInSlugRepositoriesRepositoryIdRouteImport } from './routes/_signed-in/$slug/repositories/$repositoryId.tsx'
 import { Route as SignedInSlugSandboxesIndexRouteImport } from './routes/_signed-in/$slug/sandboxes/index.tsx'
@@ -100,6 +101,12 @@ const SignedInSlugGetStartedRoute = SignedInSlugGetStartedRouteImport.update({
   path: '/get-started',
   getParentRoute: () => SignedInSlugRoute,
 } as any)
+const SignedInTeamsOrganizationIdRoute =
+  SignedInTeamsOrganizationIdRouteImport.update({
+    id: '/teams/$organizationId',
+    path: '/teams/$organizationId',
+    getParentRoute: () => SignedInRoute,
+  } as any)
 const SignedInSlugRepositoriesIndexRoute =
   SignedInSlugRepositoriesIndexRouteImport.update({
     id: '/repositories/',
@@ -156,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/$slug/$': typeof SignedInSlugSplatRoute
   '/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/teams/$organizationId': typeof SignedInTeamsOrganizationIdRoute
   '/$slug/': typeof SignedInSlugIndexRoute
   '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
   '/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
@@ -177,6 +185,7 @@ export interface FileRoutesByTo {
   '/': typeof SignedInIndexRoute
   '/$slug/$': typeof SignedInSlugSplatRoute
   '/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/teams/$organizationId': typeof SignedInTeamsOrganizationIdRoute
   '/$slug': typeof SignedInSlugIndexRoute
   '/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
   '/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
@@ -201,6 +210,7 @@ export interface FileRoutesById {
   '/_signed-in/': typeof SignedInIndexRoute
   '/_signed-in/$slug/$': typeof SignedInSlugSplatRoute
   '/_signed-in/$slug/get-started': typeof SignedInSlugGetStartedRoute
+  '/_signed-in/teams/$organizationId': typeof SignedInTeamsOrganizationIdRoute
   '/_signed-in/$slug/': typeof SignedInSlugIndexRoute
   '/_signed-in/$slug/repositories/$repositoryId': typeof SignedInSlugRepositoriesRepositoryIdRoute
   '/_signed-in/$slug/sandboxes/$sandboxId': typeof SignedInSlugSandboxesSandboxIdRoute
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/invitations/$invitationId'
     | '/$slug/$'
     | '/$slug/get-started'
+    | '/teams/$organizationId'
     | '/$slug/'
     | '/$slug/repositories/$repositoryId'
     | '/$slug/sandboxes/$sandboxId'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$slug/$'
     | '/$slug/get-started'
+    | '/teams/$organizationId'
     | '/$slug'
     | '/$slug/repositories/$repositoryId'
     | '/$slug/sandboxes/$sandboxId'
@@ -269,6 +281,7 @@ export interface FileRouteTypes {
     | '/_signed-in/'
     | '/_signed-in/$slug/$'
     | '/_signed-in/$slug/get-started'
+    | '/_signed-in/teams/$organizationId'
     | '/_signed-in/$slug/'
     | '/_signed-in/$slug/repositories/$repositoryId'
     | '/_signed-in/$slug/sandboxes/$sandboxId'
@@ -391,6 +404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInSlugGetStartedRouteImport
       parentRoute: typeof SignedInSlugRoute
     }
+    '/_signed-in/teams/$organizationId': {
+      id: '/_signed-in/teams/$organizationId'
+      path: '/teams/$organizationId'
+      fullPath: '/teams/$organizationId'
+      preLoaderRoute: typeof SignedInTeamsOrganizationIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signed-in/$slug/repositories/': {
       id: '/_signed-in/$slug/repositories/'
       path: '/repositories'
@@ -477,11 +497,13 @@ const SignedInSlugRouteWithChildren = SignedInSlugRoute._addFileChildren(
 interface SignedInRouteChildren {
   SignedInSlugRoute: typeof SignedInSlugRouteWithChildren
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInTeamsOrganizationIdRoute: typeof SignedInTeamsOrganizationIdRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInSlugRoute: SignedInSlugRouteWithChildren,
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInTeamsOrganizationIdRoute: SignedInTeamsOrganizationIdRoute,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(

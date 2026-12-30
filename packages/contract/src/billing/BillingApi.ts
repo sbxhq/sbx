@@ -55,6 +55,8 @@ export const BillingOverview = Schema.Struct({
   subscription: Schema.NullOr(CurrentSubscription),
   /** Empty when the payment provider couldn't be asked; the plan and its limits still hold. */
   offers: Schema.Array(PlanOffer),
+  /** Team by the month, what a new team costs from any organization; null like `offers`' empty. */
+  newTeamOffer: Schema.NullOr(PlanOffer),
 });
 export type BillingOverview = typeof BillingOverview.Type;
 

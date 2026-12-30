@@ -40,7 +40,7 @@ export const ORGANIZATION_ID = Schema.decodeSync(OrganizationId)(
   "organization_01kq0b11100000000000000000",
 );
 export const OWNER_USER_ID = Schema.decodeSync(UserId)("user_01kq0b11100000000000000000");
-const OWNER_EMAIL = "owner@example.com";
+export const OWNER_EMAIL = "owner@example.com";
 const TEAM_NAME = "Acme";
 
 /** The instant every history starts at: Polar's dates are counted in days from it. */
@@ -145,6 +145,8 @@ export type StoredRow = {
 
 export type BillingWorld = {
   customer: CustomerSpec;
+  /** Customers Polar holds for organizations sbx doesn't have yet, by external id. */
+  newCustomers: Array<string>;
   organization: { readonly personal: boolean; readonly createdAt: Date; members: number } | null;
   ownerExists: boolean;
   storedSubscription: StoredRow | null;
@@ -185,6 +187,7 @@ export const makeWorld = (
   }
   return {
     customer: customerSpec,
+    newCustomers: [],
     organization,
     ownerExists: organizationSpec.ownerExists,
     storedSubscription: null,
@@ -491,9 +494,7 @@ const answerPolar = (
     return jsonResponse(request, 200, productList);
   }
   if (route === "POST /v1/customers/") {
-    billingWorld.events.push("create customer");
-    billingWorld.customer = { subscriptions: [] };
-    return jsonResponse(request, 201, customerJson());
+    return createCustomer(billingWorld, request);
   }
   if (route === "POST /v1/subscriptions/") {
     billingWorld.events.push(`start trial on ${productIdOf(request)}`);
@@ -510,7 +511,7 @@ const answerPolar = (
     return jsonResponse(request, 201, createdSubscriptionJson());
   }
   if (route === "POST /v1/checkouts/") {
-    billingWorld.events.push(`checkout ${checkoutOf(bodyText(request))}`);
+    billingWorld.events.push(`checkout ${checkoutOf(billingWorld, bodyText(request))}`);
     return jsonResponse(request, 201, checkoutJson());
   }
   if (route.startsWith("PATCH /v1/subscriptions/")) {
@@ -554,8 +555,50 @@ const CheckoutBody = Schema.fromJsonString(
   }),
 );
 
-/** What the checkout asks for, in a line: the customer is this organization or a new one. */
-const checkoutOf = (body: string) => {
+const CustomerBody = Schema.fromJsonString(
+  Schema.Struct({
+    type: Schema.optional(Schema.Literals(["individual", "team"])),
+    external_id: Schema.String,
+    email: Schema.optional(Schema.String),
+    owner: Schema.optional(Schema.Struct({ email: Schema.String })),
+  }),
+);
+
+/**
+ * Polar keeps one customer per email address and per external id. Only a team's customer may have
+ * no address of its own, and then needs an owner with one.
+ */
+const createCustomer = (
+  billingWorld: BillingWorld,
+  request: HttpClientRequest.HttpClientRequest,
+) => {
+  const customer = Schema.decodeOption(CustomerBody)(bodyText(request));
+  if (Option.isNone(customer)) return jsonResponse(request, 422, { error: "Unprocessable" });
+  const { type, external_id: externalId, email, owner } = customer.value;
+  const reachable =
+    email === OWNER_EMAIL ||
+    (type === "team" && email === undefined && owner?.email === OWNER_EMAIL);
+  const emailTaken = email !== undefined && billingWorld.customer !== null;
+  if (!reachable || emailTaken) return jsonResponse(request, 422, { error: "Unprocessable" });
+  billingWorld.events.push("create customer");
+  if (externalId === ORGANIZATION_ID) billingWorld.customer = { subscriptions: [] };
+  if (externalId !== ORGANIZATION_ID) billingWorld.newCustomers.push(externalId);
+  return jsonResponse(request, 201, customerJson());
+};
+
+/**
+ * Whose customer the checkout's subscription lands on, as Polar picks it: the one with the external
+ * id, else the one that already has the buyer's email address, else a new one.
+ */
+const payingCustomerOf = (billingWorld: BillingWorld, externalId: string) => {
+  if (externalId === ORGANIZATION_ID) return "this organization";
+  if (billingWorld.newCustomers.includes(externalId)) return "a new organization";
+  if (billingWorld.customer !== null) return "this organization";
+  return "a new organization";
+};
+
+/** What the checkout asks for, in a line, and which customer pays it. */
+const checkoutOf = (billingWorld: BillingWorld, body: string) => {
   const checkout = Schema.decodeOption(CheckoutBody)(body);
   if (Option.isNone(checkout)) return "with an unreadable body";
   const {
@@ -565,11 +608,9 @@ const checkoutOf = (body: string) => {
     metadata,
     allow_trial,
   } = checkout.value;
-  let customer = "a new organization";
-  if (customerId === ORGANIZATION_ID) customer = "this organization";
   return JSON.stringify({
     products,
-    customer,
+    customer: payingCustomerOf(billingWorld, customerId),
     seats: seats ?? null,
     metadata: metadata ?? null,
     allowTrial: allow_trial ?? null,

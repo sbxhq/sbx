@@ -52,7 +52,7 @@ export const questions: ReadonlyArray<Question> = [
   },
   {
     question: "Can I try it before paying?",
-    answer: `Yes. ${PLAN_NAMES[Plans.Free]} has no time limit, and ${PLAN_NAMES[Plans.Pro]} and ${PLAN_NAMES[Plans.Team]} start with a 7-day trial.`,
+    answer: `Yes. ${PLAN_NAMES[Plans.Free]} has no time limit, and ${PLAN_NAMES[Plans.Pro]} starts with a 7-day trial.`,
     docs: "/docs/teams-and-billing",
   },
 ];

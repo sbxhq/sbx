@@ -271,6 +271,16 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
       );
 
     /**
+     * A team's own customer, before its checkout. A checkout for an unknown external id would land
+     * on the customer that has the payer's email address, their personal organization's: Polar
+     * keeps one customer per address, so the team's has none, only an owner with one.
+     */
+    const createTeamCustomer = (organizationId: OrganizationId, ownerEmail: string) =>
+      PolarSdk.customersCreate({
+        body: { type: "team", external_id: organizationId, owner: { email: ownerEmail } },
+      }).pipe(Effect.asVoid, asPolarCall("createTeamCustomer"));
+
+    /**
      * A trial of `productId` with no card, for an organization that has no Polar customer yet or
      * one without a subscription. Polar refuses a customer who already had a trial (409), which
      * fails as `rejected`.
@@ -329,6 +339,7 @@ export class Polar extends Context.Service<Polar>()("@sbx/server/billing/Polar",
       customerState,
       retriesPayment,
       subscribedOrganizations,
+      createTeamCustomer,
       createCheckout,
       startTrial,
       changeSeats,

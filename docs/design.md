@@ -5198,7 +5198,7 @@ way to a team is Team's checkout. The team doesn't exist until its subscription 
 ```
  POST /api/billing/team-checkout { name, period }
    Billing.startTeamCheckout
-     a new organization id (no row yet) as the Polar customer's external id
+     a new organization id (no row yet) as the external id of a Polar customer made for the team
      checkout for Team with its included seats, metadata { sbx_team_name, sbx_team_owner_user_id }
        ──▶ Polar checkout ──▶ paid ──▶ subscription.* event (metadata copied to the subscription)
  BillingSync ─▶ BillingPlan.syncSubscription
@@ -5206,7 +5206,17 @@ way to a team is Team's checkout. The team doesn't exist until its subscription 
      ─▶ its secret folder (one that exists already is kept), then the organization and its owner
         in one transaction (AuthStore.createPaidTeam; a second delivery changes nothing)
    ─▶ the subscriptions row, with its seats
+
+ Polar ── paid, back to /teams/<organization id> ──▶ web app
+   reads the person's organizations every two seconds until the team is among them, then opens it
 ```
+
+The team's customer is made before its checkout, as a Polar team customer with no address of its own
+and the buyer as its owner. Polar keeps one customer per email address, and a checkout for an
+external id it doesn't know lands on the customer that has the payer's address: the buyer's
+personal organization. On a trial or paid Pro that checkout is refused ("You already have an active
+subscription"), and on Free it would put Team on the personal organization, paid and with no team.
+A checkout nobody finishes leaves its customer at Polar, without a subscription.
 
 A `BillingSync` job names no organization (`organizationId: null`), so one that keeps failing is
 dropped rather than parked: a dead letter points at an organization, and a team that couldn't be
@@ -5231,7 +5241,8 @@ and the settings show the plan that has agents and the upgrade instead of Connec
 accepting an invitation, past the plan's `members`, or Team's seats, fails with
 `member_limit_reached` (402) from Better Auth's hooks (`BillingPlan.memberRefusal`, run on the
 request's own connections), so a team on Free can't grow; a team that stops paying keeps its members
-and its work. Better Auth's own `membershipLimit` (100 by default) is lifted, so the plan decides. Pro is bought only for a personal organization and Team
+and its work. A pending invitation takes no seat. One whose email the mail service refuses is taken
+back and the inviter told (`invitation_email_failed`). Better Auth's own `membershipLimit` (100 by default) is lifted, so the plan decides. Pro is bought only for a personal organization and Team
 only for a team (`PlanNotForOrganization`).
 
 **Polar is the payment provider and the merchant of record.** Its products are the catalog,

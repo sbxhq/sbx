@@ -1,5 +1,5 @@
 import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
-import { BillingPeriods, TeamName } from "@sbx/contract";
+import { BillingPeriods, PLAN_NAMES, Plans, TeamName } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import {
@@ -14,6 +14,9 @@ import { Field, FieldLabel } from "@sbx/ui/components/field";
 import { useForm } from "@tanstack/react-form";
 import * as Schema from "effect/Schema";
 
+import { useCurrentAccount } from "../account/use-current-account.ts";
+import { priceOf } from "../billing/offer-price.ts";
+import { useBilling } from "../billing/use-billing.ts";
 import { runApi } from "../shared/run-api.ts";
 import { FieldInput } from "../shared/field-input.tsx";
 import { submitForm } from "../shared/submit-form.ts";
@@ -22,6 +25,15 @@ const TeamValues = Schema.Struct({ name: TeamName });
 
 /** A team exists once its plan is paid: its name here, then the payment page. */
 export function CreateTeamDialog(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const billing = useBilling();
+  const currentAccount = useCurrentAccount();
+  const newTeamOffer = billing.data?.newTeamOffer ?? null;
+  const onPro =
+    currentAccount.data?.organizations.some((organization) => organization.plan === Plans.Pro) ??
+    false;
+  let price = "You see the price next.";
+  if (newTeamOffer !== null) price = `${priceOf(newTeamOffer)}.`;
+  if (onPro) price = `${price} ${PLAN_NAMES[Plans.Pro]} stays separate.`;
   const form = useForm({
     defaultValues: { name: "" },
     validators: { onSubmit: Schema.toStandardSchemaV1(TeamValues) },
@@ -50,7 +62,7 @@ export function CreateTeamDialog(props: { open: boolean; onOpenChange: (open: bo
                   field={field}
                   autoComplete="organization"
                   placeholder="Acme"
-                  hint="You pay per person, next."
+                  hint={price}
                 />
               )}
             </form.Field>

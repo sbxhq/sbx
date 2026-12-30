@@ -126,6 +126,8 @@ const makeAuth = (options: {
   readonly sendMail: (mail: Mail) => Promise<void>;
   /** Sends a notice about something that already happened; a failure is logged, not raised. */
   readonly sendNotice: (mail: Mail) => Promise<void>;
+  /** False when the mail service didn't take it. */
+  readonly sendInvitation: (mail: Mail) => Promise<boolean>;
   readonly createSecretFolder: (organizationId: OrganizationId) => Promise<void>;
   readonly githubApp: Option.Option<{ readonly clientId: string; readonly clientSecret: string }>;
   /** The addresses GitHub has verified for the token's user, the primary one first. */
@@ -341,6 +343,12 @@ const makeAuth = (options: {
       .limit(1);
     return pendingInvitation?.email.toLowerCase() ?? null;
   };
+
+  /**
+   * Better Auth only logs what `sendInvitationEmail` throws, so it leaves a failure here for
+   * `afterCreateInvitation`, which gets the same object.
+   */
+  const unsentInvitations = new WeakSet<object>();
 
   const invitationKey = Buffer.from(
     Crypto.hkdfSync("sha256", options.secret, "", INVITATION_KEY_PURPOSE, 32),
@@ -693,6 +701,17 @@ const makeAuth = (options: {
             );
             await keepWithinPlan(invitingTo.id);
           },
+          // An invitation whose email failed is taken back, or its person would show as invited.
+          afterCreateInvitation: async ({ invitation }) => {
+            if (!unsentInvitations.has(invitation)) return;
+            await database
+              .delete(authSchema.invitations)
+              .where(eq(authSchema.invitations.id, invitation.id));
+            throw new APIError("BAD_GATEWAY", {
+              code: "invitation_email_failed",
+              message: "Couldn't send the email. Check the address.",
+            });
+          },
           beforeAddMember: async ({ organization: joining }) => {
             await keepPersonalPrivate(joining.id, "A personal organization is just you.");
             await keepWithinPlan(joining.id);
@@ -747,7 +766,7 @@ const makeAuth = (options: {
           },
         },
         sendInvitationEmail: async ({ email, organization: invitedTo, inviter, invitation }) => {
-          await options.sendMail({
+          const sent = await options.sendInvitation({
             to: email,
             ...(await invitationEmail({
               appUrl,
@@ -758,6 +777,7 @@ const makeAuth = (options: {
               expiresInHours: Duration.toHours(INVITATION_LIFETIME),
             })),
           });
+          if (!sent) unsentInvitations.add(invitation);
         },
         schema: {
           organization: {
@@ -1143,6 +1163,15 @@ export class Auth extends Context.Service<
                 Effect.logWarning("A security notice wasn't sent", mailError),
               ),
             ),
+        ),
+      sendInvitation: (mail: Mail) =>
+        Effect.runPromiseWith(context)(
+          mailer.send(mail).pipe(
+            Effect.as(true),
+            Effect.catchTag("MailError", (mailError) =>
+              Effect.logWarning("An invitation wasn't sent", mailError).pipe(Effect.as(false)),
+            ),
+          ),
         ),
       createSecretFolder: (organizationId: OrganizationId) =>
         Effect.runPromiseWith(context)(

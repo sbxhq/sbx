@@ -32,31 +32,8 @@ import { RowMessage } from "../shared/row-message.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";
+import { money, perOf, priceOf } from "./offer-price.ts";
 import { billingQuery, stoppedConfirming, useBilling } from "./use-billing.ts";
-
-const money = (amount: number, currency: string) => {
-  let digits = 2;
-  if (amount % 100 === 0) digits = 0;
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amount / 100);
-};
-
-const perOf = (planOffer: PlanOffer) => {
-  if (planOffer.period === BillingPeriods.Year) return "a year";
-  return "a month";
-};
-
-/** What a plan that pays per seat adds to its price. */
-const seatPriceOf = ({ seats, currency }: PlanOffer) => {
-  if (seats === null) return "";
-  const each = `${money(seats.amount, currency)} a person`;
-  if (seats.included === 0) return `, plus ${each}`;
-  return ` for ${seats.included}, then ${each}`;
-};
 
 const dayOf = (date: Date) => date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
 
@@ -250,9 +227,7 @@ function PaidPlanOffer(props: {
         <span className="flex items-baseline gap-2">
           <Text variant="title">{PLAN_NAMES[props.plan]}</Text>
           {monthly !== undefined && (
-            <span className="text-muted-foreground tabular-nums">
-              {money(monthly.amount, monthly.currency)} a month{seatPriceOf(monthly)}
-            </span>
+            <span className="text-muted-foreground tabular-nums">{priceOf(monthly)}</span>
           )}
         </span>
       </span>
@@ -302,7 +277,7 @@ function TeamOffer() {
     <TrayRow className="flex-wrap">
       <TrayRowText
         title="Working with others?"
-        detail={`${PLAN_LIMITS.team.runningSandboxes} sandboxes at once, paid per person.`}
+        detail={`${PLAN_LIMITS.team.runningSandboxes} sandboxes at once.`}
         className="min-w-48 flex-1"
       />
       <Button variant="outline" onClick={() => setCreating(true)}>
