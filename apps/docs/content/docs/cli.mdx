@@ -29,7 +29,7 @@ It prints a link and a code to approve in your browser, then keeps an API key in
 | `sbx logout` | Signs out and deletes its API key. |
 | `sbx whoami` | Shows who you're signed in as.     |
 
-Commands take a repository as `owner/name`, and a sandbox by its id or the start of it. Add `--help` to any command for its flags.
+Commands take a repository as `owner/name`, and a sandbox by its name, SSH host or id, or the start of one. Add `--help` to any command for its flags.
 
 ## Tab completion
 
@@ -37,17 +37,17 @@ Press Tab to complete commands, flags, repositories and sandboxes. The installer
 
 ## Sandboxes
 
-| Command                                        | Does                                                                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `sbx sandbox list`                             | Lists the team's sandboxes.                                                                                                           |
-| `sbx sandbox create [repository]`              | Starts one and adds it to SSH. Without a repository, lists yours to pick from. `--branch` picks a branch, `--wait` waits for the app. |
-| `sbx sandbox pause <sandbox>`                  | Pauses it.                                                                                                                            |
-| `sbx sandbox resume <sandbox>`                 | Wakes it.                                                                                                                             |
-| `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app.                                                                                                |
-| `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                                                                  |
-| `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                                                                           |
-| `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                                                                            |
-| `sbx sandbox services list <sandbox>`          | Lists its service resources. `reset` and `delete` too.                                                                                |
+| Command                                        | Does                                                                                                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sbx sandbox list`                             | Lists the team's sandboxes.                                                                                                                              |
+| `sbx sandbox create [repository]`              | Starts one and adds it to SSH. Without a repository, lists yours to pick from. `--branch` picks a branch, `--name` names it, `--wait` waits for the app. |
+| `sbx sandbox pause <sandbox>`                  | Pauses it.                                                                                                                                               |
+| `sbx sandbox resume <sandbox>`                 | Wakes it.                                                                                                                                                |
+| `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app.                                                                                                                   |
+| `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                                                                                     |
+| `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                                                                                              |
+| `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                                                                                               |
+| `sbx sandbox services list <sandbox>`          | Lists its service resources. `reset` and `delete` too.                                                                                                   |
 
 ## Getting in
 

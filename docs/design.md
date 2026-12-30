@@ -3692,7 +3692,7 @@ SSH is the base and the rest is built on it (owner, 2026-12-07):
 
 ```
  laptop                       sbx's server                                provider     the VM
- ssh maple-main-7k2q.sbx   (or an editor, an agent app, scp, rsync)
+ ssh maple-fix-billing.sbx   (or an editor, an agent app, scp, rsync)
    └─ ProxyCommand: sbx ssh --stdio <sandbox id>
         ├─ GET /api/sandboxes/:sandboxId/ssh, x-api-key: would a connection open now?
         │    SshRelay: signed in?                                   no ─▶ 401
@@ -3978,7 +3978,7 @@ temporary file and renaming it, and nothing else in the file changes. One entry 
 pattern, since the pickers list only those; in the file itself, since Zed doesn't follow `Include`.
 
 ```
-Host maple-main-7k2q.sbx
+Host maple-fix-billing.sbx
   HostName sandbox_01kbx…7k2q
   User user
   ProxyCommand "/usr/local/bin/sbx" ssh --stdio %h
@@ -3991,14 +3991,20 @@ Host maple-main-7k2q.sbx
   ServerAliveInterval 30
 ```
 
-- A sandbox's **SSH host** is `<repository>-<branch>-<the last six characters of its id>.sbx`,
-  lowercase, every other character a `-`, at most 63 characters: readable in a picker and the same
-  for as long as the sandbox lives. The API answers it with each sandbox (`sshHost`), so the web app
-  and the CLI name it alike.
+- A picker shows the host and little else, so a sandbox's **SSH host** is `<repository>-<name>.sbx`:
+  lowercase, every other character a `-`, at most 63 characters, the repository's name cut first.
+  The name is what the person typed (`sbx sandbox create --name`, Name in the web app), or its branch
+  and when it started, `main-dec30-1810`, on the clock of the time zone the create names (UTC for an
+  agent's session, which names none); a pull request's is `pr-12`. A host its organization already
+  has gets a number (`fix-billing-2`), found while the create holds the organization's row
+  (`sandbox/sandboxNames.ts`). Both are stored (`sandboxes.name`, `sandboxes.ssh_host`) and never
+  change, since saved SSH environments hold on to the host. The API answers them with each sandbox,
+  so the web app and the CLI name it alike.
 - The block goes first in the file, since `ssh` takes the first value it finds for each option, and
   ends with `Host *`, so what follows it applies to every host again. A config that is a link (into a
   dotfiles repository) stays one: the file it points to is rewritten, keeping its mode.
-- `sbx sandbox list` and `sbx ssh` bring the block up to date, once the person added it; the
+- `sbx sandbox list`, `sbx sandbox delete` and `sbx ssh` bring the block up to date, once the person
+  added it, so one deleted in the web app stays until the next of them; the
   menu-bar app will on its own. `sbx ssh-config --remove` takes it out.
 - `sbx ssh <sandbox> [<command>]` needs no block: it passes the same options on `ssh`'s command
   line.
@@ -4176,8 +4182,8 @@ proxy, SSH's handshake) and a round trip more per command.
 ### Where the code goes
 
 ```
-packages/contract/src/sandbox/SandboxApi.ts      sshHost on each sandbox
-packages/contract/src/sandbox/ssh.ts             SSH's ports, sshHostOf, the apps `sbx open` opens
+packages/contract/src/sandbox/SandboxApi.ts      name and sshHost on each sandbox
+packages/contract/src/sandbox/ssh.ts             SSH's ports, the apps `sbx open` opens
 packages/contract/src/sandbox/vm.ts              the sandbox user, its home, the checkout, the probe process
 packages/contract/src/account/cli.ts   the CLI's client id and the user code's shape
 apps/cli/src/

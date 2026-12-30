@@ -7,7 +7,6 @@ import { Text } from "@sbx/ui/components/text";
 
 import { CopyButton } from "../shared/copy-button.tsx";
 import { sshCommandOf } from "./ssh-command-of.ts";
-import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
 
 /** How to get in from your machine: one command per tool, each with Copy. */
 export function ConnectDialog(props: {
@@ -16,7 +15,6 @@ export function ConnectDialog(props: {
   onOpenChange: (open: boolean) => void;
 }) {
   const { sshHost, checkoutPath } = props.sandbox;
-  const sandboxNameOf = useSandboxNameOf();
   const tools = [
     { name: "Terminal", command: sshCommandOf(props.sandbox) },
     { name: "VS Code", command: `code --remote ssh-remote+${sshHost} ${checkoutPath}` },
@@ -31,7 +29,7 @@ export function ConnectDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent size="xl">
         <DialogHeader>
-          <DialogTitle>Connect to {sandboxNameOf(props.sandbox)}</DialogTitle>
+          <DialogTitle>Connect to {props.sandbox.name}</DialogTitle>
         </DialogHeader>
         <Tabs defaultValue="Terminal">
           <TabsList aria-label="Connect with">

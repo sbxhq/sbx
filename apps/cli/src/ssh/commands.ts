@@ -27,7 +27,7 @@ import { SshConfig } from "./SshConfig.ts";
 const decodeSandboxId = Schema.decodeUnknownOption(SandboxId);
 
 export const sandboxArgument = Argument.String("sandbox").pipe(
-  Argument.withDescription("Its id, its SSH host, or the start of either"),
+  Argument.withDescription("Its name, its SSH host, its id, or the start of one"),
 );
 
 const commandLayer = Relay.layer.pipe(
@@ -172,7 +172,7 @@ export const sshConfigCommand = Command.make(
         ...sandboxesToEnter.map((sandboxDetails) => `  ${sandboxDetails.sshHost}`),
         "",
         `Open one with ssh ${firstSandbox?.sshHost ?? "<host>"}, or pick it in your editor's remote hosts.`,
-        "sbx sandbox create, sbx sandbox list and sbx ssh keep the entries up to date.",
+        "sbx sandbox create, list and delete, and sbx ssh keep the entries up to date.",
       ].join("\n"),
     );
   }),

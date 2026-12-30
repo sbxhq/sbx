@@ -14,7 +14,7 @@ On the [Sandboxes](https://app.getsbx.com/sandboxes) page, click **New sandbox**
 
 <Screenshot
   name="new-sandbox"
-  alt="The New sandbox dialog: repository, branch and when it pauses."
+  alt="The New sandbox dialog: repository, branch, name and when it pauses."
 />
 
 </Tab>
@@ -28,6 +28,8 @@ sbx sandbox create <owner>/<repository> --branch fix-login --wait
 </Tabs>
 
 Without a branch, it uses the default branch. A branch GitHub doesn't have yet starts from the default branch's newest commit.
+
+`--name` names it, or the **Name** field on the web. Without one it is called after its branch and start time, like `main-dec30-1810`.
 
 ## States
 

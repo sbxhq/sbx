@@ -63,6 +63,8 @@ export const storedSandboxOf = (sandbox: {
   operationId: null,
   revision: 1,
   lastActiveAt: null,
+  name: "main-dec30-1810",
+  sshHost: "web-main-dec30-1810.sbx",
   idleTimeoutMinutes: 30,
   createdAt: new Date(0),
   updatedAt: new Date(0),

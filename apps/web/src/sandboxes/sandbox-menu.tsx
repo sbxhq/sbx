@@ -22,7 +22,6 @@ import { RowMenu } from "../shared/row-menu.tsx";
 import { sshCommandOf } from "./ssh-command-of.ts";
 import type { SandboxAccess } from "./use-sandbox-access.ts";
 import { useSandboxAction } from "./use-sandbox-action.ts";
-import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
 
 /** A sandbox's ⋯: its preview, pause or wake it, restart it, the SSH line, and Delete last. */
 export function SandboxMenu(props: {
@@ -33,7 +32,6 @@ export function SandboxMenu(props: {
   const { sandbox, access } = props;
   const runAction = useSandboxAction(sandbox);
   const [deleting, setDeleting] = useState(false);
-  const sandboxNameOf = useSandboxNameOf();
   const can = (action: SandboxDetails["actions"][number]) =>
     access.actsOnIt && sandbox.actions.includes(action);
   const act = (action: "pause" | "resume" | "restart") => {
@@ -42,7 +40,7 @@ export function SandboxMenu(props: {
   const preview = sandbox.previews[0];
   return (
     <>
-      <RowMenu label={sandboxNameOf(sandbox)} tabIndex={props.tabIndex}>
+      <RowMenu label={sandbox.name} tabIndex={props.tabIndex}>
         <DropdownMenuGroup>
           {preview !== undefined && (
             <DropdownMenuItem render={<a href={preview.url} target="_blank" rel="noreferrer" />}>
@@ -98,7 +96,7 @@ export function SandboxMenu(props: {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${sandboxNameOf(sandbox)}?`}
+        title={`Delete ${sandbox.name}?`}
         description="Anything not pushed is lost, and so are its databases."
         confirmLabel="Delete"
         onConfirm={() => runAction("delete")}

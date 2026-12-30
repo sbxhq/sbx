@@ -34,7 +34,7 @@ changes what one means, it changes this file too.
 - **Preview access** — Who may open a repository's previews (`preview_access`): `public`, anyone
   with the link (the default), or `organization`, its members, signed in. _Avoid:_ shared, visibility.
 - **SSH host** — A sandbox as one `Host` entry in a person's `~/.ssh/config`
-  (`<repository>-<branch>-<six characters of its id>.sbx`), written by `sbx ssh-config`, whose
+  (`<repository>-<name>.sbx`), written by `sbx ssh-config`, whose
   `ProxyCommand` reaches the sandbox through the SSH relay. _Avoid:_ machine, devbox, workspace.
 - **SSH relay** — sbx's part of an SSH connection to a sandbox: it checks the person, wakes the
   sandbox, counts the use and passes the encrypted bytes to sshd in the VM without reading them.

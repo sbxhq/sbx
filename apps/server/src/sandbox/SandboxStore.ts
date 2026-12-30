@@ -88,6 +88,7 @@ import {
 } from "./SandboxMachine.ts";
 import { type OutcomeRecording, OutcomeRecordings, type SandboxSetup } from "./operationFields.ts";
 import { isInOperation, readRecord } from "./SandboxRecord.ts";
+import { freeSandboxNamesOf, unnamedSandboxNameOf } from "./sandboxNames.ts";
 import * as tables from "./schema.ts";
 
 export type Actor = Data.TaggedEnum<{
@@ -618,14 +619,21 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
         readonly organizationId: OrganizationId;
         /** None, with no branch, for a plain sandbox. */
         readonly repositoryId: RepositoryId | null;
+        readonly repositoryName: string | null;
         readonly connectionId: ConnectionId;
         readonly branch: string | null;
+        /**
+         * None to name it after its pull request, or its branch and when it starts, in `timeZone`
+         * or else in UTC.
+         */
+        readonly name?: string | undefined;
+        readonly timeZone?: string | undefined;
         readonly idleTimeoutMinutes: IdleTimeoutMinutes;
         /** None for a pull request's, which sbx starts. */
         readonly createdByUserId: UserId | null;
         readonly pullRequest: { readonly number: number; readonly head: string } | null;
       }) {
-        const { pullRequest, ...columns } = newSandbox;
+        const { pullRequest, repositoryName, name, timeZone, ...columns } = newSandbox;
         const sandboxId = yield* Schema.decodeEffect(SandboxId)(newId("sandbox")).pipe(
           Effect.orDie,
         );
@@ -636,6 +644,20 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
             columns.organizationId,
             countRunning(columns.organizationId, null),
           );
+          const { organizationId, branch } = columns;
+          // The organization's row is locked, so no other create takes the host found free here.
+          const takenHosts = yield* database
+            .select({ sshHost: tables.sandboxes.sshHost })
+            .from(tables.sandboxes)
+            .where(eq(tables.sandboxes.organizationId, organizationId))
+            .pipe(Effect.orDie);
+          let sandboxName = name ?? unnamedSandboxNameOf(branch, yield* DateTime.now, timeZone);
+          if (pullRequest !== null) sandboxName = `pr-${pullRequest.number}`;
+          const names = freeSandboxNamesOf(
+            repositoryName,
+            sandboxName,
+            takenHosts.map(({ sshHost }) => sshHost),
+          );
           const insertedSandbox = yield* database
             .transaction(
               Effect.fnUntraced(function* (transaction) {
@@ -643,6 +665,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
                   .insert(tables.sandboxes)
                   .values({
                     ...columns,
+                    ...names,
                     id: sandboxId,
                     pullRequestNumber: pullRequest?.number ?? null,
                     pullRequestHead: pullRequest?.head ?? null,

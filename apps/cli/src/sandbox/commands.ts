@@ -3,6 +3,7 @@ import {
   IDLE_TIMEOUT_MINUTES,
   IdleTimeoutMinutes,
   SandboxDetails,
+  SandboxName,
   SandboxStatus,
   SandboxStatuses,
   type ServiceResourceDetails,
@@ -129,17 +130,22 @@ const createCommand = Command.make(
       ),
       Flag.optional,
     ),
+    name: Flag.String("name").pipe(
+      Flag.withSchema(SandboxName),
+      Flag.withDescription("What to call it. Without one, its branch and when it started"),
+      Flag.optional,
+    ),
     wait: Flag.Boolean("wait").pipe(
       Flag.withDescription("Wait until its app is up, and fail if it doesn't come up"),
       Flag.withDefault(false),
     ),
   },
-  Effect.fn("sandbox create")(function* ({ repository, branch, wait }) {
+  Effect.fn("sandbox create")(function* ({ repository, branch, name, wait }) {
     const sbx = yield* SbxClient;
     const repositories = yield* sbx.call(sbx.client.repository.list());
     const repositoryDetails = yield* Option.match(repository, {
       onNone: () => pickRepository(repositories, ["sbx", "sandbox", "create"]),
-      onSome: (name) => repositoryNamed(name, repositories),
+      onSome: (repositoryName) => repositoryNamed(repositoryName, repositories),
     });
     const [repositoryRecipe, accounts] = yield* Effect.all(
       [
@@ -160,7 +166,9 @@ const createCommand = Command.make(
       sbx.client.sandbox.create({
         payload: {
           repositoryId: repositoryDetails.id,
-          ...Option.match(branch, { onNone: () => ({}), onSome: (name) => ({ branch: name }) }),
+          ...Option.match(branch, { onNone: () => ({}), onSome: (named) => ({ branch: named }) }),
+          ...Option.match(name, { onNone: () => ({}), onSome: (named) => ({ name: named }) }),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
       }),
     );
@@ -256,10 +264,16 @@ const deleteCommand = Command.make(
     }
     yield* sbx.call(sbx.client.sandbox.delete({ params: { sandboxId: sandboxDetails.id } }));
     yield* Console.log(`Deleting ${sandboxDetails.sshHost}.`);
+    // Out of the host pickers now, not at the next list. The delete is on its way either way.
+    const sshConfig = yield* SshConfig;
+    yield* listSandboxes(sbx).pipe(
+      Effect.andThen(({ sandboxesToEnter }) => sshConfig.refresh(sandboxesToEnter)),
+      Effect.ignore,
+    );
   }),
 ).pipe(
   Command.withDescription("Delete a sandbox, its VM and its services"),
-  Command.provide(SbxClient.layer),
+  Command.provide(Layer.mergeAll(SbxClient.layer, SshConfig.layer)),
 );
 
 const idleTimeoutCommand = Command.make(

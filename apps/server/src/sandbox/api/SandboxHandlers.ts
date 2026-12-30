@@ -39,6 +39,8 @@ export const SandboxHandlers = HttpApiBuilder.group(
           userId,
           repositoryId: payload.repositoryId,
           branch: payload.branch ?? null,
+          name: payload.name,
+          timeZone: payload.timeZone,
           idleTimeoutMinutes: payload.idleTimeoutMinutes ?? DEFAULT_IDLE_TIMEOUT_MINUTES,
         });
       }),

@@ -14,7 +14,6 @@ import {
   type ProviderId,
   SandboxCredentialRefused,
   SandboxStates,
-  sshHostOf,
   checkoutPathOf,
   SANDBOX_HOME,
   type UserId,
@@ -75,7 +74,8 @@ const sandboxDetailsOf = (
 ): SandboxDetails => ({
   agentVendorId,
   previews,
-  sshHost: sshHostOf(repositoryName ?? "sandbox", storedSandbox.branch ?? "", storedSandbox.id),
+  name: storedSandbox.name,
+  sshHost: storedSandbox.sshHost,
   sshUser: LOGIN_USERS[providerId],
   checkoutPath: checkoutPathOrHome(repositoryName),
   idleTimeoutMinutes: storedSandbox.idleTimeoutMinutes,
@@ -265,6 +265,8 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
       userId,
       repositoryId,
       branch,
+      name,
+      timeZone,
       idleTimeoutMinutes,
     }: {
       readonly organizationId: OrganizationId;
@@ -272,6 +274,9 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
       readonly repositoryId: RepositoryId;
       /** None for the repository's default branch. */
       readonly branch: string | null;
+      /** None to name it after its branch and when it started, in `timeZone` or else in UTC. */
+      readonly name?: string | undefined;
+      readonly timeZone?: string | undefined;
       readonly idleTimeoutMinutes: IdleTimeoutMinutes;
     }) {
       const sandboxRepository = yield* repository.get(organizationId, repositoryId);
@@ -289,7 +294,10 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
         organizationId,
         repositoryId,
         connectionId,
+        repositoryName: sandboxRepository.name,
         branch: branch ?? sandboxRepository.defaultBranch,
+        name,
+        timeZone,
         idleTimeoutMinutes,
         createdByUserId: userId,
         pullRequest: null,
@@ -325,6 +333,7 @@ export class Sandbox extends Context.Service<Sandbox>()("@sbx/server/sandbox/api
         organizationId,
         repositoryId: null,
         connectionId,
+        repositoryName: null,
         branch: null,
         idleTimeoutMinutes,
         createdByUserId: userId,

@@ -52,7 +52,6 @@ import { sshCommandOf } from "./ssh-command-of.ts";
 import { useSandbox, useSandboxHistory } from "./use-sandbox.ts";
 import { useSandboxAccess } from "./use-sandbox-access.ts";
 import { useSandboxAction } from "./use-sandbox-action.ts";
-import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
 /**
@@ -191,7 +190,6 @@ function Loaded(props: { sandbox: SandboxDetails; repository: LinkedRepository |
   const access = useSandboxAccess(sandbox);
   const runAction = useSandboxAction(sandbox);
   const deadLetters = useDeadLetters();
-  const sandboxNameOf = useSandboxNameOf();
   const [connecting, setConnecting] = useState(false);
   // Only the status line ticks, so a clock on it doesn't render the whole page every second.
   const now = useNow(false);
@@ -222,9 +220,10 @@ function Loaded(props: { sandbox: SandboxDetails; repository: LinkedRepository |
     <>
       <PageHeader>
         <PageTitleBar>
-          <PageTitle title={sandboxNameOf(sandbox)}>
+          <PageTitle title={sandbox.name}>
             <>
               <RepositoryLink repositoryId={sandbox.repositoryId} repository={props.repository} />
+              {sandbox.branch !== null && <span className="truncate">{sandbox.branch}</span>}
               {access.kind !== null && (
                 <Badge variant="secondary" render={kindLink}>
                   {access.kind}

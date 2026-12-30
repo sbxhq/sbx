@@ -173,6 +173,7 @@ export class PullRequestSandbox extends Context.Service<PullRequestSandbox>()(
             organizationId,
             repositoryId: pullRequestRepository.id,
             connectionId: newSandboxConnection.success.id,
+            repositoryName: pullRequestRepository.name,
             branch: pullRequest.head.ref,
             idleTimeoutMinutes: DEFAULT_IDLE_TIMEOUT_MINUTES,
             createdByUserId: null,
