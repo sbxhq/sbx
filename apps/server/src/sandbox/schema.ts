@@ -7,6 +7,7 @@ import {
   SandboxEventType,
   SandboxState,
   SandboxStates,
+  StartStep,
   type StateDetail,
   TransientSandboxState,
   type OperationId,
@@ -65,6 +66,9 @@ export const sandboxes = pgTable(
     stateDetail: jsonb("state_detail").$type<StateDetail>(),
     applicationState: text("application_state").$type<ApplicationState>(),
     applicationDetail: text("application_detail"),
+    /** The step its last start reached, outside the machine's record; only a start shows it. */
+    startStep: text("start_step").$type<StartStep>(),
+    startStepAt: timestamp("start_step_at", { withTimezone: true }),
     operationId: text("operation_id").$type<OperationId>(),
     externalId: text("external_id"),
     revision: integer("revision").notNull(),
@@ -109,6 +113,7 @@ export const sandboxes = pgTable(
       "sandboxes_application_state",
       isOneOf(table.applicationState, ApplicationState.literals),
     ),
+    check("sandboxes_start_step", isOneOf(table.startStep, StartStep.literals)),
     check(
       "sandboxes_operation_only_in_transient_states",
       sql`(${table.operationId} is not null) = (${isOneOf(table.state, TransientSandboxState.literals)})`,

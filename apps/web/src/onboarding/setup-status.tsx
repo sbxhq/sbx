@@ -1,4 +1,4 @@
-import type { RepositoryId } from "@sbx/contract";
+import { letsIn, type RepositoryId, type SandboxDetails } from "@sbx/contract";
 import { Alert, AlertTitle } from "@sbx/ui/components/alert";
 import { Button } from "@sbx/ui/components/button";
 import { StatusDot } from "@sbx/ui/components/status-dot";
@@ -11,11 +11,14 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { DeviceCodeForm } from "../account/device-code-form.tsx";
+import { useCurrentAccount } from "../account/use-current-account.ts";
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
+import { sshCommandOf } from "../sandboxes/ssh-command-of.ts";
 import { CopyButton } from "../shared/copy-button.tsx";
 import { useNow } from "../shared/use-now.ts";
 import { NeededServices } from "./needed-services.tsx";
+import { StartingSandbox } from "./starting-sandbox.tsx";
 import { type SetupPartId, useSetupProgress } from "./use-setup-progress.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
@@ -23,18 +26,40 @@ import { useSlug } from "../organizations/use-slug.ts";
  * What the person's agent does, in order, as a timeline: done parts are one line, the first open
  * one says what is happening or holds the one button only the person can press, and the rest wait
  * greyed. One link under it does the setup here, for someone without an agent. `onLeave` closes a
- * popover around it when a link opens another page.
+ * popover around it when a link opens another page. Get started passes `test`: the person stays
+ * there and tries the running sandbox as a last part, instead of opening its page.
  */
-export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () => void }) {
+export function SetupStatus(props: {
+  repositoryId: RepositoryId;
+  onLeave?: () => void;
+  test?: { tested: boolean; onTest: () => void };
+}) {
   const slug = useSlug();
   const progress = useSetupProgress(props.repositoryId, true);
   const now = useNow(false);
   const [starting, setStarting] = useState(false);
+  const userId = useCurrentAccount().data?.user.id;
   const { repository, sandbox, neededServices } = progress;
-  const current = progress.parts.find((part) => !part.done)?.id;
   const sandboxRuns = progress.parts.some((part) => part.id === "sandbox" && part.done);
 
-  const openSandbox = sandbox && (
+  const [preview] = sandbox?.previews ?? [];
+  // Without a port to open, only who the sandbox lets in over SSH has something to try.
+  const testable =
+    sandbox === undefined ||
+    preview !== undefined ||
+    (userId !== undefined && letsIn(sandbox, userId));
+  let parts: ReadonlyArray<{
+    id: SetupPartId | "test";
+    title: string;
+    done: boolean;
+    detail?: string;
+  }> = progress.parts;
+  if (props.test && testable) {
+    parts = [...parts, { id: "test", title: "Test", done: sandboxRuns && props.test.tested }];
+  }
+  const current = parts.find((part) => !part.done)?.id;
+
+  const openSandbox = sandbox && props.test === undefined && (
     <Button
       variant="outline"
       size="sm"
@@ -50,13 +75,12 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
       Open
     </Button>
   );
-  const [preview] = sandbox?.previews ?? [];
   const sandboxStatus = sandbox && sandboxStatusOf(sandbox, now);
 
   let servicesBody = <Waiting message="Checking what your app needs." />;
   if (!progress.loading && neededServices.length > 0)
     servicesBody = <NeededServices neededServices={neededServices} />;
-  const body: { [Part in SetupPartId]: ReactNode } = {
+  const body: { [Part in SetupPartId | "test"]: ReactNode } = {
     "sign-in": <SignInCli />,
     recipe: <Waiting message="Your agent is writing the recipe." />,
     services: servicesBody,
@@ -65,7 +89,16 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
         {openSandbox}
       </Waiting>
     ),
+    test: null,
   };
+  if (sandbox && sandboxStatus?.tone === "progress") {
+    body.sandbox = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StartingSandbox sandbox={sandbox} hasServices={neededServices.length > 0} />
+        {openSandbox}
+      </div>
+    );
+  }
   if (sandbox && sandboxStatus?.tone === "danger") {
     body.sandbox = (
       <Failed
@@ -98,7 +131,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
   return (
     <div className="grid gap-5">
       <ol className="grid" aria-busy={progress.loading}>
-        {progress.parts.map((part, index) => {
+        {parts.map((part, index) => {
           let state: "done" | "current" | "next" = "next";
           if (part.done) state = "done";
           if (part.id === current) state = "current";
@@ -106,7 +139,7 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
           if (state === "next") tone = "muted";
           return (
             <li key={part.id} className="group/part relative flex gap-3 pb-6 last:pb-0">
-              {index < progress.parts.length - 1 && (
+              {index < parts.length - 1 && (
                 <span
                   aria-hidden="true"
                   className="absolute top-6 bottom-0 left-2.5 border-s border-border"
@@ -127,8 +160,14 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
                     )}
                   </span>
                   {state === "done" && part.id === "sandbox" && openSandbox}
+                  {part.id === "test" && sandboxRuns && sandbox && props.test && (
+                    // Taller than the title, which stays level with its marker.
+                    <span className="-my-1">
+                      <TestSandbox sandbox={sandbox} onTest={props.test.onTest} />
+                    </span>
+                  )}
                 </Text>
-                {state === "done" && part.id === "sandbox" && preview && (
+                {state === "done" && part.id === "sandbox" && !props.test && preview && (
                   <a
                     href={preview.url}
                     target="_blank"
@@ -147,18 +186,46 @@ export function SetupStatus(props: { repositoryId: RepositoryId; onLeave?: () =>
           );
         })}
       </ol>
-      {current !== undefined && current !== "sign-in" && !sandboxRuns && (
-        <Text render={<p />}>No agent? {selfServe}</Text>
-      )}
+      {current !== undefined &&
+        current !== "sign-in" &&
+        sandboxStatus?.tone !== "progress" &&
+        !sandboxRuns && <Text render={<p />}>No agent? {selfServe}</Text>}
       {repository !== undefined && (
         <NewSandboxDialog
           open={starting}
           onOpenChange={setStarting}
           repositories={[repository]}
           repositoryId={repository.id}
+          staysOnPage={props.test !== undefined}
         />
       )}
     </div>
+  );
+}
+
+/** Tries the sandbox beside this page: its app in a new tab, or without a port its SSH command. */
+function TestSandbox(props: { sandbox: SandboxDetails; onTest: () => void }) {
+  const [preview] = props.sandbox.previews;
+  if (preview === undefined) {
+    return (
+      <CopyButton
+        size="sm"
+        label="Copy SSH command"
+        value={sshCommandOf(props.sandbox)}
+        onCopied={props.onTest}
+      />
+    );
+  }
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      nativeButton={false}
+      render={<a href={preview.url} target="_blank" rel="noreferrer" onClick={props.onTest} />}
+    >
+      Open your app
+      <ArrowUpRightIcon aria-hidden="true" />
+    </Button>
   );
 }
 

@@ -82,13 +82,15 @@ const NameField = Schema.toStandardSchemaV1(Schema.Union([Schema.Literal(""), Sa
 
 /**
  * A sandbox of a repository on one branch. A branch GitHub doesn't have yet starts from the default
- * branch. At the plan's limit it offers to pause a running one to make room.
+ * branch. At the plan's limit it offers to pause a running one to make room. It opens the new
+ * sandbox's page, unless `staysOnPage`: Get started follows the sandbox where it is.
  */
 export function NewSandboxDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   repositories: ReadonlyArray<RepositoryDetails>;
   repositoryId?: RepositoryId;
+  staysOnPage?: boolean;
 }) {
   const slug = useSlug();
   const queryClient = useQueryClient();
@@ -128,6 +130,7 @@ export function NewSandboxDialog(props: {
     // The plan's usage counts running sandboxes.
     void queryClient.invalidateQueries({ queryKey: billingQuery.queryKey });
     props.onOpenChange(false);
+    if (props.staysOnPage === true) return;
     await navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId: sandbox.id } });
   };
   const form = useForm({

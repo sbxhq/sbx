@@ -93,6 +93,7 @@ export const runSandboxOperation = Effect.fn("SandboxOperation")(
       sandboxSetup: SandboxSetup,
       recordedPlan: RecordedPlan,
     ) {
+      yield* steps.recordStartStep("machine");
       const createdExternalId = yield* steps.createProviderSandbox(sandboxSetup);
       const recordedProviderSandbox = yield* recordStartedProviderSandbox(createdExternalId);
       if (Option.isNone(recordedProviderSandbox)) return false;
@@ -133,6 +134,7 @@ export const runSandboxOperation = Effect.fn("SandboxOperation")(
       ) {
         return yield* createSandbox(sandboxSetup, recordedPlan);
       }
+      yield* steps.recordStartStep("machine");
       let runningExternalId = recordedExternalId;
       if (
         providerSandboxState.value === ProviderSandboxStates.Pausing ||

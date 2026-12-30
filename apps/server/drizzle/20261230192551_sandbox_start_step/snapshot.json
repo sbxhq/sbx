@@ -1,0 +1,110 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1b4a7b07-1511-4cf1-b36a-f7045f51af33",
+  "prevIds": [
+    "7b31cf98-69e3-44b4-ac8a-f7e210f863b0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "start_step"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.start_step",
+        "n|col|public.sandboxes.start_step",
+        "e|col|public.sandboxes.start_step"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "start_step_at"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.start_step_at",
+        "n|col|public.sandboxes.start_step_at",
+        "e|col|public.sandboxes.start_step_at"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_start_step",
+        "n|ck|public.sandboxes.sandboxes_start_step",
+        "e|ck|public.sandboxes.sandboxes_start_step",
+        "n|con|public.sandboxes.sandboxes_start_step"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.start_step"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "start_step",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "start_step_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_start_step",
+        "value": "\"start_step\" in ('machine', 'repository', 'services', 'setup', 'app')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

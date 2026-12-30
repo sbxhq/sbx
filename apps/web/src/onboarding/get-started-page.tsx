@@ -27,10 +27,13 @@ import {
   RepositoryStep,
   SetupStatus,
 } from "./later-steps.ts";
+import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
+import { FinishedSetup } from "./finished-setup.tsx";
 import { ProviderStep } from "./provider-step.tsx";
-import { startSetup, useSetupRepository } from "./setup-repository.ts";
+import { dismissSetup, startSetup, useSetupRepository } from "./setup-repository.ts";
 import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
+import { useStartedToast } from "./use-started-toast.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
 const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
@@ -46,7 +49,8 @@ const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
  * Setting up the first sandbox, offered by the welcome and the sidebar, as a split pane: the step on
  * the left, and on the right what it does, as a picture. Each step opens once the one before is
  * done, and the page opens on the first that isn't; Continue on the agent's step starts the Setup
- * guide, which follows the setup on every other page.
+ * guide, which follows the setup on every other page. Finishing with a sandbox says how it is for a
+ * moment, and the picture becomes the app.
  */
 export function GetStartedPage() {
   const slug = useSlug();
@@ -75,6 +79,8 @@ export function GetStartedPage() {
   const [changing, setChanging] = useState(false);
   const [chosenStep, setChosenStep] = useState<OnboardingStep | null>(null);
   const [openedSteps, setOpenedSteps] = useState<ReadonlyArray<OnboardingStep>>([]);
+  const [testedSandbox, setTestedSandbox] = useState(false);
+  const [finished, setFinished] = useState(false);
   const openStep = (onboardingStep: OnboardingStep) => {
     setChosenStep(onboardingStep);
     setOpenedSteps((earlier) => [...earlier, onboardingStep]);
@@ -96,6 +102,13 @@ export function GetStartedPage() {
       sandbox.repositoryId === picked?.id &&
       (sandbox.status === SandboxStatuses.Ready || sandbox.status === SandboxStatuses.Unverified),
   );
+  const sandbox = running ?? sandboxes.data?.find((each) => each.repositoryId === picked?.id);
+  // It can take minutes, which nobody has to wait out here: the Setup guide says when it is up.
+  const starting = sandbox !== undefined && sandboxStatusOf(sandbox, 0).tone === "progress";
+  // On the sandbox's own step the page says it already.
+  let awaitedSandbox: typeof sandbox;
+  if (chosenStep === "coding-agents" && !finished) awaitedSandbox = sandbox;
+  useStartedToast(awaitedSandbox, { label: "Test", onClick: () => openStep("sandbox") });
   const done: { readonly [Step in OnboardingStep]: boolean } = {
     provider: connected.length > 0,
     github: reachedGitHub.data?.some((match) => match.installationId !== null) === true,
@@ -132,6 +145,16 @@ export function GetStartedPage() {
       .every((each) => done[each.id] || each.optional || (each.id === "sandbox" && done.agent));
   const connection = connected.find((each) => each.id === picked?.connectionId) ?? connected[0];
 
+  const enterApp = () => {
+    skipGetStarted();
+    // The guide would only repeat what the person just finished.
+    if (running !== undefined && picked !== undefined) dismissSetup(picked.id);
+    void navigate({
+      to: "/$slug/sandboxes",
+      params: { slug },
+      viewTransition: { types: ["enter-app"] },
+    });
+  };
   const next = () => {
     if (step === "agent" && picked !== undefined) startSetup(picked.id);
     const following = steps[index + 1];
@@ -139,20 +162,43 @@ export function GetStartedPage() {
       openStep(following.id);
       return;
     }
-    if (running !== undefined) {
-      void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId: running.id } });
+    if (running !== undefined || starting) {
+      setFinished(true);
       return;
     }
-    skipGetStarted();
-    void navigate({ to: "/$slug/sandboxes", params: { slug } });
+    enterApp();
   };
   let title = STEP_TITLES[step];
-  if (step === "sandbox" && running !== undefined) title = "Your sandbox is running";
+  if (step === "sandbox" && running !== undefined) title = "Test your sandbox";
   let nextLabel = "Continue";
   if (step === "github" && !done.github) nextLabel = "Skip";
-  const last = index === steps.length - 1;
-  if (last && running !== undefined) nextLabel = "Open the sandbox";
-  if (last && running === undefined) nextLabel = "Go to the app";
+  if (step === "sandbox" && starting) nextLabel = "Continue meanwhile";
+  if (index === steps.length - 1) nextLabel = "Finish";
+
+  const picture = (
+    <SplitAside>
+      <StepVisual
+        step={step}
+        finished={finished}
+        connection={connection}
+        repository={picked}
+        sandbox={sandbox}
+      />
+    </SplitAside>
+  );
+  if (finished) {
+    return (
+      <SplitLayout>
+        <div className="flex flex-col p-6 md:p-10">
+          <header className="flex [&>a]:mb-0">
+            <SbxWordmark />
+          </header>
+          <FinishedSetup starting={running === undefined} onEnterApp={enterApp} />
+        </div>
+        {picture}
+      </SplitLayout>
+    );
+  }
 
   return (
     <SplitLayout>
@@ -234,7 +280,10 @@ export function GetStartedPage() {
               />
             )}
             {!loading && step === "sandbox" && picked !== undefined && (
-              <SetupStatus repositoryId={picked.id} />
+              <SetupStatus
+                repositoryId={picked.id}
+                test={{ tested: testedSandbox, onTest: () => setTestedSandbox(true) }}
+              />
             )}
           </Suspense>
           {step !== "coding-agents" && (
@@ -258,16 +307,7 @@ export function GetStartedPage() {
           )}
         </div>
       </div>
-      <SplitAside>
-        <StepVisual
-          step={step}
-          connection={connection}
-          repository={picked}
-          sandbox={
-            running ?? sandboxes.data?.find((sandbox) => sandbox.repositoryId === picked?.id)
-          }
-        />
-      </SplitAside>
+      {picture}
     </SplitLayout>
   );
 }

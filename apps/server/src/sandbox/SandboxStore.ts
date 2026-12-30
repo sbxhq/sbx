@@ -27,6 +27,7 @@ import {
   checkoutPathOf,
   SANDBOX_HOME,
   SandboxStates,
+  type StartStep,
   type UserId,
   actsOn,
   type OrganizationRole,
@@ -214,6 +215,15 @@ const asOutcomeRecording = <R>(
       ObservationOutdated: Effect.die,
     }),
   );
+
+/** What writes a start's step: the operation, then the app's job by the revision it is for. */
+type SandboxStart = { readonly operationId: OperationId } | { readonly revision: number };
+
+const isCurrentStart = (sandboxStart: SandboxStart) => {
+  if ("operationId" in sandboxStart)
+    return eq(tables.sandboxes.operationId, sandboxStart.operationId);
+  return eq(tables.sandboxes.revision, sandboxStart.revision);
+};
 
 /**
  * The sandbox's write and read path that the API, the observer, the jobs and the operation's
@@ -1064,6 +1074,23 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
           .pipe(Effect.orDie);
       });
 
+      /**
+       * The step a start reached, for whoever waits: like `last_active_at`, outside the machine's
+       * record. A start that lost the sandbox (its operation, or its app job's revision) writes
+       * nothing.
+       */
+      const recordStartStep = Effect.fn("SandboxStore.recordStartStep")(function* (
+        sandboxId: SandboxId,
+        sandboxStart: SandboxStart,
+        startStep: StartStep,
+      ) {
+        yield* database
+          .update(tables.sandboxes)
+          .set({ startStep, startStepAt: DateTime.toDateUtc(yield* DateTime.now) })
+          .where(and(eq(tables.sandboxes.id, sandboxId), isCurrentStart(sandboxStart)))
+          .pipe(Effect.orDie);
+      });
+
       /** Everything a preview request reads of its sandbox, in one query. */
       const previewRouteOf = Effect.fn("SandboxStore.previewRouteOf")(function* (
         sandboxId: SandboxId,
@@ -1204,6 +1231,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
         findActedOn,
         hasRunner,
         markActive,
+        recordStartStep,
         anyUnusedPastTtl,
         unusedPastTtl,
         applyEvent,

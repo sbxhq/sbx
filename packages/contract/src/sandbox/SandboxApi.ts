@@ -20,6 +20,7 @@ import {
   SandboxEventType,
   SandboxState,
   SandboxStatus,
+  StartStep,
   StateDetail,
 } from "./states.ts";
 
@@ -81,6 +82,8 @@ export const SandboxDetails = Schema.Struct({
   /** Why the application failed: what its setup, processes or health check printed. */
   applicationDetail: Schema.NullOr(Schema.String),
   stateDetail: Schema.NullOr(StateDetail),
+  /** While it starts: the step it is at, and since when. */
+  startProgress: Schema.NullOr(Schema.Struct({ step: StartStep, since: Schema.Date })),
   actions: Schema.Array(SandboxAction),
   /** In the recipe's order. */
   previews: Schema.Array(SandboxPreview),
