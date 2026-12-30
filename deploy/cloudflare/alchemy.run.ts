@@ -93,8 +93,8 @@ export default Alchemy.Stack(
       workersDev: false,
       domain: { name: stage.app.hostname, zoneName: stage.app.zone },
       routes: [{ pattern: `*.${stage.previews.domain}/*`, zoneName: stage.previews.zone }],
-      // Every request reaches the Worker first: a preview host's paths are the previewed app's,
-      // and `ingress/worker.ts` hands the app host's other paths to the assets.
+      // Every request reaches the Worker first: a preview host's paths are the previewed app's.
+      // The assets are for the app's host while the first deployment adds the WebApp Worker's route.
       assets: {
         directory: "../../apps/web/dist",
         runWorkerFirst: true,
@@ -112,6 +112,22 @@ export default Alchemy.Stack(
           containers: [controllers],
         }),
       },
+    });
+
+    // In front of the server on the app's host: a route takes a request before the custom domain
+    // does. Pages come straight from the assets and run no Worker.
+    yield* Cloudflare.Worker("WebApp", {
+      name: `sbx-${stageName}-web-app`,
+      main: "./ingress/webApp.ts",
+      compatibility: { date: "2026-12-10" },
+      workersDev: false,
+      routes: [{ pattern: `${stage.app.hostname}/*`, zoneName: stage.app.zone }],
+      assets: {
+        directory: "../../apps/web/dist",
+        runWorkerFirst: ["/api", "/api/*", "/health", "/assets/*"],
+        notFoundHandling: "single-page-application",
+      },
+      env: { SERVER: worker },
     });
 
     return { app: `https://${stage.app.hostname}`, worker: worker.workerName };

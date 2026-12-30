@@ -37,8 +37,9 @@
       "entry": ["src/prerender.tsx"],
     },
     "deploy/cloudflare": {
-      // The build bundles ingress/worker.ts; dev.ts and alchemy.run.ts are run by the scripts.
-      "entry": ["build.ts", "dev.ts", "alchemy.run.ts", "ingress/worker.ts"],
+      // The build bundles ingress/worker.ts and Alchemy ingress/webApp.ts; dev.ts and alchemy.run.ts
+      // are run by the scripts.
+      "entry": ["build.ts", "dev.ts", "alchemy.run.ts", "ingress/worker.ts", "ingress/webApp.ts"],
     },
   },
 }
