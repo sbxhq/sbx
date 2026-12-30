@@ -16,7 +16,6 @@ import {
   DEFAULT_SANDBOX_SIZE,
   type RecipeFiles,
   recipeServiceLocations,
-  recipeSettingsJsonSchema,
   SANDBOX_SIZES,
   SETUP_TIMEOUT_MINUTES,
 } from "./recipe.ts";
@@ -36,7 +35,7 @@ const cliSection = (appOrigin: string) => [
   "",
   "Steps 2, 3, 5 and 7 run sbx's CLI, `sbx`.",
   "",
-  "1. **Install or update it.** Where `sbx` is found, run `sbx update`: it replaces sbx with the newest release, or says it already is that one, and says what to do instead when sbx is a link or was built from a checkout. Where `sbx` isn't found, doesn't know `sbx update` yet, or `sbx update` fails, install it. On macOS or Linux:",
+  "1. **Install or update it.** Where `sbx` is found, run `sbx update`, unless you just did: it replaces sbx with the newest release, or says it already is that one. When it fails, for example without a connection, go on with the sbx you have. Where `sbx` isn't found or doesn't know `sbx update` yet, install it. On macOS or Linux:",
   "",
   "   ```sh",
   `   curl -fsSL ${appOrigin}/install.sh | sh`,
@@ -184,7 +183,7 @@ export const recipeServiceGapsOf = (
     },
   );
 
-/** Shared by the prompt and `sbx service list`, so both describe the services alike. */
+/** What `sbx service list` prints, where the prompt sends the agent for every service's details. */
 export const servicesGuideOf = (
   offeredServiceIds: ReadonlyArray<ServiceId>,
   accounts: ReadonlyArray<GuideAccount>,
@@ -257,12 +256,27 @@ const exampleOf = (accounts: ReadonlyArray<GuideAccount>) => {
   ];
 };
 
+const serviceNames = (serviceIds: ReadonlyArray<ServiceId>) =>
+  serviceIds.map((serviceId) => `\`${serviceId}\``).join(", ");
+
+const connectedServicesNote = (accounts: ReadonlyArray<GuideAccount>) => {
+  if (accounts.length === 0) return "The organization has no account for any of them yet.";
+  return `The organization has an account for ${serviceNames(accounts.map(({ serviceId }) => serviceId))}.`;
+};
+
+const serviceNamesLines = (accounts: ReadonlyArray<GuideAccount>) => [
+  `sbx offers ${serviceNames(Object.values(Services))}. ${connectedServicesNote(accounts)}`,
+  "",
+  "**Run `sbx service list` before step 2.** It prints what each one is, its options, its outputs and the projects or databases to name.",
+];
+
 /**
- * What an agent needs beyond the repository: how sbx runs a recipe and every service it offers.
- * `accounts` are the organization's accounts; `organizationUrl` is its pages in sbx's web app,
- * `https://<app>/<slug>`, for its settings link.
+ * What an agent needs beyond the repository: how sbx runs a recipe, and which services it offers.
+ * The services' details (`sbx service list`) and the JSON Schema (`sbx recipe schema`) are commands
+ * of their own, because agents cut the middle out of a long output: Codex keeps 10,000 tokens and
+ * Claude Code 30,000 characters. `accounts` are the organization's accounts.
  */
-export const recipeGuideOf = (accounts: ReadonlyArray<GuideAccount>, organizationUrl: string) =>
+export const recipeGuideOf = (accounts: ReadonlyArray<GuideAccount>) =>
   [
     "## How sbx builds and runs a recipe",
     "",
@@ -289,8 +303,8 @@ export const recipeGuideOf = (accounts: ReadonlyArray<GuideAccount>, organizatio
     `- \`ports\`: by name, each a port number or \`{ port, health, preview }\`. Every port must answer within \`health_timeout\` seconds (120 when left out): its \`health\` path with a success status, or else a connection. Each port is a preview at its own address, named after it (lowercase letters, digits and dashes, at most 36 characters); \`preview: false\` keeps a port that isn't for people (a cache, a queue) out of the previews. Ports ${SBX_PORTS_IN_WORDS} are sbx's. Servers listen on \`0.0.0.0\`; what else a preview needs of the app is under Previews, below.`,
     "- `env`: the app's environment: `setup` and the processes get it, and so does every shell in the sandbox (SSH sessions, editors' terminals, coding agents' commands), which read it from `~/.sbx/env`. Write no secret value here. sbx fills in these in a value, and refuses any other `${…}` when the recipe is saved: `${services.<name>.<output>}` (that service's output, secret ones included), `${previews.<port name>.url}` and `${previews.<port name>.host}` (the sandbox's address for a port that opens a preview: the app's own origin, an OAuth callback, allowed hosts), `${variables.<NAME>}` (a repository environment variable, below, inside a longer value), `${sandbox.id}` and `${sandbox.branch}`. sbx sets `SBX_PREVIEW_URL_<NAME>` to each preview's address itself (`SBX_PREVIEW_URL_WEB` for the port `web`), so an app that reads those names needs no line for them. Write `$${` for a literal `${`; a value is never run through a shell, so `${HOME}` or `${PORT:-3000}` is refused.",
     "- The repository's **environment variables** (`sbx env`, and the Environment Variables tab of its page in sbx) reach `setup`, the processes and every shell in the sandbox too, under `env`: the recipe's `env` wins over a variable of the same name, and `${variables.<NAME>}` puts one inside a longer value (`STRIPE_URL: https://${variables.STRIPE_KEY}@api.example.com`). They hold what is the same in every sandbox but can't be in the recipe, such as a payment provider's test key. They never reach the Dockerfile or `prepare`, so no template holds one, and a sandbox gets a changed one when it next starts or restarts. A Secret one's value is never shown again; a Config one's members can read back.",
-    "- `services`: by name, the services below that the app uses, each `service:` with its options under `with:`.",
-    "- Any other key is refused.",
+    "- `services`: by name, the services the app uses, each `service:` with its options under `with:`, as `sbx service list` describes them.",
+    "- Any other key is refused. `sbx recipe schema` prints the JSON Schema of the whole file, for a detail this guide leaves out.",
     "",
     "### Previews: what the app sees",
     "",
@@ -311,17 +325,11 @@ export const recipeGuideOf = (accounts: ReadonlyArray<GuideAccount>, organizatio
     "",
     "### Services",
     "",
-    servicesGuideOf(Object.values(Services), accounts, organizationUrl),
+    ...serviceNamesLines(accounts),
     "",
     "### An example",
     "",
     ...exampleOf(accounts),
-    "",
-    "### sbx.yaml's JSON Schema",
-    "",
-    "```json",
-    JSON.stringify(recipeSettingsJsonSchema(), null, 2),
-    "```",
   ].join("\n");
 
 const savedRecipeSection = (recipeFiles: RecipeFiles) => [
@@ -339,7 +347,10 @@ const savedRecipeSection = (recipeFiles: RecipeFiles) => [
   "",
 ];
 
-/** For a coding agent in a checkout: learn how the app runs, then write, check and save its recipe. */
+/**
+ * For a coding agent in a checkout: learn how the app runs, then write, check and save its recipe.
+ * `organizationUrl` is the organization's pages in sbx's web app, `https://<app>/<slug>`.
+ */
 export const recipePromptOf = (
   repositoryDetails: RepositoryDetails,
   repositoryRecipe: RepositoryRecipe,
@@ -353,7 +364,9 @@ export const recipePromptOf = (
   return [
     `# Write the sbx recipe for ${fullName}`,
     "",
-    `You are in a checkout of ${fullName}; if you aren't, stop and say so. sbx sets up a sandbox VM with this app running for every branch and every coding agent, and the recipe, \`.sbx/Dockerfile\` and \`.sbx/sbx.yaml\`, tells it how to build and run the app. Aim for a sandbox where the app runs the way its developers run it day to day: every part of it up, resources of its own (its own database branch, never a shared database), data to look at, and its ports answering. It should start fast, because what is the same for every branch is built once into the template.`,
+    `Work in a checkout of ${fullName}. If this folder isn't one, clone the repository into a new folder and work there; if you can't, stop and say so. Write the recipe from the repository and this guide, never from another folder's \`.sbx/\`. sbx sets up a sandbox VM with this app running for every branch and every coding agent, and the recipe, \`.sbx/Dockerfile\` and \`.sbx/sbx.yaml\`, tells it how to build and run the app. Aim for a sandbox where the app runs the way its developers run it day to day: every part of it up, resources of its own (its own database branch, never a shared database), data to look at, and its ports answering. It should start fast, because what is the same for every branch is built once into the template.`,
+    "",
+    "If your tool cut the middle out of this text, write it to a temporary file and read that in parts before you start.",
     "",
     "As you work, keep a list of every hiccup sbx gave you in `.sbx/hiccups.md`, one line each, as it happens: a rule in this guide that was unclear, missing or wrong, a command that failed or answered in a way you didn't expect, an issue `sbx recipe check` listed for a recipe you think was right, a service or tool sbx didn't offer and the app needed. Say what you did, what happened and what you expected. Leave out the repository's own problems and anything secret. sbx is new, and these tell its developers what to fix (step 7).",
     "",
@@ -377,7 +390,7 @@ export const recipePromptOf = (
     "",
     "- **Variations of the app**: which of several apps or profiles a sandbox runs, or the full stack or a lighter one.",
     "- **Interchangeable dependencies**: which one, when the app supports several (Postgres or SQLite, S3 or local files).",
-    "- **Several services for one dependency**: which one, when more than one below fits it, such as two that offer the app's database engine. `sbx service list` shows which the organization has an account for.",
+    "- **Several services for one dependency**: which one, when more than one fits it, such as two that offer the app's database engine. `sbx service list` shows them, and which the organization has an account for.",
     "",
     "Ask everything at once, after you have read the repository and before step 3. For each choice, list the options that would work, say in a line what each gives a sandbox and what it asks of the person (a service account to add, a larger size, a slower start), and recommend one: the one the repository's developers use day to day, and between services that fit equally well, one the organization has an account for. Then wait for the answer.",
     "",
@@ -385,7 +398,7 @@ export const recipePromptOf = (
     "",
     "## 3. Give each dependency a source",
     "",
-    "- **A service below**, when one offers it (the one picked in step 2, when several do), so each sandbox gets its own: a database comes from a service with the same engine, an analytics store from the service that hosts it. Its outputs reach the app through `env`, and `setup` brings the resource to the branch's schema (migrations, a schema deploy). Name the service even when the organization has no account for it yet; the person adds one before the first sandbox. A service connected after you read this isn't in the list below: `sbx service list` shows them as they are now, with the projects or databases to name. Run it again once the person has connected one, and before the first sandbox.",
+    "- **A service from `sbx service list`**, when one offers it (the one picked in step 2, when several do), so each sandbox gets its own: a database comes from a service with the same engine, an analytics store from the service that hosts it. Its outputs reach the app through `env`, and `setup` brings the resource to the branch's schema (migrations, a schema deploy). Name the service even when the organization has no account for it yet; the person adds one before the first sandbox. Run `sbx service list` again once the person has connected one, and before the first sandbox.",
     "- **The VM**, for the rest: system packages in the Dockerfile and a process for each server. Containers the dev setup runs (a sync engine, a cloud emulator) need Docker, which the base image doesn't have: install it in the Dockerfile where it isn't there already, add `user` to the `docker` group, and run each container as a process that waits until `docker info` answers.",
     "- **The app's own development mode**, for outside accounts: where the app can run without one (its own sign-in instead of an OAuth provider, a local mail catcher), use that. ",
     `- **A repository environment variable**, for a credential from an outside account, which only the person has and the app can't run without (a payment provider's test key, a development OAuth app's secret): every sandbox gets it in its env, and it never sits in the recipe. \`sbx env list ${fullName}\` shows the ones the repository has. Copy a credential there only with the person's go-ahead, and never print its value: \`sbx env import ${fullName} <file> --type secret\` for values the checkout already has (an \`.env.local\`; import a file that holds only the names the app needs), or leave it to the person, with \`sbx env set ${fullName} <NAME>\`, which reads the value from stdin. A value that isn't secret and is the same in every sandbox belongs in the recipe's \`env\` instead. These credentials are the only values to ask the person for: a password or key that only this app checks is yours to make up, as below.`,
@@ -403,7 +416,7 @@ export const recipePromptOf = (
     "",
     "- `.sbx/Dockerfile`: system packages, and tools the repository doesn't pin in `mise.toml` or `.tool-versions`.",
     "- `prepare`: installs and builds that need no services, so every sandbox starts with them.",
-    "- `setup`: what each sandbox needs, safe to run again: catching up installs and builds with its branch, writing the app's env file, migrations and schema deploys, a seed that is safe to repeat, and starting what it needs in the VM. Every sandbox waits for it, so data that is slow to make and the same for every branch, such as a large demo dataset, belongs on what a service's resources are made from, where they start with its data (each service below says so): `setup` makes it only where it is missing, and the report tells the person to load it there once.",
+    "- `setup`: what each sandbox needs, safe to run again: catching up installs and builds with its branch, writing the app's env file, migrations and schema deploys, a seed that is safe to repeat, and starting what it needs in the VM. Every sandbox waits for it, so data that is slow to make and the same for every branch, such as a large demo dataset, belongs on what a service's resources are made from, where they start with its data (`sbx service list` says so for each service): `setup` makes it only where it is missing, and the report tells the person to load it there once.",
     "- `processes`: the dev servers and what runs beside them, each with its ports and a `health` path that answers only when that part works. A dev command that starts several servers is one process with all their ports. Where the dev setup picks its ports itself, pin them in the app, so the health checks and previews find them. Something that keeps sending demo data can be a process too.",
     "- `size`: a dev stack that runs containers or native builds needs `large`; one has run out of memory on `medium`.",
     "",
@@ -431,6 +444,6 @@ export const recipePromptOf = (
     `When \`.sbx/hiccups.md\` lists any, this is part of the work, not an extra. If you go on to start a sandbox, add what you meet there and do this after it, whether or not its app came up. Show the list to the person and ask whether to send it to sbx's team as feedback. Send it only once they say yes, and as they edited it: \`sbx feedback - -f type=recipe -f repository=${fullName} < .sbx/hiccups.md\`. Delete the file only once they have answered, sent or not.`,
     "",
     ...savedRecipe,
-    recipeGuideOf(accounts, organizationUrl),
+    recipeGuideOf(accounts),
   ].join("\n");
 };

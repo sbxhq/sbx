@@ -431,10 +431,10 @@ reaches a journal or a log (`makeProviderClient.ts`). The design is in `docs/des
 "The operation's commands through the provider".
 `sbx recipe prompt <repository>` prints a prompt for a person's own coding agent to write the
 recipe in their checkout: `recipePromptOf` in the contract (`repository/recipeGuide.ts`), whose
-`recipeGuideOf` reads sizes, ports, services and `sbx.yaml`'s JSON Schema from the contract's own
-definitions; `sbx recipe check` runs `checkRecipe` on `.sbx/`, `sbx recipe save` saves it and
-`sbx recipe template` shows the template's build and its log. `sbx service list` prints the services
-with the organization's accounts, the prompt's own section (`servicesGuideOf`), and
+`recipeGuideOf` reads sizes, ports and services from the contract's own definitions;
+`sbx recipe schema` prints `sbx.yaml`'s JSON Schema, `sbx recipe check` runs `checkRecipe` on
+`.sbx/`, `sbx recipe save` saves it and `sbx recipe template` shows the template's build and its log. `sbx service list` prints the services
+with the organization's accounts, where the prompt sends the agent (`servicesGuideOf`), and
 `sbx connection list` the connections. The repository's page copies the same prompt (`AgentPromptDialog`, Write with your agent). The design is
 in `docs/design.md`, "A recipe written by an agent".
 A sandbox pushes to its repository for the person who created it: git's credential helper and `gh`

@@ -1471,24 +1471,29 @@ below). It says the recipe works only once a sandbox's app is up with its health
    └─ recipePromptOf (contract, repository/recipeGuide.ts): the steps (getting and signing in the
       CLI, how the app runs, which setup the person wants, sources,
       where each step goes, check, save, report), the recipe sbx has now, and
-      recipeGuideOf(accounts, app origin): how sbx builds and runs a recipe, each file's rules,
-      every service with its options, outputs and whether the organization has an account
-      (Settings → Services' link),
-      an example whose database comes from one, sbx.yaml's JSON Schema (recipeSettingsJsonSchema,
-      the one the editor's language server reads)
+      recipeGuideOf(accounts): how sbx builds and runs a recipe, each file's rules,
+      the names of the services and which the organization has an account for, and
+      an example whose database comes from one
  the repository's page: Write with your agent ── AgentPromptDialog: sbx login, the command below,
    and Copy prompt, the same recipePromptOf over the page's own queries
  claude "$(sbx recipe prompt acme/web)"        the person's agent, in their checkout
    writes .sbx/Dockerfile and .sbx/sbx.yaml
+   sbx recipe schema ── sbx.yaml's JSON Schema (recipeSettingsJsonSchema, the one the editor's
+      language server reads), no sign-in
    sbx recipe check ── checkRecipe on .sbx/, locally, no sign-in; file:line: message, exit 1
    sbx recipe save acme/web ── checkRecipe, then PUT /api/repositories/:id/recipe
-   sbx service list ── GET /api/services, /api/services/accounts: servicesGuideOf, the
-      prompt's own Services section, as the organization has them now
+   sbx service list ── GET /api/services, /api/services/accounts: servicesGuideOf, every
+      service with its options, outputs and account, as the organization has them now
  once a person built the template:
    sbx recipe template acme/web --log ── GET /:id/template, /:id/template/log: built or failed,
       and the end of what the build printed
 ```
 
+- Agents cut the middle out of a long output (Codex keeps 10,000 tokens, Claude Code 30,000
+  characters), so the services' details and the JSON Schema are commands of their own, and
+  `tools/api-checks/agent-output-length.test.ts` keeps each output whole.
+- The setup prompt works from any folder: outside a checkout the agent clones the repository. It
+  starts with `sbx update`, and goes on with the sbx it has when that fails.
 - The prompt is the guide, not a copy of the docs: the parts that can drift (sizes, sbx's ports,
   the services with their options and outputs, every key of `sbx.yaml` with its description) are
   read from the contract's own definitions when it is printed.
@@ -3840,7 +3845,7 @@ parameters as options and its answer as a table, or JSON with `--json`:
 sbx login [<server URL>] | logout | whoami
 sbx sandbox list | create | restart | ssh | forward | logs | open  built in this stack
             pause | resume | delete                               one per endpoint, later
-sbx recipe prompt | check | save | template                        a recipe written by your own agent
+sbx recipe prompt | schema | check | save | template               a recipe written by your own agent
 sbx service list, sbx connection list                              what a recipe can use, and where it runs
 sbx repository …, sbx connection add …, sbx service add … later
 sbx ssh-config
