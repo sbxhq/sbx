@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react";
 import { cn } from "cn";
 
@@ -57,12 +58,21 @@ function AutocompleteContent({
   );
 }
 
-function AutocompleteList({ className, ...props }: AutocompletePrimitive.List.Props) {
+function AutocompleteList({
+  className,
+  variant = "popup",
+  ...props
+}: AutocompletePrimitive.List.Props & {
+  /** `panel` stays in the page under its input (`inline` on the root), and sits in an `AutocompletePanel`. */
+  variant?: "popup" | "panel";
+}) {
   return (
     <AutocompletePrimitive.List
       data-slot="autocomplete-list"
       className={cn(
-        "no-scrollbar max-h-[min(--spacing(72),var(--available-height))] scroll-py-1 overflow-y-auto overscroll-contain p-1 data-empty:p-0",
+        "scroll-py-1 p-1 data-empty:p-0",
+        variant === "popup" &&
+          "no-scrollbar max-h-[min(--spacing(72),var(--available-height))] overflow-y-auto overscroll-contain",
         className,
       )}
       {...props}
@@ -70,12 +80,37 @@ function AutocompleteList({ className, ...props }: AutocompletePrimitive.List.Pr
   );
 }
 
-function AutocompleteItem({ className, ...props }: AutocompletePrimitive.Item.Props) {
+/**
+ * Holds a `panel` list: always the same height, so results never move what is around it, and half a
+ * row more than eight, so it shows that it scrolls.
+ */
+function AutocompletePanel({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="autocomplete-panel"
+      className={cn(
+        "h-86 max-h-[50dvh] scroll-py-1 overflow-y-auto overscroll-contain rounded-lg border border-border",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function AutocompleteItem({
+  className,
+  size = "default",
+  ...props
+}: AutocompletePrimitive.Item.Props & {
+  /** `lg` is a row of a `panel` list, with room for a detail at its end. */
+  size?: "default" | "lg";
+}) {
   return (
     <AutocompletePrimitive.Item
       data-slot="autocomplete-item"
       className={cn(
         "relative flex w-full cursor-default items-center gap-1.5 rounded-[calc(var(--radius-lg)-0.25rem)] px-1.5 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        size === "lg" && "group/autocomplete-item h-10 gap-3 px-2.5",
         className,
       )}
       {...props}
@@ -101,6 +136,7 @@ export {
   AutocompleteInput,
   AutocompleteContent,
   AutocompleteList,
+  AutocompletePanel,
   AutocompleteItem,
   AutocompleteEmpty,
 };
