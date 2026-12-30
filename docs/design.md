@@ -1575,6 +1575,7 @@ form sits inline on the page.
    repository added later; where it runs only when there is a choice. It has the page to itself,
    without tabs, until Finish or Skip for now. Copying the prompt or Continue follows the setup
    (startSetup), so it stays open once the recipe is saved, through the services and the sandbox
+   Its tab is gone once a sandbox of the repository has run, whether or not Finish was pressed
 ```
 
 - The person, not the agent, enters every key: the provider's and each service's go through the

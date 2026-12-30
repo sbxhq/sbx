@@ -8,6 +8,7 @@ import { lazy, Suspense, useState } from "react";
 
 import { RepositorySessionTypes } from "../agents/repository-session-types.tsx";
 import { useConnections } from "../connections/use-connections.ts";
+import { hasRun } from "../sandboxes/has-run.ts";
 import { isUp } from "../sandboxes/is-up.ts";
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { SandboxRows } from "../sandboxes/sandbox-rows.tsx";
@@ -68,7 +69,10 @@ export function RepositoryPage(props: {
   const setupRepository = useSetupRepository();
   const followed =
     setupRepository?.repositoryId === props.repositoryId && !setupRepository.dismissed;
-  const settingUp = repository.data?.recipeSavedAt === null || followed;
+  const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
+  // A sandbox that ran is what the setup was for, so it is over without Finish too.
+  const setupRemains = own !== undefined && !own.some(hasRun);
+  const settingUp = repository.data?.recipeSavedAt === null || (followed && setupRemains);
   const tab = openTabOf(props.tab, repository.data, followed);
   let tabs = TABS;
   if (settingUp) tabs = [{ value: "setup", label: "Set up" }, ...TABS];
@@ -79,7 +83,6 @@ export function RepositoryPage(props: {
       search: { tab: repositoryTab },
       replace,
     });
-  const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
   const running = own?.some(isUp) === true;
   let actions: React.ReactNode;
   if (tab === "setup") {
