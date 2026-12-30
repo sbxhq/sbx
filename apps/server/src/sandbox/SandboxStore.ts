@@ -511,9 +511,14 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
               ) {
                 startedRunning = { lastActiveAt: DateTime.toDateUtc(yield* DateTime.now) };
               }
+              // A new operation has reached no step yet, whatever the last start got to.
+              let newOperation = {};
+              if (isInOperation(nextRecord) && nextRecord.operationId !== sandbox.operationId) {
+                newOperation = { startStep: null, startStepAt: null };
+              }
               const [updatedSandbox] = yield* transaction
                 .update(tables.sandboxes)
-                .set({ ...nextRecord, ...startedRunning })
+                .set({ ...nextRecord, ...startedRunning, ...newOperation })
                 .where(stillAtReadRevision)
                 .returning();
               if (updatedSandbox === undefined) return yield* new RevisionConflict();
