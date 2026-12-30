@@ -34,7 +34,8 @@ in Miniflare (`dev.ts`); a deployment is defined with [Alchemy](https://alchemy.
 
 Every request reaches the Worker first (`runWorkerFirst`), since every path of a preview host is
 the previewed app's; `ingress/worker.ts` hands the app host's other paths to the assets, which
-answer `index.html` for the web app's routes.
+answer `index.html` for the web app's routes. Files in `/assets` are named after their content, so
+browsers keep them for good; one the build doesn't have answers 404.
 
 The stage sets `BETTER_AUTH_URL` (`https://staging.getsbx.com`) and `SBX_PREVIEW_URL`
 (`https://sbxstaging.uk`, from which the server makes `<label>.sbxstaging.uk`), so a
