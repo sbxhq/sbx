@@ -50,10 +50,15 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
     );
   }
   const { steps, sandboxSetup } = ready.success;
-  const runsSetup =
-    ApplicationStart.guards.Prepared(applicationStart) ||
-    applicationStart.booted ||
-    applicationStart.movedHead;
+  // The phase it is in, which a failure names; and whether this start runs setup, which a resume
+  // whose processes kept running knows once it read the env they need now.
+  const progress: { phase: ApplicationPhase; runsSetup: boolean } = {
+    phase: "AwaitServiceResources",
+    runsSetup:
+      ApplicationStart.guards.Prepared(applicationStart) ||
+      applicationStart.booted ||
+      applicationStart.movedHead,
+  };
   const tell = (
     briefedApplicationState: BriefedApplicationState,
     phase: ApplicationPhase | null,
@@ -65,7 +70,7 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
       applicationState: briefedApplicationState,
       phase,
       detail,
-      runsSetup,
+      runsSetup: progress.runsSetup,
     });
 
   /**
@@ -92,7 +97,11 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
 
   /** Every resource the app uses, before its first command; a refused one fails the app, with why. */
   const awaitServiceResources = Effect.fnUntraced(function* (recordedPlan: RecordedPlan) {
-    const awaitedResources = yield* sandboxOperationSteps.awaitServiceResources(recordedPlan.await);
+    const awaitedResources = yield* sandboxOperationSteps.awaitServiceResources(
+      sandboxId,
+      revision,
+      recordedPlan.await,
+    );
     const refusals = [
       ...recordedPlan.refusals,
       ...awaitedResources.flatMap(({ name, refusal }) => {
@@ -102,9 +111,6 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
     ];
     if (refusals.length > 0) return yield* new PrepareFailed({ message: refusals.join("\n") });
   });
-
-  // The phase it is in, which a failure names.
-  const progress: { phase: ApplicationPhase } = { phase: "AwaitServiceResources" };
 
   /** What the health check found; none when the sandbox moved on meanwhile. */
   const startApplication = Effect.fnUntraced(function* () {
@@ -118,15 +124,14 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
     yield* useServiceOutputs();
     if (!(yield* stillCurrent("ReadBeforeStartingApplication"))) return Option.none();
     progress.phase = "StartApplication";
-    yield* tell("starting", progress.phase, null);
-    if (ApplicationStart.guards.Prepared(applicationStart)) {
-      yield* steps.startApplication(externalId, sandboxSetup, revision);
-    } else {
-      yield* steps.resumeApplication(externalId, sandboxSetup, revision, applicationStart);
+    if (!progress.runsSetup) {
+      progress.runsSetup = !(yield* steps.readProcessesCurrent(externalId, sandboxSetup));
     }
+    yield* tell("starting", progress.phase, null);
+    yield* steps.startApplication(externalId, sandboxSetup, revision, progress.runsSetup);
     if (!(yield* stillCurrent("ReadBeforeHealthCheck"))) return Option.none();
     progress.phase = "CheckHealth";
-    return Option.some(yield* steps.checkHealth(externalId, sandboxSetup));
+    return Option.some(yield* steps.checkHealth(externalId, sandboxSetup, revision));
   });
 
   const checkedApplication = yield* startApplication().pipe(

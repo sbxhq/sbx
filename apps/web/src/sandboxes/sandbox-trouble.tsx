@@ -34,9 +34,10 @@ const MINUTE = 60_000;
 /**
  * A card for a sandbox that failed, or has been on its way for longer than any start takes: the
  * whole error, trying again, and a prompt that has the person's coding agent fix it. Nothing for
- * any other sandbox, so it goes wherever one is shown.
+ * any other sandbox, so it goes wherever one is shown. Starting over opens the new sandbox's page,
+ * unless `staysOnPage`: Get started follows the sandbox where it is.
  */
-export function SandboxTrouble(props: { sandbox: SandboxDetails }) {
+export function SandboxTrouble(props: { sandbox: SandboxDetails; staysOnPage?: boolean }) {
   const { sandbox } = props;
   const access = useSandboxAccess(sandbox);
   const repositories = useRepositories();
@@ -101,7 +102,12 @@ export function SandboxTrouble(props: { sandbox: SandboxDetails }) {
         {problem !== null && (
           <TrayRowCode className="max-h-64 overflow-auto">{problem.trimEnd()}</TrayRowCode>
         )}
-        <StartOverDialog sandbox={sandbox} open={startingOver} onOpenChange={setStartingOver} />
+        <StartOverDialog
+          sandbox={sandbox}
+          open={startingOver}
+          onOpenChange={setStartingOver}
+          staysOnPage={props.staysOnPage === true}
+        />
       </TrayRow>
     </Tray>
   );
@@ -112,6 +118,7 @@ function StartOverDialog(props: {
   sandbox: SandboxDetails;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  staysOnPage: boolean;
 }) {
   const { sandbox } = props;
   const slug = useSlug();
@@ -126,6 +133,7 @@ function StartOverDialog(props: {
       client.sandbox.create({ payload: { repositoryId, branch, name, idleTimeoutMinutes } }),
     );
     showSandbox(queryClient, replacement);
+    if (props.staysOnPage) return;
     await navigate({
       to: "/$slug/sandboxes/$sandboxId",
       params: { slug, sandboxId: replacement.id },

@@ -5,6 +5,7 @@ import {
   SandboxActionNotAllowed,
   SandboxNotFound,
   NoConnection,
+  OperationFailed,
   type OrganizationId,
   type SandboxAction,
   type SandboxDetails,
@@ -14,7 +15,6 @@ import {
   type ProviderId,
   SandboxCredentialRefused,
   SandboxStates,
-  type SandboxStatus,
   SandboxStatuses,
   checkoutPathOf,
   SANDBOX_HOME,
@@ -65,16 +65,28 @@ const checkoutPathOrHome = (repositoryName: string | null) => {
   return checkoutPathOf(repositoryName);
 };
 
+/** A start on its way, or one whose app or workspace failed. */
 const isStart = Schema.is(
-  Schema.Literals([SandboxStatuses.Creating, SandboxStatuses.Starting, SandboxStatuses.Restarting]),
+  Schema.Literals([
+    SandboxStatuses.Creating,
+    SandboxStatuses.Starting,
+    SandboxStatuses.Restarting,
+    SandboxStatuses.ApplicationFailed,
+    SandboxStatuses.Unprepared,
+  ]),
 );
 
-/** The row keeps the last start's step, which says nothing once that start is over. */
+/**
+ * The row keeps the last start's step, which says nothing once that start is over, unless it
+ * failed there. A VM that disappears later is `failed` too, but at no step.
+ */
 const startProgressOf = (
   { startStep, startStepAt }: tables.StoredSandbox,
-  sandboxStatus: SandboxStatus,
+  sandboxRecord: SandboxRecord,
 ) => {
-  if (!isStart(sandboxStatus) || startStep === null || startStepAt === null) return null;
+  const startFailed = Schema.is(OperationFailed)(sandboxRecord.stateDetail);
+  if (!isStart(status(sandboxRecord)) && !startFailed) return null;
+  if (startStep === null || startStepAt === null) return null;
   return { step: startStep, since: startStepAt };
 };
 
@@ -104,7 +116,7 @@ const sandboxDetailsOf = (
   applicationState: sandboxRecord.applicationState,
   applicationDetail: sandboxRecord.applicationDetail,
   stateDetail: sandboxRecord.stateDetail,
-  startProgress: startProgressOf(storedSandbox, status(sandboxRecord)),
+  startProgress: startProgressOf(storedSandbox, sandboxRecord),
   actions: actions(sandboxRecord),
   createdByUserId: storedSandbox.createdByUserId,
   pullRequestNumber: storedSandbox.pullRequestNumber,
