@@ -9,6 +9,7 @@
     "./connection/provider/shell": "./src/connection/provider/shell.ts",
     "./database/schema": "./src/database/schema.ts",
     "./repository/templateBuild": "./src/repository/templateBuild.ts",
+    "./sandbox/operation/applicationNoticeHookOf": "./src/sandbox/operation/applicationNoticeHookOf.ts",
     "./sandbox/operation/processComposeConfigOf": "./src/sandbox/operation/processComposeConfigOf.ts",
     "./sandbox/SandboxMachine": "./src/sandbox/SandboxMachine.ts",
     "./sandbox/SandboxRecord": "./src/sandbox/SandboxRecord.ts",

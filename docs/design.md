@@ -4862,6 +4862,12 @@ Every start (create, restart, resume) is split in two at the point a template al
       `AMP_CURRENT_THREAD_ID`, Claude Code's `CLAUDE_CODE_CHILD_SESSION`), and the runner's
       `BASH_ENV` file reads the notice only in a shell that has it, marking it seen in
       `~/.sbx/agent-notice-seen`, so a person's shell over SSH and the agent each see a notice once.
+    - **An agent sbx didn't start keeps its own file too.** A harness over SSH (T3 Code) starts its
+      agent itself, and a shell that wasn't the agent's had used the notice up before the agent's
+      first command (2026-12-30). So the hook itself starts with a line that knows every vendor's
+      marker (`applicationNoticeHookOf`), and a shell that has one marks the notice seen in
+      `~/.sbx/agent-notice-seen`. An agent that sets none of these variables shares the file of
+      every other shell, and can still miss a notice; `sbx-app status` is there for it.
     - `/etc/bash.bashrc` sources the hook for interactive bash, and `/etc/zsh/zshenv` for zsh
       where the image has it (sbx's base image has no zsh).
     - A command run without a shell (a binary started directly) isn't told; `sbx-app` is still

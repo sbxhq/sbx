@@ -98,6 +98,7 @@ import {
   applicationBriefingOf,
   type BriefedApplicationState,
 } from "./applicationBriefingOf.ts";
+import { applicationNoticeHookOf } from "./applicationNoticeHookOf.ts";
 import { previewEnvNameOf } from "../../preview/previewAddress.ts";
 import writeGitHubAccessScript from "./scripts/write-github-access.sh" with { type: "text" };
 import startTunnelScript from "./scripts/start-tunnel.sh" with { type: "text" };
@@ -1277,7 +1278,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
                 SBX_APPLICATION_NOTICE: briefing.notice,
                 SBX_APPLICATION_JSON: briefing.json,
                 SBX_APP_HELPER: sbxAppScript,
-                SBX_APPLICATION_NOTICE_HOOK: applicationNoticeScript,
+                SBX_APPLICATION_NOTICE_HOOK: applicationNoticeHookOf(applicationNoticeScript),
               },
               timeout: PROCESS_COMMAND_TIMEOUT,
             });

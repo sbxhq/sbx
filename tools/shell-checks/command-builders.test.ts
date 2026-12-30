@@ -22,6 +22,7 @@ import {
   refreshStepsOf,
   repositoryStepsOf,
 } from "@sbx/server/repository/templateBuild";
+import { applicationNoticeHookOf } from "@sbx/server/sandbox/operation/applicationNoticeHookOf";
 import { healthCheckOf } from "@sbx/server/sandbox/operation/processComposeConfigOf";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -34,8 +35,8 @@ import { shellcheckFindings } from "./shellcheck.ts";
 /*
  * Shell that sbx builds in TypeScript strings, out of the `.sh` files `shellcheck.test.ts` reads: the
  * base image's steps (agents' installs included), a template's clone and checkout, the steps
- * replayed on a provider without image builds, the health check, agents' runner launches and the
- * `exec` script. Each is built with values a shell could trip on, where a person's values go in.
+ * replayed on a provider without image builds, the health check, agents' runner launches, the
+ * hook that tells an agent about the app and the `exec` script. Each is built with values a shell could trip on, where a person's values go in.
  */
 
 /** Quotes, `$`, backquotes, a backslash and every control character a shell reads, in one value. */
@@ -119,6 +120,11 @@ const launchesOf = (agentVendorId: AgentVendorId) =>
     ),
   );
 
+const noticeScript = FileSystem.readFileSync(
+  new URL("../../apps/server/src/sandbox/operation/scripts/application-notice.sh", import.meta.url),
+  "utf8",
+);
+
 const execScript = commandScript({
   command: "echo ok",
   cwd: `${SANDBOX_HOME}/${AWKWARD}`,
@@ -162,6 +168,7 @@ const BUILT_SCRIPTS: ReadonlyArray<BuiltScript> = [
       { name: `${agentVendorId}-command`, dialect: "bash" as const, script: launch.command },
     ]),
   ),
+  { name: "application-notice-hook", dialect: "sh", script: applicationNoticeHookOf(noticeScript) },
   { name: "exec-script", dialect: "bash", script: execScript },
   { name: "exec-reader", dialect: "bash", script: execArguments.at(-1) ?? "" },
   {
