@@ -86,7 +86,14 @@ function WelcomeAnswers(props: { onAnswer: () => void }) {
       <Button
         ref={getStarted}
         nativeButton={false}
-        render={<Link to="/$slug/get-started" params={{ slug }} onClick={props.onAnswer} />}
+        render={
+          <Link
+            to="/$slug/get-started"
+            params={{ slug }}
+            preload="render"
+            onClick={props.onAnswer}
+          />
+        }
       >
         Get started
       </Button>
