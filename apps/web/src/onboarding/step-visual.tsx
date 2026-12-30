@@ -4,7 +4,6 @@ import {
   ImageStatuses,
   type RepositoryDetails,
   type SandboxDetails,
-  Services,
   fullNameOf,
 } from "@sbx/contract";
 import { Avatar, AvatarFallback, AvatarImage } from "@sbx/ui/components/avatar";
@@ -20,25 +19,27 @@ import {
   TrayRowTitle,
 } from "@sbx/ui/components/tray";
 import { BoxIcon, FolderGit2Icon } from "lucide-react";
-import { type ReactNode, Suspense } from "react";
+import type { ReactNode } from "react";
 
 import { useAgentVendors } from "../agents/use-agent-vendors.ts";
-import { RecipeEditorSkeleton } from "../repositories/recipe-editor-skeleton.tsx";
 import { useRepository } from "../repositories/use-repository.ts";
 import { sandboxStatusOf, type Tone } from "../sandboxes/sandbox-status-of.ts";
 import { GitHubMark } from "../shared/github-mark.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { useNow } from "../shared/use-now.ts";
-import { RecipeViewer } from "./later-steps.ts";
 import type { OnboardingStep } from "./onboarding-steps.ts";
+import { RecipeVisual } from "./recipe-visual.tsx";
+import { VisualCaption } from "./visual-caption.tsx";
+
+/** The steps whose picture is of the app; the others' is the repository, or the recipe. */
+type PictureStep = Exclude<OnboardingStep, "repository" | "agent">;
 
 const CAPTIONS: {
-  readonly [Step in Exclude<OnboardingStep, "repository">]: { title: string; detail?: string };
+  readonly [Step in PictureStep]: { title: string };
 } = {
   provider: { title: "Bring your own compute" },
   github: { title: "A sandbox per pull request" },
-  agent: { title: "The recipe", detail: "How sbx runs your app." },
   sandbox: { title: "Your first sandbox" },
   "coding-agents": { title: "A sandbox per agent session" },
 };
@@ -66,12 +67,16 @@ export function StepVisual(props: {
   if (step === "sandbox" && repository !== undefined) {
     return <FollowedSetup {...props} step={step} repository={repository} />;
   }
+  if (step === "agent") {
+    if (repository === undefined) return null;
+    return <RecipeVisual repository={repository} />;
+  }
   return <Picture {...props} step={step} />;
 }
 
-/** The recipe the agent saved, following its later saves; the picture until there is one. */
+/** The recipe once the agent saved it; the picture until then. */
 function FollowedSetup(props: {
-  step: Exclude<OnboardingStep, "repository">;
+  step: PictureStep;
   finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails;
@@ -81,18 +86,11 @@ function FollowedSetup(props: {
   const repository = useRepository(props.repository.id);
   const recipeSavedAt = repository.data?.recipeSavedAt ?? null;
   if (recipeSavedAt === null) return <Picture {...props} />;
-  return (
-    <div className="grid h-full content-start gap-8 overflow-y-auto px-12 py-16">
-      <Caption title="The recipe" />
-      <Suspense fallback={<RecipeEditorSkeleton />}>
-        <RecipeViewer repositoryId={props.repository.id} />
-      </Suspense>
-    </div>
-  );
+  return <RecipeVisual repository={props.repository} />;
 }
 
 function Picture(props: {
-  step: Exclude<OnboardingStep, "repository">;
+  step: PictureStep;
   finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails | undefined;
@@ -102,25 +100,11 @@ function Picture(props: {
   return (
     <div inert className="flex h-full flex-col">
       <div className="px-12 pt-16">
-        <Caption title={caption.title} detail={caption.detail} />
+        <VisualCaption title={caption.title} />
       </div>
       <div className="relative mt-12 ml-12 min-h-0 flex-1">
-        {props.step === "agent" && <Recipe repository={props.repository} />}
-        {props.step !== "agent" && <AppPreview {...props} />}
+        <AppPreview {...props} />
       </div>
-    </div>
-  );
-}
-
-function Caption(props: { title: string; detail?: string | undefined }) {
-  return (
-    <div className="grid gap-2">
-      <p className="font-heading text-2xl font-medium tracking-tight text-balance text-foreground">
-        {props.title}
-      </p>
-      {props.detail !== undefined && (
-        <p className="text-base text-pretty text-muted-foreground">{props.detail}</p>
-      )}
     </div>
   );
 }
@@ -334,34 +318,5 @@ function ProviderBadge(props: { connection: ConnectionDetails | undefined }) {
       <StatusDot tone={tone} />
       Runs on {connection.providerName}
     </Badge>
-  );
-}
-
-/** The service the example recipe names: the registry's first. */
-const [EXAMPLE_SERVICE] = Object.values(Services);
-
-/** What a recipe holds, line by line: what each line is for, beside the line. */
-function Recipe(props: { repository: RepositoryDetails | undefined }) {
-  const lines: ReadonlyArray<{ code: string; meaning: string }> = [
-    { code: "size: medium", meaning: "Machine" },
-    { code: "prepare: pnpm install", meaning: "Install" },
-    { code: `services:\n  db: ${EXAMPLE_SERVICE}`, meaning: "Database" },
-    { code: "processes:\n  web: pnpm dev\n  port: 5173", meaning: "App" },
-  ];
-  return (
-    <Tray className="max-w-md">
-      <TrayRow>
-        <span className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-          <FolderGit2Icon aria-hidden="true" className="size-3.5" />
-          {props.repository?.name ?? "your-app"}/.sbx/sbx.yaml
-        </span>
-      </TrayRow>
-      {lines.map((line) => (
-        <TrayRow key={line.meaning} variant="fact">
-          <span className="text-muted-foreground">{line.meaning}</span>
-          <code className="font-mono text-xs whitespace-pre text-foreground">{line.code}</code>
-        </TrayRow>
-      ))}
-    </Tray>
   );
 }

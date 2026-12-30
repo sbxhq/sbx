@@ -59,12 +59,13 @@ export function GuideButton(props: { repositoryId: RepositoryId }) {
             <SetupStatus repositoryId={props.repositoryId} onLeave={() => setOpen(false)} />
             <div className="flex items-center justify-between gap-3">
               <Link
-                to="/$slug/get-started"
-                params={{ slug }}
+                to="/$slug/repositories/$repositoryId"
+                params={{ slug, repositoryId: props.repositoryId }}
+                search={{ tab: "setup" }}
                 className="ix-link text-sm text-muted-foreground"
                 onClick={() => setOpen(false)}
               >
-                Show the prompt again
+                Open setup
               </Link>
               <Button variant="ghost" size="sm" onClick={() => dismissSetup(props.repositoryId)}>
                 {finished && "Done"}

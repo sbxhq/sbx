@@ -1,7 +1,8 @@
-import { CatchBoundary, useMatchRoute } from "@tanstack/react-router";
+import { CatchBoundary, useMatchRoute, useSearch } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 import { useSlug } from "../organizations/use-slug.ts";
+import { openTabOf } from "../repositories/repository-search.ts";
 import { useRepositories } from "../repositories/use-repositories.ts";
 import { useSetupRepository } from "./setup-repository.ts";
 
@@ -14,8 +15,8 @@ const GuideButton = lazy(() =>
 /**
  * Stripe's setup guide: a button in the corner of every signed-in page, its ring filling as the
  * agent finishes each part, that opens the setup's status. It shows once the person pressed
- * Continue on Get started, and leaves when they dismiss it. Get started shows the same status in
- * the page, so the button stays out of the way there.
+ * Continue on Get started, and leaves when they dismiss it. Get started and the
+ * repository's Set up show the same status in the page, so the button stays out of the way there.
  */
 export function SetupGuide() {
   const slug = useSlug();
@@ -23,12 +24,19 @@ export function SetupGuide() {
   const repositories = useRepositories();
   const matchRoute = useMatchRoute();
   const onGetStarted = Boolean(matchRoute({ to: "/$slug/get-started", params: { slug } }));
-  const known = repositories.data?.some(
-    (repository) => repository.id === setupRepository?.repositoryId,
-  );
-  if (setupRepository === null || setupRepository.dismissed || known !== true || onGetStarted) {
+  const { tab } =
+    useSearch({ from: "/_signed-in/$slug/repositories/$repositoryId", shouldThrow: false }) ?? {};
+  const repository = repositories.data?.find((each) => each.id === setupRepository?.repositoryId);
+  if (setupRepository === null || setupRepository.dismissed || repository === undefined)
     return null;
-  }
+  const onSetup =
+    Boolean(
+      matchRoute({
+        to: "/$slug/repositories/$repositoryId",
+        params: { slug, repositoryId: repository.id },
+      }),
+    ) && openTabOf(tab, repository, true) === "setup";
+  if (onGetStarted || onSetup) return null;
   return (
     // Without its code there is no guide, and the page it sits on stays.
     <CatchBoundary getResetKey={() => setupRepository.repositoryId} errorComponent={() => null}>

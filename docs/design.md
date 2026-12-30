@@ -1563,7 +1563,10 @@ form sits inline on the page.
  every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
    a progress ring, and a popover with the same four rows (SetupStatus); a toast here and on
    the Coding agents step once a sandbox that was starting runs or fails, so nobody has to wait
- /repositories/:id, Set up tab: where it runs, the prompt, and the same rows
+ /repositories/:id, Set up: the Agent and Sandbox steps above, from the same components, for a
+   repository added later; where it runs only when there is a choice. It has the page to itself,
+   without tabs, until Finish or Skip for now. Copying the prompt or Continue follows the setup
+   (startSetup), so it stays open once the recipe is saved, through the services and the sandbox
 ```
 
 - The person, not the agent, enters every key: the provider's and each service's go through the
