@@ -19,11 +19,12 @@ import {
   TrayRowText,
   TrayRowTitle,
 } from "@sbx/ui/components/tray";
+import { noop } from "@tanstack/react-query";
 import { BoxIcon, FolderGit2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { useAgentVendors } from "../agents/use-agent-vendors.ts";
-import { RecipeViewer } from "../repositories/recipe-viewer.tsx";
+import { RecipeEditorSkeleton } from "../repositories/recipe-editor-skeleton.tsx";
 import { useRepository } from "../repositories/use-repository.ts";
 import { sandboxStatusOf, type Tone } from "../sandboxes/sandbox-status-of.ts";
 import { GitHubMark } from "../shared/github-mark.tsx";
@@ -31,6 +32,13 @@ import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { useNow } from "../shared/use-now.ts";
 import type { OnboardingStep } from "./onboarding-steps.ts";
+
+// The code editor is most of the page's code, and only a recipe the agent saved needs it: it loads
+// behind the earlier steps.
+const loadRecipeViewer = () => import("../repositories/recipe-viewer.tsx");
+const RecipeViewer = lazy(() =>
+  loadRecipeViewer().then((module) => ({ default: module.RecipeViewer })),
+);
 
 const CAPTIONS: {
   readonly [Step in Exclude<OnboardingStep, "repository">]: { title: string; detail?: string };
@@ -58,6 +66,9 @@ export function StepVisual(props: {
   sandbox: SandboxDetails | undefined;
 }) {
   const { step, repository } = props;
+  useEffect(() => {
+    loadRecipeViewer().catch(noop);
+  }, []);
   if (step === "repository") return <RepositoryArt repository={repository} />;
   if (step === "sandbox" && repository !== undefined) {
     return <FollowedSetup {...props} step={step} repository={repository} />;
@@ -79,7 +90,9 @@ function FollowedSetup(props: {
   return (
     <div className="grid h-full content-start gap-8 overflow-y-auto px-12 py-16">
       <Caption title="The recipe" />
-      <RecipeViewer repositoryId={props.repository.id} />
+      <Suspense fallback={<RecipeEditorSkeleton />}>
+        <RecipeViewer repositoryId={props.repository.id} />
+      </Suspense>
     </div>
   );
 }

@@ -3,9 +3,9 @@ import { Button } from "@sbx/ui/components/button";
 import { StepMarker, StepTab } from "@sbx/ui/components/step-marker";
 import { Tray, TrayRowText } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
-import { useQuery } from "@tanstack/react-query";
+import { noop, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { useGitHubApp } from "../account/use-github-app.ts";
 import { useLinkedGitHubAccount } from "../account/use-linked-github-account.ts";
@@ -26,10 +26,15 @@ import { GitHubStep } from "./github-step.tsx";
 import { ProviderStep } from "./provider-step.tsx";
 import { RepositoryStep } from "./repository-step.tsx";
 import { startSetup, useSetupRepository } from "./setup-repository.ts";
-import { SetupStatus } from "./setup-status.tsx";
 import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
 import { useSlug } from "../organizations/use-slug.ts";
+
+// Following along reads the recipe, whose parser no earlier step needs: it loads behind them.
+const loadSetupStatus = () => import("./setup-status.tsx");
+const SetupStatus = lazy(() =>
+  loadSetupStatus().then((module) => ({ default: module.SetupStatus })),
+);
 
 const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
   provider: "Connect a provider",
@@ -77,6 +82,10 @@ export function GetStartedPage() {
     setChosenStep(onboardingStep);
     setOpenedSteps((earlier) => [...earlier, onboardingStep]);
   };
+
+  useEffect(() => {
+    loadSetupStatus().catch(noop);
+  }, []);
 
   const connected = (connections.data ?? []).filter(
     (connection) => connection.keyStatus === KeyStatuses.Accepted,
@@ -231,7 +240,9 @@ export function GetStartedPage() {
             />
           )}
           {!loading && step === "sandbox" && picked !== undefined && (
-            <SetupStatus repositoryId={picked.id} />
+            <Suspense>
+              <SetupStatus repositoryId={picked.id} />
+            </Suspense>
           )}
           {step !== "coding-agents" && (
             <div className="flex items-center justify-between gap-3">
