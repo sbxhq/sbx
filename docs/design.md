@@ -1506,15 +1506,17 @@ below). It says the recipe works only once a sandbox's app is up with its health
 
 ### Getting started (built 2026-12-21)
 
-Someone new, whose personal organization isn't onboarded and who is in no team, lands on `/get-started`
-instead of `/sandboxes`, until they leave it with Skip for now or Go to the app, which this browser
-remembers per organization. Anyone in a team opens every organization on its sandboxes, their personal
-one too when they switch to it: whoever made a team knows sbx, and who was invited came for the team.
-Either kind is onboarded once a sandbox's app came up (healthy, or without a health check):
+Every organization opens on its sandboxes. One that isn't onboarded, a person's own or a team, with no
+sandbox and no repository, greets who may connect a provider there with a small dialog
+(`onboarding/welcome-dialog.tsx`): Get started, or Skip. It comes up once, since either answer, and Skip
+for now on Get started, is remembered in this browser per organization. So whoever makes a team is led
+into it right after paying, while a member who joins, and can't connect a provider, isn't. Either kind
+is onboarded once a sandbox's app came up (healthy, or without a health check):
 `organizations.onboarded_at`, written with that observation (`SandboxStore.observeApplication`) and
 never cleared, so a failed first sandbox doesn't end onboarding and deleting every sandbox doesn't start
 it again. The sidebar links to Get started until then, and so does the empty Sandboxes page, both only
-for who may connect a provider. It is a split pane: one step at a time on the left, and on the right a
+for who may connect a provider.
+It is a split pane: one step at a time on the left, and on the right a
 picture of what that step adds, drawn from the team's own data as it fills in (the provider, the
 repository, the sandbox's status). While following along, the right shows the recipe itself once the
 agent saved it, read-only and up to date with its later saves (`RecipeViewer`). Each step opens once the
@@ -5177,8 +5179,8 @@ had a trial before. Polar's customer state lists the new subscription a second o
 job looks for up to 5 seconds before it fails and runs again. The subscription is `trialing` and
 recorded like any other; until it is recorded, the plan says that the trial is starting
 (`trialStarting` on the account and the billing overview, from the unfinished job), and the web app
-reads again every second. A new person sees "Setting up your account" until then, for ten seconds at
-most; after that they get in on Free, and the trial shows once it is recorded. When it ends without
+reads again every second. Over the app, the welcome dialog says "Setting up your account" until then,
+for ten seconds at most, and can't be closed; after that they get in on Free, and the trial shows once it is recorded. When it ends without
 a card Polar moves it to `trial_ended`, which isn't active, so the next sync reads Free; adding a
 card in Polar's portal (Manage billing) charges it and makes it active again. A checkout never
 grants a trial (`allow_trial: false`). A team has no trial, since it is bought.
@@ -5210,7 +5212,10 @@ way to a team is Team's checkout. The team doesn't exist until its subscription 
         in one transaction (AuthStore.createPaidTeam; a second delivery changes nothing)
    ─▶ the subscriptions row, with its seats
 
- Polar ── paid, back to /teams/<organization id> ──▶ web app
+ /teams/new ── the name beside the order, then Polar's page in the same tab
+   back   ─▶ /teams/new, by Polar's link or the browser's Back, with the name still there
+             (kept in the tab's session storage until the team opens or the person cancels)
+   paid   ─▶ /teams/<organization id>, in the same layout: Waiting for your payment
    reads the person's organizations every two seconds until the team is among them, then opens it
 ```
 
@@ -5268,7 +5273,8 @@ organization is on a plan.
    Upgrade
    POST /api/billing/checkout ────▶ Billing.startCheckout (refused: AlreadySubscribed)
                                      ── checkout for the product, external customer id =
-                                        the organization ───────────────────────────▶ checkout page
+                                        the organization ───────────────────────────▶ checkout,
+                                                                                     on its own page
    ◀── /?settings=billing&checkout=succeeded ◀──────────────────────────────── paid ┘
        reads GET /api/billing every two seconds until the subscription shows
    Manage billing
@@ -5297,6 +5303,14 @@ organization is on a plan.
                                    every Polar customer with an active subscription, and every
                                    organization with something a cleanup would close
 ```
+
+**The checkout is Polar's own page,** in the same tab and in the app's theme (`openCheckout`,
+`apps/web/src/billing/checkout.ts`), for Pro and for a new team, so sbx keeps no payment form. Paid,
+it goes to the checkout's success URL; Polar's back link goes to its return URL, the page it was
+started on. The browser's Back can show that page as it was left, so the button that started the
+checkout stops being busy then (`shared/leave-for.ts`). A start without an answer after 20 seconds
+says so and can be tried again: each try makes its own unpaid checkout, which charges nobody and
+makes no team until someone pays it on its page.
 
 **The subscription is written only from Polar's state,** never from the checkout's redirect, which
 anyone can open. Whatever event arrives, the job reads the customer's state anew, so events

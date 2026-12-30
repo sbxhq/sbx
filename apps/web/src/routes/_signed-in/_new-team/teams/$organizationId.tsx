@@ -3,11 +3,10 @@ import { createFileRoute, notFound, rootRouteId } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { OpenPaidTeam } from "../../../organizations/open-paid-team.tsx";
-import { SignedOutLayout } from "../../../shared/signed-out-layout.tsx";
+import { OpenPaidTeam } from "../../../../organizations/open-paid-team.tsx";
 
 /** Where the payment provider's checkout for a new team sends the person after paying. */
-export const Route = createFileRoute("/_signed-in/teams/$organizationId")({
+export const Route = createFileRoute("/_signed-in/_new-team/teams/$organizationId")({
   params: {
     parse: (params) =>
       Option.match(Schema.decodeOption(OrganizationId)(params.organizationId), {
@@ -22,9 +21,5 @@ export const Route = createFileRoute("/_signed-in/teams/$organizationId")({
 
 function PaidTeamPage() {
   const { organizationId } = Route.useParams();
-  return (
-    <SignedOutLayout>
-      <OpenPaidTeam organizationId={organizationId} />
-    </SignedOutLayout>
-  );
+  return <OpenPaidTeam organizationId={organizationId} />;
 }

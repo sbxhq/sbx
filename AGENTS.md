@@ -261,11 +261,12 @@ in), and behind the pathless `_signed-in` layout, which sends
 signed-out visitors to `/sign-in`: `/` (opens the organization the person used last), and
 every organization's pages under its slug, `$slug` (`organizations/open-organization.ts` makes it
 the tab's organization, which every API call names, and the session's): `/$slug` (opens
-`sandboxes`, or `get-started` for someone in no team until their first sandbox), `/$slug/get-started`,
+`sandboxes`, where a welcome offers `get-started` in a new organization), `/$slug/get-started`,
 `/$slug/sandboxes` and `/$slug/sandboxes/$sandboxId`, `/$slug/repositories` and
 `/$slug/repositories/$repositoryId`, and `/$slug/settings/$section` (`settings/settings-sections.ts`
 lists the sections; `/$slug/settings` opens the first), reached from the organization switcher's
-menu. A link takes the slug from `useSlug`. A path that starts with a page's name instead
+menu. `/teams/new` names a team and goes to its checkout on the payment provider's page; paid, it returns to
+`/teams/<id>`, which waits until the team is there. A link takes the slug from `useSlug`. A path that starts with a page's name instead
 of a slug (`/sandboxes/…`, `/settings/profile`) opens that page in the session's organization
 (`openOrganization`), so a link that names no organization needs no route of its own. A new
 top-level page, and a new page under `$slug`, needs its name in the contract's `ReservedSlug`
@@ -790,7 +791,8 @@ A personal organization is on Free or Pro, a team on Free or Team, which pays pe
 member); plans differ in their limits and features (`PLAN_LIMITS` in
 `packages/contract/src/billing/fields.ts`). A team is created only by its paid Team checkout.
 Polar is the payment provider, and `apps/server/src/billing/` is its home: only it imports
-`@distilled.cloud/polar` or names Polar (`vite.config.ts`, `tools/vendor-checks`). An organization
+`@distilled.cloud/polar` or names Polar (`vite.config.ts`, `tools/vendor-checks`). The web app
+goes to a checkout on Polar's own page (`billing/checkout.ts`); it embeds none. An organization
 is a Polar customer whose external id is its id; its `subscriptions` row is written only from
 Polar's customer state (`BillingPlan.syncSubscription`, run by the `BillingSync` job on a webhook
 event and by the hourly reconcile), never from a checkout's redirect. On Free it sends a

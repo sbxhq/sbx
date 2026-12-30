@@ -3,12 +3,10 @@ import {
   BillingPeriods,
   type BillingOverview,
   type CurrentSubscription,
-  type Plan,
   type PlanChoice,
   type PlanOffer,
   PLAN_LIMITS,
   PLAN_NAMES,
-  PlanFeature,
   Plans,
 } from "@sbx/contract";
 import { BusyButton } from "@sbx/ui/components/busy-button";
@@ -18,21 +16,22 @@ import { Spinner } from "@sbx/ui/components/spinner";
 import { Tray, TrayRow, TrayRowText } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { CheckIcon } from "lucide-react";
-import { useState } from "react";
 
 import { errorMessage } from "../account/auth-client.ts";
 import { useCurrentAccount } from "../account/use-current-account.ts";
-import { CreateTeamDialog } from "../organizations/create-team-dialog.tsx";
 import { runApi } from "../shared/run-api.ts";
+import { leaveFor } from "../shared/leave-for.ts";
 import { termsUrl } from "../shared/legal-links.ts";
 import { RetryButton } from "../shared/retry-button.tsx";
 import { RowMessage } from "../shared/row-message.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";
+import { planAdditionsOf } from "./plan-additions-of.ts";
 import { money, perOf, priceOf } from "./offer-price.ts";
+import { openCheckout, withStartLimit } from "./checkout.ts";
 import { billingQuery, stoppedConfirming, useBilling } from "./use-billing.ts";
 
 const dayOf = (date: Date) => date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
@@ -46,19 +45,6 @@ const renewalOf = (currentSubscription: CurrentSubscription) => {
     return `Renews on ${day} for ${currentSubscription.seats} seats`;
   return `Renews on ${day}`;
 };
-
-const FEATURE_NAMES: { readonly [Name in PlanFeature]: string } = {
-  privatePreviews: "Private previews",
-  pullRequestSandboxes: "Pull request sandboxes",
-  codingAgents: "Coding agents",
-};
-
-const additionsOf = (plan: Plan) => [
-  `${PLAN_LIMITS[plan].runningSandboxes} running sandboxes`,
-  ...PlanFeature.literals
-    .filter((feature) => PLAN_LIMITS[plan][feature] && !PLAN_LIMITS[Plans.Free][feature])
-    .map((feature) => FEATURE_NAMES[feature]),
-];
 
 /** The plan as its limits, each a bar, then renewing it and the way up. Only for who pays. */
 export function BillingSection() {
@@ -160,11 +146,10 @@ function ManageBillingButton() {
   return (
     <BusyButton
       variant="outline"
-      leavesPage
       onAction={() =>
         runApi((client) => client.billing.openBillingPortal()).then(({ url }) => {
           captureAnalyticsEvent("billing portal opened");
-          window.location.assign(url);
+          return leaveFor(url);
         })
       }
     >
@@ -208,13 +193,13 @@ function PaidPlanOffer(props: {
     (each) => each.plan === props.plan && each.period === BillingPeriods.Year,
   );
   const checkout = (planChoice: PlanChoice) =>
-    runApi((client) => client.billing.startCheckout({ payload: planChoice })).then(
+    runApi((client) => withStartLimit(client.billing.startCheckout({ payload: planChoice }))).then(
       ({ url }) => {
         captureAnalyticsEvent("checkout started", {
           plan: planChoice.plan,
           period: planChoice.period,
         });
-        window.location.assign(url);
+        return openCheckout(url);
       },
       async (error: Error) => {
         await queryClient.invalidateQueries({ queryKey: billingQuery.queryKey });
@@ -232,7 +217,7 @@ function PaidPlanOffer(props: {
         </span>
       </span>
       <ul className="grid gap-2" aria-label={`What ${PLAN_NAMES[props.plan]} adds`}>
-        {additionsOf(props.plan).map((addition) => (
+        {planAdditionsOf(props.plan).map((addition) => (
           <li key={addition} className="flex items-center gap-2 text-foreground">
             <CheckIcon aria-hidden="true" className="size-4 text-muted-foreground" />
             {addition}
@@ -241,7 +226,6 @@ function PaidPlanOffer(props: {
       </ul>
       <span className="flex flex-wrap items-center gap-2">
         <BusyButton
-          leavesPage
           disabled={props.disabled || monthly === undefined}
           onAction={() => checkout({ plan: props.plan, period: BillingPeriods.Month })}
         >
@@ -250,7 +234,6 @@ function PaidPlanOffer(props: {
         {yearly !== undefined && (
           <BusyButton
             variant="ghost"
-            leavesPage
             disabled={props.disabled}
             onAction={() => checkout({ plan: props.plan, period: BillingPeriods.Year })}
           >
@@ -272,7 +255,6 @@ function PaidPlanOffer(props: {
 }
 
 function TeamOffer() {
-  const [creating, setCreating] = useState(false);
   return (
     <TrayRow className="flex-wrap">
       <TrayRowText
@@ -280,10 +262,9 @@ function TeamOffer() {
         detail={`${PLAN_LIMITS.team.runningSandboxes} sandboxes at once.`}
         className="min-w-48 flex-1"
       />
-      <Button variant="outline" onClick={() => setCreating(true)}>
+      <Button variant="outline" nativeButton={false} render={<Link to="/teams/new" />}>
         Create a team
       </Button>
-      <CreateTeamDialog open={creating} onOpenChange={setCreating} />
     </TrayRow>
   );
 }

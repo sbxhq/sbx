@@ -205,7 +205,7 @@ export class Billing extends Context.Service<Billing>()("@sbx/server/billing/api
         },
         {
           successUrl: new URL(`/teams/${organizationId}`, authUrl).href,
-          returnUrl: new URL("/", authUrl).href,
+          returnUrl: new URL("/teams/new", authUrl).href,
         },
       );
       return { url };

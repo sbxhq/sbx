@@ -41,7 +41,7 @@ const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
 };
 
 /**
- * The home page until the team is onboarded or the person skips it, as a split pane: the step on
+ * Setting up the first sandbox, offered by the welcome and the sidebar, as a split pane: the step on
  * the left, and on the right what it does, as a picture. Each step opens once the one before is
  * done, and the page opens on the first that isn't; Continue on the agent's step starts the Setup
  * guide, which follows the setup on every other page.
