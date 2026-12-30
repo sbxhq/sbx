@@ -37,6 +37,9 @@ const MAX_PROXY_WAIT = Duration.seconds(110);
 
 const BROKE_OFF = "The connection to sbx broke off. Connect again.";
 
+/** The connection went away without a close from sbx: its reason, if any, is the runtime's own. */
+const CLOSED_WITHOUT_WORD = 1006;
+
 const OPEN_TIMEOUT = Duration.seconds(20);
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -201,10 +204,11 @@ export class Relay extends Context.Service<Relay>()("@sbx/cli/ssh/Relay", {
         Stream.run(stdio.stdout({ endOnDone: false })),
         Effect.catch((error) => {
           let reason = BROKE_OFF;
-          // Whatever the code: `ssh` ends its side first, and only prints "Broken pipe" for ours.
+          // Whatever code sbx sent: `ssh` ends its side first, and only prints "Broken pipe" for ours.
           if (
             Socket.isSocketError(error) &&
             error.reason instanceof Socket.SocketCloseError &&
+            error.reason.code !== CLOSED_WITHOUT_WORD &&
             error.reason.closeReason !== undefined &&
             error.reason.closeReason !== ""
           ) {
