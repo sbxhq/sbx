@@ -767,13 +767,16 @@ names of `ingress/bindings.ts` that the deployment's environment sets. How to de
 credentials, are in `deploy/cloudflare/README.md`.
 
 ```
- browser ── https://staging.getsbx.com ── custom domain ─┐
+ browser ── https://staging.getsbx.com ── route staging.getsbx.com/*
+                       ▼
+        Worker sbx-<stage>-web-app (ingress/webApp.ts, small: starts at once)
+          │  a page, /assets/* ─▶ ASSETS (apps/web/dist)
+          └─ /api/*, /health ── service binding SERVER ──┐
  browser ── https://<label>.sbxstaging.uk ── route *.sbxstaging.uk/*
                        (proxied wildcard record, Universal SSL)
                                                          ▼
                               Worker sbx-<stage> (ingress/worker.ts, every request first)
-                               │  app host, not /api or /health ─▶ ASSETS (apps/web/dist)
-                               │  everything else ─▶ the server (workerHttp.ts)
+                               │  every path ─▶ the server (workerHttp.ts)
                                │
           Cron Trigger * * * * * ─▶ scheduled ─▶ OPERATIONS, MAINTENANCE (Cloudflare Workflows,
                                │                 classes Operations and Maintenance in the Worker)
@@ -783,6 +786,9 @@ credentials, are in `deploy/cloudflare/README.md`.
                                ▼
                          Postgres (SBX_DATABASE_URL) ◀── migrations, run directly before a deploy
 ```
+
+The web app's files have a Worker of their own (2026-12-30), since the server's takes about half a
+second to load when it isn't running, and every page waited for it.
 
 The stage gives `BETTER_AUTH_URL` and `SBX_PREVIEW_URL`. Previews are on a zone of their own
 (`sbxstaging.uk` for staging, `onsbx.dev` for production), not under the app's, since a preview mustn't share a parent domain with the web app

@@ -1,41 +1,49 @@
 # sbx on Cloudflare
 
-One Worker runs sbx: the web app's files, the API, the SSH relay and previews, with Cloudflare
-Workflows for its jobs and a Cron Trigger every minute. Locally `bun run dev` runs the same bundle
+One Worker runs sbx's server: the API, the SSH relay and previews, with Cloudflare Workflows for
+its jobs and a Cron Trigger every minute. A small one in front of it serves the web app's files. Locally `bun run dev` runs the same bundle
 in Miniflare (`dev.ts`); a deployment is defined with [Alchemy](https://alchemy.run) in
 `alchemy.run.ts` and only runs from a person's machine (or, later, CI) with Cloudflare credentials.
 
-| File                         | What it is                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `ingress/worker.ts`          | The Worker's entry: `fetch`, `scheduled`, and the `Operations` and `Maintenance` Workflows |
-| `ingress/runtime.ts`         | The Worker's bindings, Workflows and WebSocket pairs, adapted to the server's interfaces   |
-| `ingress/AgentController.ts` | The Durable Object that runs one agent account's controller in a container                 |
-| `ingress/RunnerApi.ts`       | The private route a controller container reaches sbx by (`/api/agent-runners/*` only)      |
-| `ingress/bindings.ts`        | Every variable the server reads, as variables and secrets; the one list of names           |
-| `build.ts`                   | Bundles the entry into `dist/worker.mjs` with esbuild (one copy of `effect`, or it fails)  |
-| `dev.ts`                     | Local development in Miniflare                                                             |
-| `stages.ts`                  | Each stage's hostnames and Hyperdrive configuration                                        |
-| `alchemy.run.ts`             | The deployed resources                                                                     |
+| File                         | What it is                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- |
+| `ingress/worker.ts`          | The Worker's entry: `fetch`, `scheduled`, and the `Operations` and `Maintenance` Workflows      |
+| `ingress/webApp.ts`          | The small Worker on the app's host: the web app's files, and `/api` and `/health` to the server |
+| `ingress/runtime.ts`         | The Worker's bindings, Workflows and WebSocket pairs, adapted to the server's interfaces        |
+| `ingress/AgentController.ts` | The Durable Object that runs one agent account's controller in a container                      |
+| `ingress/RunnerApi.ts`       | The private route a controller container reaches sbx by (`/api/agent-runners/*` only)           |
+| `ingress/bindings.ts`        | Every variable the server reads, as variables and secrets; the one list of names                |
+| `build.ts`                   | Bundles the entry into `dist/worker.mjs` with esbuild (one copy of `effect`, or it fails)       |
+| `dev.ts`                     | Local development in Miniflare                                                                  |
+| `stages.ts`                  | Each stage's hostnames and Hyperdrive configuration                                             |
+| `alchemy.run.ts`             | The deployed resources                                                                          |
 
 ## What a deployment makes
 
-| Resource                            | For staging (production in brackets)                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker `sbx-<stage>`                | `dist/worker.mjs` as built (`bundle: false`), `nodejs_compat`, no `workers.dev` URL                                                         |
-| Static assets                       | `apps/web/dist`, served for the app's host; `/api/*` and `/health` go to the server                                                         |
-| Workflows                           | `Operations` and `Maintenance`, bound as `OPERATIONS` and `MAINTENANCE`                                                                     |
-| Durable Object                      | `AgentController`, bound as `AGENT_CONTROLLERS`, one object per agent account                                                               |
-| Container                           | `controllers`, built from `apps/controllers/Dockerfile`, started by `AgentController` (below)                                               |
-| Cron Trigger                        | `* * * * *`: dispatch and the minute's `Maintenance` Workflow                                                                               |
-| Hyperdrive                          | the stage's existing configuration, `staging-sbx` (`sbx`), found by name and bound as `HYPERDRIVE`                                          |
-| Custom domain                       | `staging.getsbx.com` (`app.getsbx.com`), zone `getsbx.com`; Cloudflare makes its DNS record and certificate                                 |
-| Route and DNS                       | `*.sbxstaging.uk/*` (`*.onsbx.dev/*`) routed to the Worker, and a proxied wildcard record (`AAAA 100::`) in that zone                       |
-| Worker `sbx-<stage>-preview-domain` | assets only, on the preview domain's apex (`sbxstaging.uk`, `onsbx.dev`) as a custom domain: the abuse page and `/.well-known/security.txt` |
+| Resource                            | For staging (production in brackets)                                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker `sbx-<stage>`                | `dist/worker.mjs` as built (`bundle: false`), `nodejs_compat`, no `workers.dev` URL                                                                  |
+| Worker `sbx-<stage>-web-app`        | `ingress/webApp.ts`, bundled by Alchemy, with `apps/web/dist` as its assets; hands `/api/*` and `/health` to `sbx-<stage>` through a service binding |
+| Workflows                           | `Operations` and `Maintenance`, bound as `OPERATIONS` and `MAINTENANCE`                                                                              |
+| Durable Object                      | `AgentController`, bound as `AGENT_CONTROLLERS`, one object per agent account                                                                        |
+| Container                           | `controllers`, built from `apps/controllers/Dockerfile`, started by `AgentController` (below)                                                        |
+| Cron Trigger                        | `* * * * *`: dispatch and the minute's `Maintenance` Workflow                                                                                        |
+| Hyperdrive                          | the stage's existing configuration, `staging-sbx` (`sbx`), found by name and bound as `HYPERDRIVE`                                                   |
+| Custom domain                       | `staging.getsbx.com` (`app.getsbx.com`), zone `getsbx.com`; Cloudflare makes its DNS record and certificate                                          |
+| App route                           | `staging.getsbx.com/*` (`app.getsbx.com/*`) routed to `sbx-<stage>-web-app`, which takes requests before the custom domain does                      |
+| Route and DNS                       | `*.sbxstaging.uk/*` (`*.onsbx.dev/*`) routed to the Worker, and a proxied wildcard record (`AAAA 100::`) in that zone                                |
+| Worker `sbx-<stage>-preview-domain` | assets only, on the preview domain's apex (`sbxstaging.uk`, `onsbx.dev`) as a custom domain: the abuse page and `/.well-known/security.txt`          |
 
-Every request reaches the Worker first (`runWorkerFirst`), since every path of a preview host is
-the previewed app's; `ingress/worker.ts` hands the app host's other paths to the assets, which
-answer `index.html` for the web app's routes. Files in `/assets` are named after their content, so
-browsers keep them for good; one the build doesn't have answers 404.
+The app's host has the server's Worker as its custom domain and `sbx-<stage>-web-app` on a route,
+and a route goes first. The server's Worker is large and takes about half a second to load when it
+isn't running; a page answered from the web app's Worker doesn't wait for that. A page runs no
+Worker at all: the assets answer it, with `index.html` for the web app's routes. Files in `/assets`
+do run it (`runWorkerFirst`): they are named after their content, so browsers keep them for good,
+and one the build doesn't have answers 404.
+
+On a preview host every path is the previewed app's, so every request there goes to the server. Its
+Worker still has the web app's assets, so the app's host answers while a stage's first deployment
+adds the route; once both stages have it, they can go.
 
 The stage sets `BETTER_AUTH_URL` (`https://staging.getsbx.com`) and `SBX_PREVIEW_URL`
 (`https://sbxstaging.uk`, from which the server makes `<label>.sbxstaging.uk`), so a
