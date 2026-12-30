@@ -70,8 +70,16 @@ export class Template extends Context.Service<Template>()("@sbx/server/repositor
       const storedTemplate = yield* image.findImage(connectionId, repositoryId);
       if (Option.isNone(storedTemplate)) return null;
       const { fingerprint } = templateBuildOf(storedRepository, storedRepository.recipeFiles);
-      const { status, error, builtAt, builtCommit, reference, builtFingerprint, refresh } =
-        storedTemplate.value;
+      const {
+        status,
+        startedAt,
+        error,
+        builtAt,
+        builtCommit,
+        reference,
+        builtFingerprint,
+        refresh,
+      } = storedTemplate.value;
       const { defaultBranchHead } = storedRepository;
       const upToDate = builtFingerprint === fingerprint;
       const refreshable = upToDate && reference !== null && status !== ImageStatuses.Building;
@@ -85,6 +93,7 @@ export class Template extends Context.Service<Template>()("@sbx/server/repositor
       return {
         connectionId,
         status,
+        startedAt,
         error,
         builtAt,
         builtCommit,

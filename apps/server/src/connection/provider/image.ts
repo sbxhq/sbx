@@ -1,6 +1,7 @@
 import * as Path from "node:path";
 
 import { AgentVendorId, SANDBOX_HOME, SANDBOX_USER } from "@sbx/contract";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -222,6 +223,12 @@ const describeImageStep = ImageStep.match({
   Workdir: (workdir) => `WORKDIR ${workdir.path}`,
 });
 
+/** A template's `prepare` as a build prints it: its script in base64 (`loginShellCommand`). */
+const PREPARE_STEP = /(?:RUN )?bash -lc "\$\(echo [\w+/=]+ \| base64 -d\)"/gu;
+
+/** What a build printed, with `prepare` under the name it has in the recipe. */
+export const withPrepareNamed = (text: string) => text.replaceAll(PREPARE_STEP, "prepare");
+
 /**
  * Where an `ENV` is also written: every login shell (`bash -lc`, as `exec` runs commands) reads it,
  * on providers that don't hand an image's environment to the commands they run.
@@ -270,30 +277,44 @@ const replayCommand = ImageStep.match({
     `sudo mkdir -p ${shellQuote(workdir.path)} && sudo chown ${SANDBOX_USER}: ${shellQuote(workdir.path)}`,
 });
 
+/** How often a step's output so far is logged. */
+const STEP_LOG_INTERVAL = Duration.seconds(3);
+
+/** What `output` adds to `logged`, each the last part of one command's output when it was read. */
+const newOutputOf = (logged: string, output: string) => {
+  for (let length = Math.min(logged.length, output.length); length > 0; length -= 1) {
+    if (logged.endsWith(output.slice(0, length))) return output.slice(length);
+  }
+  return output;
+};
+
 /**
  * Does the steps one by one in a running provider sandbox, for a provider that can't build
  * images: `ENV` is written where login shells read it, `WORKDIR` is where the next steps run. Ends
- * at the first step that exits non-zero, with why; none when every step worked.
+ * at the first step that exits non-zero, with why; none when every step worked. A `run` that hears
+ * from its command before the end passes the last part of its output so far to `onOutput`, so a long
+ * step's output is logged while it runs.
  */
 export const replayImageSteps = Effect.fnUntraced(function* <E, R>(
   steps: ReadonlyArray<ImageStep>,
   run: (
     command: string,
     cwd: string | undefined,
+    onOutput: (outputTail: string) => void,
   ) => Effect.Effect<{ readonly exitCode: number; readonly outputTail: string }, E, R>,
   log: (text: string) => Effect.Effect<void>,
 ) {
   let cwd: string | undefined;
-  for (const step of steps) {
-    const description = describeImageStep(step);
-    yield* log(`▸ ${description}\n`);
+  for (const [index, step] of steps.entries()) {
+    const description = withPrepareNamed(describeImageStep(step));
+    yield* log(`▸ [${index + 1}/${steps.length}] ${description}\n`);
     let imageStep = step;
     if (ImageStep.guards.Workdir(step)) {
       // Variables expand from the ENV steps before it, and a relative WORKDIR is relative to the
       // one before, as Docker resolves them.
       let path = step.path;
       if (path.includes("$")) {
-        const expanded = yield* run(`printf %s ${expandingQuoted(path)}`, cwd);
+        const expanded = yield* run(`printf %s ${expandingQuoted(path)}`, cwd, () => {});
         if (expanded.exitCode !== 0) {
           return Option.some(`${description} could not be expanded: ${expanded.outputTail}`);
         }
@@ -301,8 +322,27 @@ export const replayImageSteps = Effect.fnUntraced(function* <E, R>(
       }
       imageStep = ImageStep.cases.Workdir.make({ path: Path.posix.resolve(cwd ?? "/", path) });
     }
-    const commandResult = yield* run(replayCommand(imageStep), cwd);
-    yield* log(commandResult.outputTail);
+    let outputSoFar = "";
+    let logged = "";
+    const logNew = (output: string) =>
+      Effect.suspend(() => {
+        const newOutput = newOutputOf(logged, output);
+        logged = output;
+        return log(newOutput);
+      });
+    // Whole lines only: a secret cut in two would pass the log's redaction.
+    const logWhileRunning = Effect.sleep(STEP_LOG_INTERVAL).pipe(
+      Effect.andThen(
+        Effect.suspend(() => logNew(outputSoFar.slice(0, outputSoFar.lastIndexOf("\n") + 1))),
+      ),
+      Effect.forever,
+    );
+    const commandResult = yield* run(replayCommand(imageStep), cwd, (outputTail) => {
+      outputSoFar = outputTail;
+    }).pipe(Effect.raceFirst(logWhileRunning));
+    yield* logNew(commandResult.outputTail);
+    // The next step's line starts a line of its own.
+    if (!/(?:^|\n)$/u.test(commandResult.outputTail)) yield* log("\n");
     if (commandResult.exitCode !== 0) {
       return Option.some(`${description} exited with ${commandResult.exitCode}.`);
     }

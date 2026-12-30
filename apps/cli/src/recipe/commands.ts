@@ -9,15 +9,23 @@ import {
   recipeServiceGapsOf,
   type TemplateDetails,
   fullNameOf,
+  type RepositoryDetails,
 } from "@sbx/contract";
 import { Command, Flag } from "effect/cli";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import type * as PlatformError from "effect/PlatformError";
 import * as Predicate from "effect/Predicate";
 
-import { RecipeFileUnreadable, RecipeHasIssues } from "../errors.ts";
+import {
+  RecipeFileUnreadable,
+  RecipeHasIssues,
+  RequestRefused,
+  TemplateNotBuilt,
+} from "../errors.ts";
 import { repositoryArgument, repositoryNamed } from "../repository/repositoryNamed.ts";
 import { repositoryPageOf } from "../repository/repositoryPageOf.ts";
 import { SbxClient } from "../SbxClient.ts";
@@ -163,6 +171,37 @@ const templateLinesOf = (templateDetails: TemplateDetails, repositoryPage: URL) 
   return templateLines;
 };
 
+/** What marks a step's line in a build's log, on every provider whose builds sbx runs step by step. */
+const STEP_MARK = "▸ ";
+
+const LOG_LINE_CHARACTERS = 100;
+
+const shortened = (logLine: string) => {
+  if (logLine.length <= LOG_LINE_CHARACTERS) return logLine;
+  return `${logLine.slice(0, LOG_LINE_CHARACTERS)}…`;
+};
+
+/** The step a build is at; none where its log marks no steps, or a long output pushed it out. */
+const buildStepOf = (log: string) => {
+  const stepLine = log.split("\n").findLast((logLine) => logLine.startsWith(STEP_MARK));
+  if (stepLine === undefined) return null;
+  return shortened(stepLine.slice(STEP_MARK.length));
+};
+
+const lastLineOf = (log: string) => shortened(log.trimEnd().split("\n").at(-1) ?? "");
+
+/** How long a build has run, and the step it is at. */
+const buildProgressOf = Effect.fnUntraced(function* (startedAt: Date, log: string) {
+  const minutes = Math.floor(
+    Duration.toMinutes((yield* Clock.currentTimeMillis) - startedAt.getTime()),
+  );
+  let progress = `Started ${minutes} min ago.`;
+  if (minutes < 1) progress = "Started just now.";
+  const now = buildStepOf(log) ?? lastLineOf(log);
+  if (now === "") return progress;
+  return `${progress} Now at: ${now}`;
+});
+
 const templateCommand = Command.make(
   "template",
   {
@@ -192,15 +231,19 @@ const templateCommand = Command.make(
     const providerName =
       connections.find((connectionDetails) => connectionDetails.id === templateDetails.connectionId)
         ?.providerName ?? templateDetails.connectionId;
-    yield* Console.log(
-      [
-        `The template of ${fullName} on ${providerName}: ${templateStateOf(templateDetails)}`,
-        ...templateLinesOf(templateDetails, repositoryPage),
-      ].join("\n"),
-    );
-    if (!log) return;
+    const state = `The template of ${fullName} on ${providerName}: ${templateStateOf(templateDetails)}`;
+    const building = templateDetails.status === ImageStatuses.Building;
+    if (!building) {
+      yield* Console.log([state, ...templateLinesOf(templateDetails, repositoryPage)].join("\n"));
+    }
+    if (!building && !log) return;
     const templateLog = yield* sbx.call(sbx.client.repository.templateLog({ params }));
-    yield* Console.log(`\n${templateLog.log}`);
+    if (building) {
+      yield* Console.log(
+        `${state}\n${yield* buildProgressOf(templateDetails.startedAt, templateLog.log)}`,
+      );
+    }
+    if (log) yield* Console.log(`\n${templateLog.log}`);
   }),
 ).pipe(
   Command.withDescription(
@@ -208,6 +251,73 @@ const templateCommand = Command.make(
   ),
   Command.provide(SbxClient.layer),
 );
+
+const WAIT_INTERVAL = Duration.seconds(5);
+
+/** Past the hour a build may take at the provider, with its queue and its snapshot on top. */
+const BUILD_PATIENCE = Duration.minutes(75);
+
+/** How many of the log's last lines a failed build shows. */
+const FAILED_LOG_LINES = 30;
+
+/**
+ * Watches a template's build until it ends, printing each step it gets to. Fails with why and the
+ * end of the log when it doesn't build.
+ */
+const waitUntilBuilt = Effect.fnUntraced(function* (repositoryDetails: RepositoryDetails) {
+  const sbx = yield* SbxClient;
+  const fullName = fullNameOf(repositoryDetails);
+  const params = { repositoryId: repositoryDetails.id };
+  const readTemplate = Effect.gen(function* () {
+    const templateDetails = yield* sbx.call(sbx.client.repository.template({ params }));
+    if (templateDetails !== null) return templateDetails;
+    return yield* new RequestRefused({
+      reason: `${fullName} moved to another connection, where it has no template yet.`,
+    });
+  });
+  const readLog = sbx
+    .call(sbx.client.repository.templateLog({ params }))
+    .pipe(Effect.map((templateLog) => templateLog.log));
+  const wholeLog = `The whole log: sbx recipe template ${fullName} --log`;
+  let templateDetails = yield* readTemplate;
+  let printed = "";
+  let marksSteps = false;
+  while (templateDetails.status === ImageStatuses.Building) {
+    const log = yield* readLog;
+    const buildStep = buildStepOf(log);
+    marksSteps ||= buildStep !== null;
+    let progress = buildStep ?? printed;
+    if (!marksSteps) progress = lastLineOf(log);
+    if (progress !== printed) yield* Console.log(progress);
+    printed = progress;
+    const buildingFor = (yield* Clock.currentTimeMillis) - templateDetails.startedAt.getTime();
+    if (buildingFor > Duration.toMillis(BUILD_PATIENCE)) {
+      return yield* new TemplateNotBuilt({
+        outcome: `The template of ${fullName} is still building after ${Duration.toMinutes(BUILD_PATIENCE)} minutes.`,
+        logEnd: "",
+        nextStep: wholeLog,
+      });
+    }
+    yield* Effect.sleep(WAIT_INTERVAL);
+    templateDetails = yield* readTemplate;
+  }
+  if (templateDetails.status === ImageStatuses.Failed) {
+    const logLines = (yield* readLog).trimEnd().split("\n");
+    return yield* new TemplateNotBuilt({
+      outcome: `The template of ${fullName}: ${templateStateOf(templateDetails)}`,
+      logEnd: logLines.slice(-FAILED_LOG_LINES).join("\n"),
+      nextStep: wholeLog,
+    });
+  }
+  if (!templateDetails.upToDate) {
+    return yield* new TemplateNotBuilt({
+      outcome: `The template of ${fullName} built, but the recipe changed since it began.`,
+      logEnd: "",
+      nextStep: `Build it again: sbx recipe build ${fullName} --wait`,
+    });
+  }
+  yield* Console.log(`The template of ${fullName}: built`);
+});
 
 const buildCommand = Command.make(
   "build",
@@ -219,8 +329,14 @@ const buildCommand = Command.make(
       ),
       Flag.withDefault(false),
     ),
+    wait: Flag.Boolean("wait").pipe(
+      Flag.withDescription(
+        "Wait until it is built, also when it is building already, and fail with why if it doesn't build",
+      ),
+      Flag.withDefault(false),
+    ),
   },
-  Effect.fn("recipe build")(function* ({ repository, refresh }) {
+  Effect.fn("recipe build")(function* ({ repository, refresh, wait }) {
     const sbx = yield* SbxClient;
     const repositoryDetails = yield* repositoryNamed(
       repository,
@@ -229,6 +345,11 @@ const buildCommand = Command.make(
     const params = { repositoryId: repositoryDetails.id };
     let build = sbx.client.repository.buildTemplate({ params });
     if (refresh) build = sbx.client.repository.refreshTemplate({ params });
+    if (wait) {
+      yield* sbx.call(build.pipe(Effect.catchTag("TemplateBuilding", () => Effect.void)));
+      yield* Console.log(`The template of ${fullNameOf(repositoryDetails)}: building`);
+      return yield* waitUntilBuilt(repositoryDetails);
+    }
     const templateDetails = yield* sbx.call(build);
     yield* Console.log(
       `The template of ${fullNameOf(repositoryDetails)}: ${templateStateOf(templateDetails)}`,

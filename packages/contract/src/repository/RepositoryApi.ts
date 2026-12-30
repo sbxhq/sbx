@@ -99,6 +99,8 @@ export type RepositoryRecipe = typeof RepositoryRecipe.Type;
 export const TemplateDetails = Schema.Struct({
   connectionId: ConnectionId,
   status: ImageStatus,
+  /** When its latest build began. */
+  startedAt: Schema.Date,
   error: Schema.NullOr(Schema.String),
   builtAt: Schema.NullOr(Schema.Date),
   builtCommit: Schema.NullOr(Schema.String),

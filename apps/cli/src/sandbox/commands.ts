@@ -391,32 +391,34 @@ const serviceResourceNamed = (
   return Effect.succeed(named);
 };
 
-const servicesListCommand = Command.make(
-  "list",
-  { sandbox: sandboxArgument },
-  Effect.fn("sandbox services list")(function* ({ sandbox }) {
-    const sbx = yield* SbxClient;
-    const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
-    const serviceResources = yield* sbx.call(
-      sbx.client.serviceResource.list({ params: { sandboxId: sandboxDetails.id } }),
-    );
-    if (serviceResources.length === 0) {
-      yield* Console.log(`${sandboxDetails.sshHost} uses no services.`);
-      return;
-    }
-    yield* Console.log(
-      textTable([
-        ["NAME", "SERVICE", "STATUS", "ERROR"],
-        ...serviceResources.map((serviceResourceDetails) => [
-          serviceResourceDetails.name,
-          serviceResourceDetails.serviceName,
-          serviceResourceDetails.status,
-          serviceResourceDetails.error ?? "",
-        ]),
+const printServices = Effect.fn("sandbox services list")(function* ({
+  sandbox,
+}: {
+  readonly sandbox: string;
+}) {
+  const sbx = yield* SbxClient;
+  const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
+  const serviceResources = yield* sbx.call(
+    sbx.client.serviceResource.list({ params: { sandboxId: sandboxDetails.id } }),
+  );
+  if (serviceResources.length === 0) {
+    yield* Console.log(`${sandboxDetails.sshHost} uses no services.`);
+    return;
+  }
+  yield* Console.log(
+    textTable([
+      ["NAME", "SERVICE", "STATUS", "ERROR"],
+      ...serviceResources.map((serviceResourceDetails) => [
+        serviceResourceDetails.name,
+        serviceResourceDetails.serviceName,
+        serviceResourceDetails.status,
+        serviceResourceDetails.error ?? "",
       ]),
-    );
-  }),
-).pipe(
+    ]),
+  );
+});
+
+const servicesListCommand = Command.make("list", { sandbox: sandboxArgument }, printServices).pipe(
   Command.withDescription("List what services made for a sandbox"),
   Command.withAlias("ls"),
   Command.provide(SbxClient.layer),
@@ -471,13 +473,14 @@ const serviceActionCommand = (name: "reset" | "delete", verb: string, doing: str
     Command.provide(SbxClient.layer),
   );
 
-const servicesCommand = Command.make("services").pipe(
+const servicesCommand = Command.make("services", { sandbox: sandboxArgument }, printServices).pipe(
   Command.withDescription("What services made for a sandbox, such as its database branch"),
   Command.withSubcommands([
     servicesListCommand,
     serviceActionCommand("reset", "Reset", "Resetting"),
     serviceActionCommand("delete", "Delete", "Deleting"),
   ]),
+  Command.provide(SbxClient.layer),
 );
 
 export const sandboxCommand = Command.make("sandbox").pipe(

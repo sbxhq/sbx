@@ -414,7 +414,7 @@ export const recipePromptOf = (
     "",
     "sbx keeps the recipe you saved, so leave `.sbx/` uncommitted: whether the files also go into the repository is the person's choice.",
     "",
-    `The recipe runs in sbx's VM, not on this machine, so don't try to run it here. Building the repository's template in sbx shows whether it builds, and a sandbox whether the app comes up: once a person has built it, \`sbx recipe template ${fullName} --log\` shows whether it built and what the build printed. The recipe works once a sandbox's app is up, with its health checks passing. A template that built, services that are ready and preview addresses don't show that: sbx gives a sandbox its addresses before its app starts.`,
+    `The recipe runs in sbx's VM, not on this machine, so don't try to run it here. \`sbx recipe build ${fullName} --wait\` builds the repository's template in sbx and returns once it is built, or fails with the error and the end of what the build printed; \`sbx recipe template ${fullName} --log\` shows more of it. A sandbox shows whether the app comes up. The recipe works once a sandbox's app is up, with its health checks passing. A template that built, services that are ready and preview addresses don't show that: sbx gives a sandbox its addresses before its app starts.`,
     "",
     `When you start a sandbox, use \`sbx sandbox create ${fullName} --wait\`. It returns when the app is up, or fails with the error and what to do about it, also when a start is stuck. Follow what it says:`,
     "",

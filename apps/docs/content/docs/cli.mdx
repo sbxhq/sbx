@@ -47,7 +47,7 @@ Press Tab to complete commands, flags, repositories and sandboxes. The installer
 | `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                                                                                     |
 | `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                                                                                              |
 | `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                                                                                               |
-| `sbx sandbox services list <sandbox>`          | Lists its service resources. `reset` and `delete` too.                                                                                                   |
+| `sbx sandbox services <sandbox>`               | Lists its service resources. `reset` and `delete` too.                                                                                                   |
 
 ## Getting in
 
@@ -61,17 +61,17 @@ Press Tab to complete commands, flags, repositories and sandboxes. The installer
 
 ## Repositories and recipes
 
-| Command                              | Does                                                            |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `sbx repository list`                | Lists the team's repositories.                                  |
-| `sbx repository add <repository>`    | Adds one from GitHub.                                           |
-| `sbx repository set <repository>`    | Changes its provider, preview access or pull request sandboxes. |
-| `sbx repository remove <repository>` | Removes it and its sandboxes.                                   |
-| `sbx recipe prompt <repository>`     | Prints a prompt for your agent to write the recipe.             |
-| `sbx recipe check`                   | Checks `.sbx/` in the current folder.                           |
-| `sbx recipe save <repository>`       | Saves `.sbx/` as the recipe.                                    |
-| `sbx recipe template <repository>`   | Shows the template's build. `--log` prints its log.             |
-| `sbx recipe build <repository>`      | Builds the template. `--refresh` only catches it up.            |
+| Command                              | Does                                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `sbx repository list`                | Lists the team's repositories.                                              |
+| `sbx repository add <repository>`    | Adds one from GitHub.                                                       |
+| `sbx repository set <repository>`    | Changes its provider, preview access or pull request sandboxes.             |
+| `sbx repository remove <repository>` | Removes it and its sandboxes.                                               |
+| `sbx recipe prompt <repository>`     | Prints a prompt for your agent to write the recipe.                         |
+| `sbx recipe check`                   | Checks `.sbx/` in the current folder.                                       |
+| `sbx recipe save <repository>`       | Saves `.sbx/` as the recipe.                                                |
+| `sbx recipe template <repository>`   | Shows the template's build. `--log` prints its log.                         |
+| `sbx recipe build <repository>`      | Builds the template. `--wait` waits for it, `--refresh` only catches it up. |
 
 ## Variables
 

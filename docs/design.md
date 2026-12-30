@@ -1266,7 +1266,7 @@ connector, and building and running it with template generation:
   every sandbox. A step is one line for providers that build from a Dockerfile, and a template
   build has no env to pass it in (a Dockerfile's `ENV` stays in the image, expands `$` and can't
   hold a line break), so `prepare` travels in the step in base64, which no shell reads as syntax
-  (`loginShellCommand`). Keeping it apart from the Dockerfile's steps lets a template be refreshed
+  (`loginShellCommand`); the build's log names the step `prepare` (`withPrepareNamed`). Keeping it apart from the Dockerfile's steps lets a template be refreshed
   later by running only `prepare` again on a newer commit.
 - **Issues** name their file and line; the web editor checks as you type with the same
   function the server runs on save.
@@ -1484,7 +1484,8 @@ below). It says the recipe works only once a sandbox's app is up with its health
    sbx recipe save acme/web ── checkRecipe, then PUT /api/repositories/:id/recipe
    sbx service list ── GET /api/services, /api/services/accounts: servicesGuideOf, the
       prompt's own Services section, as the organization has them now
- once a person built the template:
+   sbx recipe build acme/web --wait ── POST /:id/template, then GET until it ends: built, or the
+      error and the end of the log, exit 1
    sbx recipe template acme/web --log ── GET /:id/template, /:id/template/log: built or failed,
       and the end of what the build printed
 ```
@@ -1514,7 +1515,7 @@ below). It says the recipe works only once a sandbox's app is up with its health
   guide in parts can miss it further down.
 - The agent can't run the recipe where it is, on the person's machine rather than in an sbx VM. It
   says what it assumed, and the template's build is what proves the recipe, as for one written by
-  hand; `sbx recipe template --log` lets it read that build's outcome and log afterwards.
+  hand; `sbx recipe build --wait` starts it and ends with its outcome.
 - `recipeGuideOf` is meant for sbx's own drafting too: a server-side agent that reads the
   repository through GitHub and proposes a recipe in the editor, from the same rules.
 

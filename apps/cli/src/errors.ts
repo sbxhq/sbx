@@ -315,7 +315,7 @@ export class NoSuchServiceResource extends Schema.TaggedError<NoSuchServiceResou
   { serviceName: Schema.String },
 ) {
   override get [CliError.userMessage]() {
-    return `The sandbox has no service named ${this.serviceName}. sbx sandbox services list <sandbox> shows them.`;
+    return `The sandbox has no service named ${this.serviceName}. sbx sandbox services <sandbox> shows them.`;
   }
 }
 
@@ -347,6 +347,20 @@ export class SandboxNotReady extends Schema.TaggedError<SandboxNotReady>()("Sand
     const lines = [this.outcome];
     if (this.problem !== null) lines.push("", this.problem.trimEnd());
     lines.push("", "What to do:", ...this.nextSteps.map((nextStep) => `- ${nextStep}`));
+    return lines.join("\n  ");
+  }
+}
+
+/** A template's build that `--wait` watched failed, or built from a recipe that changed since. */
+export class TemplateNotBuilt extends Schema.TaggedError<TemplateNotBuilt>()("TemplateNotBuilt", {
+  outcome: Schema.String,
+  logEnd: Schema.String,
+  nextStep: Schema.String,
+}) {
+  override get [CliError.userMessage]() {
+    const lines = [this.outcome];
+    if (this.logEnd !== "") lines.push("", ...this.logEnd.split("\n"));
+    lines.push("", this.nextStep);
     return lines.join("\n  ");
   }
 }
