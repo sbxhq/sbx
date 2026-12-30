@@ -9,6 +9,8 @@ import {
   INCOMPLETE_SCRIPT_EXIT_CODE,
   REDACTED_MARKER,
   redactOutput,
+  runWithOutputInFile,
+  shellQuote,
 } from "@sbx/server/connection/provider/shell";
 import * as Duration from "effect/Duration";
 import * as Redacted from "effect/Redacted";
@@ -100,6 +102,49 @@ describe("a command's script in a file", () => {
     } finally {
       for (const leftOver of [stray, recent, path]) FileSystem.rmSync(leftOver, { force: true });
     }
+  });
+});
+
+describe("a command with its output in a file", () => {
+  const OUTPUT_COMMAND = 'read -r line; echo "$line"; sleep 1.5; echo last; sleep 8 & exit 23';
+
+  it.each([false, true])(
+    "keeps its stdin and exit code, and never waits for what it left running (live: %s)",
+    (live) => {
+      const runner = runWithOutputInFile({
+        run: `bash -c ${shellQuote(OUTPUT_COMMAND)}`,
+        tailBytes: 1000,
+        live,
+      });
+      const command = ChildProcess.spawnSync("bash", ["-c", runner], {
+        encoding: "utf8",
+        input: "from stdin\n",
+        timeout: 6000,
+      });
+      expect(command.status).toBe(23);
+      expect(command.stdout).toBe("from stdin\nlast\n");
+    },
+  );
+
+  it("prints as the command does when live, and only the end of a burst", () => {
+    const runner = runWithOutputInFile({
+      run: `bash -c 'seq 1 5000; sleep 2.5; date +%s%N'`,
+      tailBytes: 10,
+      live: true,
+    });
+    const command = ChildProcess.spawnSync(
+      "bash",
+      [
+        "-c",
+        `bash -c ${shellQuote(runner)} | while read -r line; do echo "$line $(date +%s)"; done`,
+      ],
+      { encoding: "utf8", timeout: 10_000 },
+    );
+    const printed = command.stdout.trim().split("\n");
+    expect(printed.length).toBeLessThan(5);
+    const [, firstAt] = (printed[0] ?? "").split(" ");
+    const [, lastAt] = (printed.at(-1) ?? "").split(" ");
+    expect(Number(lastAt) - Number(firstAt)).toBeGreaterThanOrEqual(1);
   });
 });
 

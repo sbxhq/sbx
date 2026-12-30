@@ -502,6 +502,7 @@ export const BoxdClient = (configuration: {
     machineId: string,
     script: string,
     timeout: Duration.Duration,
+    onOutput?: (outputTail: string) => void,
   ) {
     const { path, command } = commandFile(script, timeout);
     const removeScript = cleanupCommand(Boxd.deletePath({ vmId: machineId, path }));
@@ -526,6 +527,7 @@ export const BoxdClient = (configuration: {
         outputTail = Buffer.concat([outputTail, Buffer.from(execChunk.data, "base64")]).subarray(
           -OUTPUT_TAIL_BYTES,
         );
+        onOutput?.(outputTailOf(outputTail.toString("utf8")));
       }
       // proto3 leaves a zero out, so an exit code of 0 never arrives as one.
       if (execChunk.exitCode !== undefined) exitCode = execChunk.exitCode;
@@ -791,11 +793,12 @@ export const BoxdClient = (configuration: {
       yield* untilRunning("buildImage", machineId);
       const stepFailure = yield* replayImageSteps(
         steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runScript(
             machineId,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         log,
       );

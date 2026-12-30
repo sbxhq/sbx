@@ -61,6 +61,8 @@ class SandboxDidNotStart extends Schema.TaggedError<SandboxDidNotStart>()("Sandb
 /** How often `exec` looks whether a command has ended. */
 const COMMAND_POLL = Duration.seconds(1);
 
+const tailCommandOf = (outputPath: string) => `tail -c ${OUTPUT_TAIL_CHARACTERS * 4} ${outputPath}`;
+
 /** The operator adds sbx's endpoint in Daytona's dashboard and pastes its secret into sbx. */
 export const DAYTONA_WEBHOOK_SETUP = WebhookSetups.Manual;
 
@@ -362,7 +364,12 @@ export const DaytonaClient = (configuration: {
    * the command's own exit code.
    */
   const runCommand = Effect.fnUntraced(
-    function* (_externalId: string, script: string, timeout: Duration.Duration) {
+    function* (
+      _externalId: string,
+      script: string,
+      timeout: Duration.Duration,
+      onOutput?: (outputTail: string) => void,
+    ) {
       const { path, command } = commandFile(script, timeout);
       yield* DaytonaFileSystem.uploadFile({ path, body: script }).pipe(
         Effect.onError(() => cleanupCommand(DaytonaFileSystem.deleteFile({ path }))),
@@ -370,15 +377,42 @@ export const DaytonaClient = (configuration: {
       yield* DaytonaProcess.createSession({ sessionId: SESSION_ID }).pipe(
         Effect.catchTag("Conflict", () => Effect.void),
       );
+      const outputPath = `/tmp/sbx-output-${Crypto.randomUUID()}`;
+      let run = `${command} 2>&1 | tail -c ${OUTPUT_TAIL_CHARACTERS * 4}; exit "\${PIPESTATUS[0]}"`;
+      if (onOutput !== undefined) {
+        run = [
+          `${command} >${outputPath} 2>&1`,
+          "status=$?",
+          tailCommandOf(outputPath),
+          `rm -f ${outputPath}`,
+          'exit "$status"',
+        ].join("\n");
+      }
+      // A second command reads the output so far, since Daytona answers only a command's whole log.
+      const readOutputSoFar = Effect.suspend(() => {
+        if (onOutput === undefined) return Effect.void;
+        return DaytonaProcess.executeCommand({ command: tailCommandOf(outputPath) }).pipe(
+          Effect.tap((tailRead) =>
+            Effect.sync(() => {
+              if (tailRead.exitCode === 0) onOutput(outputTailOf(tailRead.result));
+            }),
+          ),
+          Effect.ignore,
+        );
+      });
       const { cmdId } = yield* DaytonaProcess.sessionExecuteCommand({
         sessionId: SESSION_ID,
-        command: `bash -c ${shellQuote(`${command} 2>&1 | tail -c ${OUTPUT_TAIL_CHARACTERS * 4}; exit "\${PIPESTATUS[0]}"`)}`,
+        command: `bash -c ${shellQuote(run)}`,
         runAsync: true,
       }).pipe(Effect.onError(() => cleanupCommand(DaytonaFileSystem.deleteFile({ path }))));
       const { exitCode = -1 } = yield* DaytonaProcess.getSessionCommand({
         sessionId: SESSION_ID,
         commandId: cmdId,
       }).pipe(
+        Effect.tap((commandStatus) => {
+          if (commandStatus.exitCode !== undefined) return Effect.void;
+          return readOutputSoFar;
+        }),
         Effect.repeat({
           schedule: Schedule.spaced(COMMAND_POLL),
           // oxlint-disable-next-line sbx/no-provider-state-polling -- a command's exit, not the VM's state
@@ -394,26 +428,39 @@ export const DaytonaClient = (configuration: {
     (toolboxCall, externalId) => inSandbox(externalId)(toolboxCall),
   );
 
-  /** Waits for a snapshot's build to end, logging its states; one that failed is removed. */
+  /**
+   * Waits for a snapshot's build to end, logging its states and what it prints; one that failed is
+   * removed.
+   */
   const snapshotOutcome = Effect.fnUntraced(function* (
     snapshotName: string,
     log: (text: string) => Effect.Effect<void>,
   ) {
     let loggedState = "";
+    let loggedCharacters = 0;
+    /** Whole lines only while it builds: a secret cut in two would pass the log's redaction. */
+    const logBuildOutput = Effect.fnUntraced(function* (snapshotId: string, isOver: boolean) {
+      const buildLog = Option.getOrElse(yield* snapshotBuildLog(snapshotId), () => "");
+      let end = buildLog.length;
+      if (!isOver) end = buildLog.lastIndexOf("\n") + 1;
+      if (end <= loggedCharacters) return;
+      const newOutput = buildLog.slice(loggedCharacters, end);
+      loggedCharacters = end;
+      yield* log(newOutput);
+    });
     const snapshot = yield* DaytonaSnapshots.getSnapshot({ id: snapshotName }).pipe(
       Effect.tap((building) => {
         if (building.state === loggedState) return Effect.void;
         loggedState = building.state;
         return log(`${building.state}\n`);
       }),
+      Effect.tap((building) => logBuildOutput(building.id, isBuildOver(building.state))),
       Effect.repeat({
         schedule: Schedule.spaced(BUILD_POLL),
         // oxlint-disable-next-line sbx/no-provider-state-polling -- a snapshot's build, not a VM
         until: (building) => isBuildOver(building.state),
       }),
     );
-    const buildLog = yield* snapshotBuildLog(snapshot.id);
-    if (Option.isSome(buildLog) && buildLog.value !== "") yield* log(buildLog.value);
     if (snapshot.state === "active") {
       return ImageBuild.cases.Built.make({ reference: snapshotName });
     }
@@ -450,11 +497,12 @@ export const DaytonaClient = (configuration: {
       yield* untilStarted(buildSandbox.id);
       const stepFailure = yield* replayImageSteps(
         input.steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runCommand(
             buildSandbox.id,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         input.log,
       );

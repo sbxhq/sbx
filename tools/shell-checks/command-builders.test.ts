@@ -15,6 +15,7 @@ import {
   commandFile,
   commandScript,
   loginShellCommand,
+  runWithOutputInFile,
 } from "@sbx/server/connection/provider/shell";
 import {
   checkoutBranchCommandOf,
@@ -133,6 +134,11 @@ const execScript = commandScript({
 const execArguments = commandArguments(execScript, Duration.minutes(1));
 
 const BUILT_SCRIPTS: ReadonlyArray<BuiltScript> = [
+  ...[false, true].map((live) => ({
+    name: "output-in-file",
+    dialect: "bash" as const,
+    script: runWithOutputInFile({ run: '"$@"', tailBytes: 100, live }),
+  })),
   ...runCommandsOf(BASE_IMAGE.steps).map((script) => ({
     name: "base-image-step",
     dialect: "sh" as const,

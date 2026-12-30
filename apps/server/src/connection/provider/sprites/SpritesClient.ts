@@ -159,6 +159,9 @@ const isSpritesPortClosed = isPortClosedBy([
 /** How long one poll of a command waits in the sprite: under the 30 seconds Sprites gives an exec. */
 const POLL_SECONDS = 20;
 
+/** How long one poll of a build's step waits: its output so far is only read between polls. */
+const LIVE_POLL_SECONDS = 3;
+
 /** How long after a failed poll the next one is sent. */
 const POLL_RETRY_INTERVAL = Duration.seconds(2);
 
@@ -214,7 +217,7 @@ const EXITED = "exit ";
 const LOST = "lost";
 
 /**
- * Waits up to `$2` seconds for the command in `$1` to end, then says `running`, or `exit <code>` and
+ * Waits up to `$2` seconds for the command in `$1` to end, then says `running` or `exit <code>`, and
  * the end of its output in base64: the answer's frames can split a character, and their stream ids
  * stay in the text, so only ASCII comes back whole. The end is cut in bytes, enough for
  * `OUTPUT_TAIL_CHARACTERS` characters of any width. It leaves the directory, so a poll sent again
@@ -224,8 +227,7 @@ const POLL_COMMAND = [
   "exec 2>/dev/null",
   `if [ ! -d "$1" ]; then echo ${LOST}; exit 0; fi`,
   'for _ in $(seq "$2"); do [ -e "$1/exit" ] && break; sleep 1; done',
-  `if [ ! -e "$1/exit" ]; then echo ${RUNNING}; exit 0; fi`,
-  `echo "${EXITED}$(cat "$1/exit")"`,
+  `if [ -e "$1/exit" ]; then echo "${EXITED}$(cat "$1/exit")"; else echo ${RUNNING}; fi`,
   `tail -c ${OUTPUT_TAIL_CHARACTERS * 4} "$1/output" | base64 -w 0`,
 ].join("\n");
 
@@ -365,12 +367,13 @@ const templateOf = Effect.fnUntraced(function* (operation: string, reference: st
 /**
  * Runs a script in the sprite and waits for it to end. Sprites stop an exec after 30 seconds, so
  * one exec starts the command in the background with the script on stdin, and others poll it,
- * each for up to `POLL_SECONDS`; an exec in progress also keeps the sprite awake.
+ * each for up to `POLL_SECONDS` (`LIVE_POLL_SECONDS` when `onOutput` hears the output so far); an exec in progress also keeps the sprite awake.
  */
 const runScript = Effect.fnUntraced(function* (
   spriteName: string,
   script: string,
   timeout: Duration.Duration,
+  onOutput?: (outputTail: string) => void,
 ) {
   const directory = `${EXEC_DIRECTORY_PREFIX}${Crypto.randomUUID()}`;
   const started = yield* SpritesApi.execCommand({
@@ -394,9 +397,11 @@ const runScript = Effect.fnUntraced(function* (
   // A poll that fails is sent again for the same command until its deadline: failing the call
   // instead would have a retry start a second copy while the first still runs.
   const pollDeadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(timeout);
+  let pollSeconds = POLL_SECONDS;
+  if (onOutput !== undefined) pollSeconds = LIVE_POLL_SECONDS;
   const poll = SpritesApi.execCommand({
     name: spriteName,
-    cmd: ["bash", "-c", POLL_COMMAND, "sbx-poll", directory, String(POLL_SECONDS)],
+    cmd: ["bash", "-c", POLL_COMMAND, "sbx-poll", directory, String(pollSeconds)],
   }).pipe(
     Effect.retry({
       schedule: Schedule.spaced(POLL_RETRY_INTERVAL),
@@ -414,7 +419,11 @@ const runScript = Effect.fnUntraced(function* (
   while (Option.isNone(commandResult)) {
     const polled = yield* poll;
     const [status = "", ...output] = outputOf(polled).split("\n");
-    if (status === RUNNING) continue;
+    const outputTail = outputTailOf(Buffer.from(output.join(""), "base64").toString("utf8"));
+    if (status === RUNNING) {
+      onOutput?.(outputTail);
+      continue;
+    }
     const exitCode = Number.parseInt(status.slice(EXITED.length), 10);
     if (!status.startsWith(EXITED) || Number.isNaN(exitCode)) {
       return yield* providerFailure(
@@ -426,7 +435,7 @@ const runScript = Effect.fnUntraced(function* (
     }
     commandResult = Option.some({
       exitCode,
-      outputTail: outputTailOf(Buffer.from(output.join(""), "base64").toString("utf8")),
+      outputTail,
     });
   }
   yield* removeDirectory;
@@ -855,11 +864,12 @@ export const SpritesClient = (configuration: {
       yield* log(`Sprite ${buildSpriteName}\n`);
       const stepFailure = yield* replayImageSteps(
         steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runScript(
             buildSpriteName,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         log,
       );
