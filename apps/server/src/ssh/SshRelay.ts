@@ -5,6 +5,7 @@ import {
   type SandboxId,
   type SandboxState,
   SandboxStates,
+  startWordsOf,
   WEBSOCAT_PORT,
 } from "@sbx/contract";
 import * as Context from "effect/Context";
@@ -17,10 +18,13 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Socket from "effect/socket/Socket";
 
 import { Auth } from "../auth/Auth.ts";
 import { Connection } from "../connection/Connection.ts";
+import type { StoredSandbox } from "../database/schema.ts";
 import {
   acceptWebSocket,
   connectWebSocket,
@@ -37,6 +41,16 @@ const WEBSOCKET_OPEN_TIMEOUT = Duration.seconds(15);
 
 /** How often an open connection checks again that its person may still get in, and its VM. */
 const CHECK_INTERVAL = Duration.seconds(30);
+
+/**
+ * A check that fails (the database dropped its connection) says nothing about the person, so the
+ * connection stays; one that keeps failing closes it after these, as access may have been taken away.
+ */
+const CHECK_RETRIES = 3;
+
+class CheckFailed extends Schema.TaggedError<CheckFailed>()("CheckFailed", {
+  cause: Schema.Defect(),
+}) {}
 
 /** An open connection's use is written once per interval, after it. */
 const USE_INTERVAL = Duration.minutes(1);
@@ -56,6 +70,25 @@ const WAITING_FOR: { readonly [State in SandboxState]?: string } = {
   [SandboxStates.Restarting]: "The sandbox is restarting",
   [SandboxStates.Updating]: "The sandbox is updating",
   [SandboxStates.Pausing]: "The sandbox is pausing; sbx wakes it once it has",
+};
+
+/** What a connection waits for, with where the start is: SSH opens once its workspace is ready. */
+const waitingMessageOf = ({
+  state,
+  operationId,
+  startStep,
+  startStepAt,
+  startCopiedPercent,
+}: StoredSandbox) => {
+  const waitingFor = WAITING_FOR[state] ?? "The sandbox isn't running yet";
+  // Outside an operation, the step is where an earlier start got.
+  if (operationId === null || startStep === null || startStepAt === null) return waitingFor;
+  const startWords = startWordsOf({
+    step: startStep,
+    since: startStepAt,
+    copiedPercent: startCopiedPercent,
+  });
+  return `${waitingFor}: ${startWords}`;
 };
 
 /** The sandbox a connection reaches, on the VM it reached: a restart may replace that VM. */
@@ -172,11 +205,26 @@ export class SshRelay extends Context.Service<SshRelay>()("@sbx/server/ssh/SshRe
           if (frameCount <= KEEPALIVE_FRAMES) return Effect.void;
           return sandboxStore.markActive(sandboxId);
         }),
+        Effect.catchDefect((defect) =>
+          Effect.logWarning("An SSH connection's use wasn't recorded", { sandboxId, defect }),
+        ),
         Effect.delay(USE_INTERVAL),
         Effect.forever,
       );
-      const refusal = closeEventOf(httpServerRequest, relayedSandbox).pipe(
+      const check = closeEventOf(httpServerRequest, relayedSandbox).pipe(
+        Effect.catchDefect((cause) => Effect.fail(new CheckFailed({ cause }))),
+        Effect.tapError(({ cause }) =>
+          Effect.logWarning("An SSH connection's access wasn't checked", { sandboxId, cause }),
+        ),
+      );
+      const refusal = check.pipe(
         Effect.delay(CHECK_INTERVAL),
+        Effect.retry(Schedule.recurs(CHECK_RETRIES)),
+        Effect.catchTag("CheckFailed", () =>
+          Effect.succeed(
+            new Socket.CloseEvent(1011, "sbx couldn't check your access; connect again."),
+          ),
+        ),
         Effect.repeat({ until: (closeEvent) => closeEvent !== null }),
       );
       // The provider's close isn't passed on: the laptop hears why from sbx instead, below.
@@ -193,7 +241,7 @@ export class SshRelay extends Context.Service<SshRelay>()("@sbx/server/ssh/SshRe
       ]);
       // A pause ends the provider's WebSocket first, and the laptop's stays open until it is closed:
       // `sbx ssh` prints the reason. A laptop that closed its own takes no notice.
-      let closeEvent = refused ?? (yield* closeEventOf(httpServerRequest, relayedSandbox));
+      let closeEvent = refused ?? (yield* check.pipe(Effect.orElseSucceed(() => null)));
       closeEvent ??= new Socket.CloseEvent(1011, "SSH in the sandbox closed the connection.");
       yield* clientWriter.write(closeEvent).pipe(Effect.ignore);
       return HttpServerResponse.empty();
@@ -228,6 +276,7 @@ export class SshRelay extends Context.Service<SshRelay>()("@sbx/server/ssh/SshRe
           organizationId,
           sandboxId,
           state,
+          stateDetail: storedSandbox.value.stateDetail,
           revision: storedSandbox.value.revision,
           goal: "running",
           actor: Actor.Person({ userId: userId.value }),
@@ -235,10 +284,10 @@ export class SshRelay extends Context.Service<SshRelay>()("@sbx/server/ssh/SshRe
       );
       if (Result.isFailure(readiness)) return answer(402, readiness.failure.message);
       if (readiness.success.status === "failed") {
-        return answer(409, "The sandbox failed; restart it to get in");
+        return answer(409, `${readiness.success.message}\n\nRestart the sandbox to get in.`);
       }
       if (readiness.success.status !== "ready" || externalId === null) {
-        return answer(503, WAITING_FOR[state] ?? "The sandbox isn't running yet");
+        return answer(503, waitingMessageOf(storedSandbox.value));
       }
       if (!isWebSocketUpgrade(httpServerRequest)) return HttpServerResponse.empty({ status: 204 });
       return yield* relay(httpServerRequest, {

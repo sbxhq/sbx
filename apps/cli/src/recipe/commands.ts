@@ -144,7 +144,7 @@ const templateStateOf = (templateDetails: TemplateDetails) => {
   return "built";
 };
 
-const templateLinesOf = (templateDetails: TemplateDetails, repositoryPage: URL) => {
+const templateLinesOf = (templateDetails: TemplateDetails, fullName: string) => {
   const templateLines: Array<string> = [];
   if (templateDetails.builtAt !== null) {
     const commit = templateDetails.builtCommit?.slice(0, 7) ?? "an unknown commit";
@@ -152,12 +152,12 @@ const templateLinesOf = (templateDetails: TemplateDetails, repositoryPage: URL) 
   }
   if (!templateDetails.upToDate) {
     templateLines.push(
-      `The recipe changed since. Build the template again from the repository's page: ${repositoryPage.href}`,
+      `The recipe changed since. Build it again with: sbx recipe build ${fullName}`,
     );
   }
   if (templateDetails.behind) {
     templateLines.push(
-      "The default branch has moved on since. Run sbx recipe build --refresh to catch it up.",
+      `The default branch has moved on since. Catch it up with: sbx recipe build ${fullName} --refresh`,
     );
   }
   return templateLines;
@@ -180,7 +180,6 @@ const templateCommand = Command.make(
     );
     const repositoryDetails = yield* repositoryNamed(repository, repositories);
     const fullName = fullNameOf(repositoryDetails);
-    const repositoryPage = repositoryPageOf(repositoryDetails, yield* sbx.organizationUrl);
     const params = { repositoryId: repositoryDetails.id };
     const templateDetails = yield* sbx.call(sbx.client.repository.template({ params }));
     if (templateDetails === null) {
@@ -195,7 +194,7 @@ const templateCommand = Command.make(
     yield* Console.log(
       [
         `The template of ${fullName} on ${providerName}: ${templateStateOf(templateDetails)}`,
-        ...templateLinesOf(templateDetails, repositoryPage),
+        ...templateLinesOf(templateDetails, fullName),
       ].join("\n"),
     );
     if (!log) return;

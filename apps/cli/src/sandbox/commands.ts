@@ -13,7 +13,7 @@ import {
   patienceMinutesOf,
   problemOf,
   recipeServiceGapsOf,
-  startDetailOf,
+  startWordsOf,
 } from "@sbx/contract";
 import { Argument, Command, Flag } from "effect/cli";
 import * as Clock from "effect/Clock";
@@ -127,9 +127,7 @@ const statusLineOf = (sandboxDetails: SandboxDetails) =>
 const startLineOf = ({ sshHost, status, startProgress }: SandboxDetails) => {
   const statusLine = `${sshHost}: ${status}`;
   if (startProgress === null || failedStepOf({ status, startProgress }) !== null) return statusLine;
-  const startDetail = startDetailOf(startProgress);
-  if (startDetail === null) return `${statusLine}, ${startProgress.step}`;
-  return `${statusLine}, ${startProgress.step} (${startDetail.toLowerCase()})`;
+  return `${statusLine}, ${startWordsOf(startProgress)}`;
 };
 
 /**
@@ -353,6 +351,20 @@ const idleTimeoutCommand = Command.make(
   Command.provide(SbxClient.layer),
 );
 
+/** What a sandbox is doing now, which its history gets a row for only once it is done. */
+const currentRowsOf = ({ status, startProgress }: SandboxDetails) => {
+  if (Schema.is(SettledStatus)(status)) return [];
+  if (startProgress === null) return [["now", status, "", ""]];
+  return [
+    [
+      "now",
+      status,
+      "",
+      `${startWordsOf(startProgress)}, since ${startProgress.since.toLocaleTimeString()}`,
+    ],
+  ];
+};
+
 const historyCommand = Command.make(
   "history",
   { sandbox: sandboxArgument },
@@ -371,6 +383,7 @@ const historyCommand = Command.make(
           entry.toState ?? "",
           entry.detail ?? "",
         ]),
+        ...currentRowsOf(sandboxDetails),
       ]),
     );
   }),

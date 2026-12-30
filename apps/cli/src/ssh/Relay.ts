@@ -30,8 +30,12 @@ const RelayAnswer = Schema.Struct({ message: Schema.String });
 /** Asked again this often while the sandbox wakes. */
 const RETRY_INTERVAL = Duration.seconds(3);
 
-/** How long it waits for a sandbox when `ssh`'s own `ConnectTimeout` doesn't stop it first. */
 const MAX_WAIT = Duration.minutes(5);
+
+/** As `ssh`'s ProxyCommand: before its `ConnectTimeout` (`SshConfig.ts`), which wouldn't say why. */
+const MAX_PROXY_WAIT = Duration.seconds(110);
+
+const BROKE_OFF = "The connection to sbx broke off. Connect again.";
 
 const OPEN_TIMEOUT = Duration.seconds(20);
 
@@ -105,6 +109,7 @@ export class Relay extends Context.Service<Relay>()("@sbx/cli/ssh/Relay", {
      */
     const whileWaking = Effect.fnUntraced(function* <A, R>(
       attempt: Effect.Effect<A, Effect.Error<ReturnType<typeof checkReady>>, R>,
+      maxWait: Duration.Duration,
     ) {
       const onTerminal = process.stderr.isTTY;
       const startedAt = yield* Clock.currentTimeMillis;
@@ -137,12 +142,12 @@ export class Relay extends Context.Service<Relay>()("@sbx/cli/ssh/Relay", {
         Effect.tapErrorTag("NotYet", ({ message }) => show(message)),
         Effect.retry({
           while: Schema.is(NotYet),
-          schedule: Schedule.max([Schedule.spaced(RETRY_INTERVAL), Schedule.during(MAX_WAIT)]),
+          schedule: Schedule.max([Schedule.spaced(RETRY_INTERVAL), Schedule.during(maxWait)]),
         }),
         Effect.catchTag("NotYet", ({ message }) =>
           Effect.fail(
             new SandboxUnreachable({
-              reason: `${message} after ${Duration.format(MAX_WAIT)}. Run sbx sandbox list to see its state.`,
+              reason: `No SSH after ${Duration.format(maxWait)}. ${message}. sbx sandbox history shows where it is.`,
             }),
           ),
         ),
@@ -162,7 +167,7 @@ export class Relay extends Context.Service<Relay>()("@sbx/cli/ssh/Relay", {
 
     /** Wakes the sandbox and waits until SSH would get in: before an app that connects on its own. */
     const waitUntilReachable = (sandboxId: SandboxId) =>
-      whileWaking(checkReady(relayUrlOf(sandboxId)));
+      whileWaking(checkReady(relayUrlOf(sandboxId)), MAX_WAIT);
 
     /** `ssh`'s ProxyCommand: carries stdin and stdout to sshd in the sandbox. */
     const carryStdio = Effect.fn("Relay.carryStdio")(function* (sandboxId: SandboxId) {
@@ -183,23 +188,29 @@ export class Relay extends Context.Service<Relay>()("@sbx/cli/ssh/Relay", {
           );
           return { reader: socketReader, writer: yield* socket.writer };
         }),
+        MAX_PROXY_WAIT,
       );
       const sendInput = stdio.stdin.pipe(
         Stream.runForEach((chunk) => writer.write(chunk)),
         Effect.andThen(writer.write(new Socket.CloseEvent(1000))),
-        Effect.mapError(() => new ConnectionClosed({ reason: "The connection to sbx broke off" })),
+        Effect.mapError(() => new ConnectionClosed({ reason: BROKE_OFF })),
       );
       const receiveOutput = Stream.fromEffectRepeat(reader.pull).pipe(
         Stream.flattenArray,
         Stream.map(bytesOf),
         Stream.run(stdio.stdout({ endOnDone: false })),
         Effect.catch((error) => {
-          if (Socket.isSocketError(error) && error.reason instanceof Socket.SocketCloseError) {
-            if (error.reason.code === 1000) return Effect.void;
-            const reason = error.reason.closeReason ?? "sbx closed the connection";
-            return Effect.fail(new ConnectionClosed({ reason }));
+          let reason = BROKE_OFF;
+          // Whatever the code: `ssh` ends its side first, and only prints "Broken pipe" for ours.
+          if (
+            Socket.isSocketError(error) &&
+            error.reason instanceof Socket.SocketCloseError &&
+            error.reason.closeReason !== undefined &&
+            error.reason.closeReason !== ""
+          ) {
+            reason = error.reason.closeReason;
           }
-          return Effect.fail(new ConnectionClosed({ reason: "The connection to sbx broke off" }));
+          return Effect.fail(new ConnectionClosed({ reason }));
         }),
       );
       yield* Effect.raceFirst(sendInput, receiveOutput);
