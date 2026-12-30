@@ -273,6 +273,9 @@ top-level page, and a new page under `$slug`, needs its name in the contract's `
 (`tools/api-checks/reserved-slugs.test.ts`). The design is in `docs/design.md`, "An organization in
 every URL".
 
+Before building or changing a screen, read `docs/design.md`, "How a screen is built": which part to
+use, where a thing opens, and how it behaves.
+
 ## UI text casing
 
 Rules live in `ui-casing.json`. Sentence case for all UI text: buttons, titles, headings, tabs,
