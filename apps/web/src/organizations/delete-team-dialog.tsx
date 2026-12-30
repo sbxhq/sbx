@@ -15,7 +15,7 @@ import { useForm } from "@tanstack/react-form";
 import { toast } from "sonner";
 
 import { errorMessage } from "../account/auth-client.ts";
-import { CopyText } from "../shared/copy-text.tsx";
+import { CopyChip } from "../shared/copy-chip.tsx";
 import { FieldInput } from "../shared/field-input.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
@@ -57,7 +57,13 @@ export function DeleteTeamDialog(props: {
     },
   });
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) form.reset();
+        props.onOpenChange(open);
+      }}
+    >
       <DialogContent>
         <form noValidate className="grid gap-4" onSubmit={submitForm(form, { leavesPage: true })}>
           <DialogHeader>
@@ -71,8 +77,10 @@ export function DeleteTeamDialog(props: {
           <FieldGroup>
             <Field>
               <FieldTitle>
-                <span>
-                  Type <CopyText value={props.name} /> to confirm
+                <span className="flex flex-wrap items-center gap-1">
+                  Type
+                  <CopyChip value={props.name} />
+                  to confirm
                 </span>
               </FieldTitle>
               <form.Field name="confirmation">
@@ -89,9 +97,13 @@ export function DeleteTeamDialog(props: {
           </FieldGroup>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" variant="destructive">
-              <BusyLabel>Delete team</BusyLabel>
-            </Button>
+            <form.Subscribe selector={(state) => state.values.confirmation.trim() === props.name}>
+              {(confirmed) => (
+                <Button type="submit" variant="destructive" disabled={!confirmed}>
+                  <BusyLabel>Delete team</BusyLabel>
+                </Button>
+              )}
+            </form.Subscribe>
           </DialogFooter>
         </form>
       </DialogContent>
