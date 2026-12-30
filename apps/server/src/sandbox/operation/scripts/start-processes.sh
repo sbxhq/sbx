@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the recipe's processes under process-compose with the config in SBX_PROCESS_COMPOSE_CONFIG,
 # then fails, saying why and with their last lines, when one ended within SBX_START_GRACE_SECONDS.
+# Once they started, ~/.sbx/started holds SBX_START_FINGERPRINT, for read-processes-current.sh.
 set -euo pipefail
-: "${SBX_PROCESS_COMPOSE_CONFIG:?}" "${SBX_START_GRACE_SECONDS:?}" "${SBX_PROBE_PROCESS:?}" "${SBX_GUARD_TOKEN:?}"
+: "${SBX_PROCESS_COMPOSE_CONFIG:?}" "${SBX_START_GRACE_SECONDS:?}" "${SBX_PROBE_PROCESS:?}" "${SBX_GUARD_TOKEN:?}" "${SBX_START_FINGERPRINT:?}"
 
 directory="$HOME/.sbx"
 config="$directory/process-compose.json"
@@ -10,6 +11,7 @@ socket="$directory/process-compose.sock"
 export PC_LOG_FILE="$directory/process-compose.log" NO_COLOR=1
 # Without its config home, every call prints a warning about it into the output.
 mkdir -p "$directory" "${XDG_CONFIG_HOME:-$HOME/.config}/process-compose"
+rm -f "$directory/started"
 # process-compose asks every request for the token in this file, its own CLI's included.
 # Written whole and moved into place, since StartSsh writes it too and process-compose reads it once.
 (umask 077 && printf '%s' "$SBX_GUARD_TOKEN" > "$directory/guard-token.$$" &&
@@ -58,7 +60,10 @@ sleep "$SBX_START_GRACE_SECONDS"
 # A process that exited, or was restarted after it did, counts as ended.
 ended=$(compose process list --output json | jq -r --arg probe "$SBX_PROBE_PROCESS" \
   '.[] | select(.name != $probe and (.status != "Running" or .restarts > 0)) | "\(.name) \(.exit_code)"')
-[ -z "$ended" ] && exit 0
+if [ -z "$ended" ]; then
+  printf '%s' "$SBX_START_FINGERPRINT" > "$directory/started"
+  exit 0
+fi
 while read -r name exit_code; do
   echo "$name ended with exit code $exit_code:"
   # A process restarted after a crash repeats its output; once, without the blank lines, says it.
