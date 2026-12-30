@@ -15,6 +15,7 @@ import { useForm } from "@tanstack/react-form";
 import { toast } from "sonner";
 
 import { errorMessage } from "../account/auth-client.ts";
+import { CopyButton } from "../shared/copy-button.tsx";
 import { FieldInput } from "../shared/field-input.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
@@ -70,7 +71,12 @@ export function DeleteTeamDialog(props: {
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="confirmation">Type {props.name} to confirm</FieldLabel>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor="confirmation" className="min-w-0 wrap-anywhere">
+                  Type {props.name} to confirm
+                </FieldLabel>
+                <CopyButton value={props.name} size="sm" />
+              </div>
               <form.Field name="confirmation">
                 {(field) => <FieldInput field={field} autoComplete="off" autoFocus />}
               </form.Field>
