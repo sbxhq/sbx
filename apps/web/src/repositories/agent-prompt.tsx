@@ -1,7 +1,7 @@
 import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
 import { type RepositoryDetails, fullNameOf } from "@sbx/contract";
 import { Tray, TrayRow, TrayRowCode } from "@sbx/ui/components/tray";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import type * as React from "react";
 
 import { CopyButton } from "../shared/copy-button.tsx";
@@ -16,7 +16,12 @@ import { useSlug } from "../organizations/use-slug.ts";
  */
 export function AgentPrompt(props: { repository: RepositoryDetails; children?: React.ReactNode }) {
   const slug = useSlug();
-  const prompt = setupPromptOf(fullNameOf(props.repository), window.location.origin);
+  const { session } = useRouteContext({ from: "/_signed-in" });
+  const prompt = setupPromptOf(
+    fullNameOf(props.repository),
+    window.location.origin,
+    session.user.email,
+  );
   return (
     <Section>
       <SectionHeader title="Prompt for your agent">
