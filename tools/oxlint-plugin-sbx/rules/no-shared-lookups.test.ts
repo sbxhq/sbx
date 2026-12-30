@@ -22,6 +22,14 @@ describe("sbx/no-shared-lookups", () => {
     ).toBe(true);
   });
 
+  it("reports Effect's Semaphore", () => {
+    const linted = lint(
+      'import * as Semaphore from "effect/Semaphore";\nexport const made = Semaphore.make;\n',
+    );
+    expect(linted.failed).toBe(true);
+    expect(linted.output).toContain("pg_advisory_xact_lock");
+  });
+
   it("allows other Effect members", () => {
     expect(lint("export const one = Effect.succeed(1);\n").failed).toBe(false);
   });

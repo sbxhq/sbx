@@ -622,7 +622,8 @@ invocation that waits on work another invocation started ("your Worker's code ha
 lookup runs on its own invocation's database connections. So a miss runs the caller's own lookup,
 misses at the same time each look up, and the last to finish stays. Effect's `Cache` and
 `Effect.cached*` would let a second invocation join the first one's lookup, so
-`sbx/no-shared-lookups` keeps them out of `apps/server`. The same holds for the isolate's build.
+`sbx/no-shared-lookups` keeps them out of `apps/server`, and Effect's `Semaphore` with them: a
+cancelled invocation never gives its permit back. The same holds for the isolate's build.
 
 `Database` and `Auth` are built once and hold no socket: each statement and transaction runs
 on a connection of the current invocation's pool (`database/InvocationDatabase.ts`), and Better
@@ -3024,9 +3025,10 @@ to the one repository).
   owns (it holds password hashes and sessions already), against putting them in the secret store,
   which would mean taking the refresh over from Better Auth. Open for review.
 - **A refresh replaces both tokens** ("that refresh token and the old user access token will no
-  longer work"), so two at once would lose the link: refreshes for one person run one at a time (a
-  semaphore per person, a row lock once there are several runners), and a token handed out is used
-  as it is, never refreshed elsewhere.
+  longer work"), so two at once would lose the link: refreshes for one person run one at a time,
+  under a Postgres advisory lock taken only for a token about to expire, and a token handed out is
+  used as it is, never refreshed elsewhere. A lock in the isolate's memory can't do this: workerd
+  cancels a request without running its finalizers, so the lock would stay taken.
 - **A link can break,** and sbx finds out when it asks for the token rather than storing it: a
   refresh token past its six months, a refused refresh, or GitHub refusing the token (the person
   revoked sbx on GitHub) is `GitHubLinkBroken`, and the web app asks them to link GitHub again.
