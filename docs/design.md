@@ -5691,6 +5691,91 @@ The URL says which organization a page shows, so two tabs show two teams, and a 
   `workspace_slugs` ran) gets a readable one at its person's next sign-in
   (`ensurePersonalOrganization`).
 
+## How a screen is built (designed 2026-12-17)
+
+The rules every screen of the web app follows, so a new one looks and behaves like the rest. The
+parts are in `packages/ui` and `apps/web/src/shared`; use one before making another. AGENTS.md
+("Web app", "Components") has the rules of the code itself, and what lint checks.
+
+### Parts
+
+- **One text size.** Content is `text-sm` (14 px); what matters more is heavier or darker, not
+  larger. Only the page's title is large. Mono is for what you would paste: a name to type, a
+  command, an id.
+- **One filled button per view:** the thing you came to do, at the end of the page's title row.
+  Every other button is quiet. Icon-only buttons are for ⋯, copy, close and other well-known icons,
+  and always have a name.
+- **Links go, buttons do.** What takes you somewhere is a link; what changes something is a button.
+  A row you open is a link.
+- **Views of one thing are tabs.** There is no breadcrumb: no page is more than two levels deep.
+- **Rows sit in a tray** (`Tray`, `TrayRow`), each its own lighter block, under the group's name.
+  A row is a few groups of two lines, each about one thing, with no table header. What you manage is
+  always rows; a card is only for choosing between a few things side by side.
+- **Corners come from one radius** (`--radius`, 12 px): what you press or type into is `md`, a popup
+  `lg`, a tray or dialog `xl`. A surface inside another has the outer corner minus the gap between
+  them. Only dots, switches, avatars and the floating button are round.
+- **Orange is the brand's color and stays rare:** the filled button, focus, and what is chosen.
+
+### Where a thing opens
+
+| What it is                            | Where it opens                                 |
+| ------------------------------------- | ---------------------------------------------- |
+| More actions on one thing             | Its ⋯ menu (`RowMenu`)                         |
+| A short task with one outcome         | A dialog                                       |
+| Several sections, or a long form      | A page                                         |
+| Something that can be taken back      | Nowhere: it happens, with Undo beside it       |
+| Something that loses one thing        | `ConfirmDialog`, which says what is lost       |
+| Something that takes everything in it | `TypeNameDialog`, which also asks for its name |
+
+`TypeNameDialog` is for a team and a repository. The name is in a chip that copies it (`CopyChip`),
+the red button stays off until the name matches, and closing clears the field. Deleting an account
+needs a link sent by email instead.
+
+### Behavior
+
+- **Copying confirms in place** (`CopyButton`, `CopyChip`): the icon turns into a check for a
+  moment, with no toast. Copying from a menu, which closes, is the exception.
+- **A busy button keeps its width** (`BusyButton`, `BusyLabel`): its spinner waits 100 ms, so quick
+  work never flashes one, then shows for at least 500 ms.
+- **Loading never blanks what was there.** A first visit shows skeleton rows, the real row with its
+  text hidden, so nothing changes height. A return visit shows the cached rows and a small spinner
+  (`BackgroundSpinner`). Empty and failed sit where the first row goes, and a failure has a retry.
+- **Nothing moves unless you moved it.** What arrives late has its size kept for it, and numbers that
+  change have fixed-width digits.
+- **An error is under its field**, in the hint's place, and goes once the value is right. A refusal
+  from the server lands on the field it is about.
+- **A setting saves as it changes** and goes back, with the reason, if sbx refuses it. Fields that
+  belong together have one Save, off until something changed. What sbx names, may refuse or charges
+  for waits for the answer.
+- **One look for a state** (`StatusDot`): a dot, a word, and what it is doing or since when. Only a
+  state on its way to another moves.
+- **A log follows its newest line** until you scroll up, in a block of fixed height.
+- **A saved key is never shown again:** its ending, whether it works, and Replace. A refused key
+  never replaces one that works.
+- **A plan's limit is said when you reach it** (`LimitDialog`): the button works, and offers making
+  room or upgrading. Who can't upgrade is told who can.
+- **A toast reports what happened somewhere else.** It never asks a question.
+
+### Keyboard and screen readers
+
+- A button shows the focus ring only when reached from the keyboard; a field always does.
+- A list is one Tab stop (`useRovingFocus`): arrows, Home and End move between rows, Enter opens, and
+  the next Tab reaches that row's ⋯. On a touch screen ⋯ always shows.
+- A menu of actions has an icon on every item, and Delete last, red, after a separator. A list to pick
+  from has no icons.
+- A dialog takes focus, keeps it, closes on Escape and gives it back.
+- With reduced motion nothing scales, slides or pulses. Color is never the only sign of something.
+
+### Pages
+
+- **Every page:** one sidebar with the organization at the top, then a centred column with the title
+  row.
+- **A sandbox:** what runs (status, processes, their logs) in the wide column, the facts beside it.
+- **Adding a repository:** a list with search; Add goes straight to the repository's page.
+- **Setting up with an agent:** one screen with the prompt, then a setup guide that follows on every
+  page until it is done.
+- **Settings:** one sidebar with every section, the organization's above the person's.
+
 ## Data model
 
 Postgres. Conventions:
