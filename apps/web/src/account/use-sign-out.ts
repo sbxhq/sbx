@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import { forgetEarlyReads } from "../shared/early-reads.ts";
 import { authCall, authClient, errorMessage } from "./auth-client.ts";
 
 export function useSignOut(redirectTo?: string) {
@@ -12,6 +13,7 @@ export function useSignOut(redirectTo?: string) {
     mutationFn: () => authCall(authClient.signOut()),
     onSuccess: async () => {
       queryClient.clear();
+      forgetEarlyReads();
       captureAnalyticsEvent("signed out");
       forgetAnalyticsUser();
       await navigate({ to: "/sign-in", search: { redirect: redirectTo } });
