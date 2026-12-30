@@ -45,6 +45,7 @@ import { ServerConfig } from "../../ServerConfig.ts";
 import {
   checkoutBranchCommandOf,
   checkoutCommitCommandOf,
+  fingerprintOf,
 } from "../../repository/templateBuild.ts";
 import {
   CommandResult,
@@ -83,6 +84,7 @@ import stopRunnerScript from "../../agent/scripts/stop-runner.sh" with { type: "
 import checkHealthScript from "./scripts/check-health.sh" with { type: "text" };
 import markPreparedScript from "./scripts/mark-prepared.sh" with { type: "text" };
 import readPreparedScript from "./scripts/read-prepared.sh" with { type: "text" };
+import readProcessesCurrentScript from "./scripts/read-processes-current.sh" with { type: "text" };
 import readProcessesRunningScript from "./scripts/read-processes-running.sh" with { type: "text" };
 import sbxGitHubScript from "./scripts/sbx-github.sh" with { type: "text" };
 import setupScript from "./scripts/setup.sh" with { type: "text" };
@@ -160,6 +162,15 @@ const SETUP_TIMEOUT = Duration.minutes(SETUP_TIMEOUT_MINUTES);
 const PROCESS_COMMAND_TIMEOUT = Duration.minutes(2);
 /** Only names the creator in commits, so a lookup that hangs must not hold up the start. */
 const GITHUB_PERSON_TIMEOUT = Duration.seconds(30);
+
+/** How often a long wait of the app's job looks whether an operation moved the sandbox on. */
+const MOVED_ON_POLLING = Duration.seconds(2);
+
+/** What a command of the app's comes to once the sandbox moved on; its job then records nothing. */
+const MOVED_ON = CommandResult.make({
+  exitCode: 143,
+  outputTail: "The sandbox was restarted, paused or deleted meanwhile.",
+});
 
 /** How long a started process must keep running before it counts as started. */
 const START_GRACE_SECONDS = 5;
@@ -415,6 +426,25 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           .readApplication(sandboxId, revision)
           .pipe(asStep(name, Schema.Option(ApplicationInProgress)));
 
+      /**
+       * A wait of the app's job that may last minutes, answering `whenMovedOn` once an operation
+       * moved the sandbox on from `revision`: the next start's job waits in the same queue, and a
+       * command a pause cut off may never answer. A failed read only means another look.
+       */
+      const untilMovedOn =
+        <MovedOn>(sandboxId: SandboxId, revision: number, whenMovedOn: MovedOn) =>
+        <A, E, R>(wait: Effect.Effect<A, E, R>) =>
+          Effect.raceFirst(
+            wait,
+            Effect.sleep(MOVED_ON_POLLING).pipe(
+              Effect.andThen(sandboxStore.readApplication(sandboxId, revision)),
+              Effect.map(Option.isNone),
+              Effect.catchCause(() => Effect.succeed(false)),
+              Effect.repeat({ until: (movedOn) => movedOn }),
+              Effect.as(whenMovedOn),
+            ),
+          );
+
       /** Tells whoever waits how far the app's job is, while `revision` is still the sandbox's. */
       const recordApplicationStartStep = (
         sandboxId: SandboxId,
@@ -441,11 +471,18 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           .record(sandboxId, outcome)
           .pipe(asStep(OUTCOME_ACTIVITY_NAMES[outcome._tag], OutcomeRecording));
 
-      /** Until every resource the plan started is made or refused; reads the rows meanwhile. */
-      const awaitServiceResources = (resourceOperations: ReadonlyArray<ResourceOperation>) =>
+      /** Until every resource the plan started is made or refused, or the sandbox moved on. */
+      const awaitServiceResources = (
+        sandboxId: SandboxId,
+        revision: number,
+        resourceOperations: ReadonlyArray<ResourceOperation>,
+      ) =>
         serviceResourceStore
           .awaitOperations(resourceOperations)
-          .pipe(asStep("AwaitServiceResources", Schema.Array(AwaitedResource)));
+          .pipe(
+            untilMovedOn(sandboxId, revision, []),
+            asStep("AwaitServiceResources", Schema.Array(AwaitedResource)),
+          );
 
       /** Until every delete started is done: the sandbox's row can go only after its resources. */
       const awaitServiceResourcesDeleted = (resourceOperations: ReadonlyArray<ResourceOperation>) =>
@@ -762,15 +799,21 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             readonly env?: Readonly<Record<string, CommandEnvValue>>;
             readonly timeout: Duration.Duration;
             readonly retry?: Schedule.Schedule<unknown, ProviderError>;
+            /** For the app's long commands: ends the wait once the sandbox moved on from it. */
+            readonly untilMovedOnFrom?: number;
           },
-        ) =>
-          execInSandbox({
+        ) => {
+          const command = execInSandbox({
             externalId: input.externalId,
             command: input.command,
             cwd: input.sandboxSetup.checkout.path,
             env: { ...forApplication(input.sandboxSetup).env, ...input.env },
             timeout: input.timeout,
-          }).pipe(asProviderStep(name, CommandResult, input.retry));
+          });
+          const inStep = asProviderStep(name, CommandResult, input.retry);
+          if (input.untilMovedOnFrom === undefined) return inStep(command);
+          return inStep(command.pipe(untilMovedOn(sandboxId, input.untilMovedOnFrom, MOVED_ON)));
+        };
 
         /**
          * Image steps run in the VM as a build runs them; each is safe to run again. Only the
@@ -814,6 +857,33 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           }
         });
 
+        /**
+         * What the app was started with: the recipe the VM is prepared for, setup and the env.
+         * Processes a pause kept are current only when all of it is the same. Never journaled: the
+         * env's secrets are in it.
+         */
+        const startFingerprintOf = (sandboxSetup: SandboxSetup) =>
+          fingerprintOf([
+            sandboxSetup.recipeFingerprint,
+            sandboxSetup.setup,
+            Object.entries(forApplication(sandboxSetup).env).toSorted(([name], [otherName]) =>
+              name.localeCompare(otherName),
+            ),
+          ]);
+
+        /**
+         * Whether the processes a pause kept were started with the setup and env the recipe has now;
+         * not in a VM started before this was kept.
+         */
+        const readProcessesCurrent = (externalId: string, sandboxSetup: SandboxSetup) =>
+          runInSandbox("ReadProcessesCurrent", {
+            externalId,
+            sandboxSetup,
+            command: readProcessesCurrentScript,
+            env: { SBX_START_FINGERPRINT: startFingerprintOf(sandboxSetup) },
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          }).pipe(Effect.map(({ exitCode }) => exitCode === 0));
+
         const startProcesses = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
@@ -826,6 +896,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             env: {
               SBX_PROCESS_COMPOSE_CONFIG: processComposeConfigOf(forApplication(sandboxSetup)),
               SBX_START_GRACE_SECONDS: String(START_GRACE_SECONDS),
+              SBX_START_FINGERPRINT: startFingerprintOf(sandboxSetup),
               SBX_PROBE_PROCESS: PROBE_PROCESS,
               SBX_GUARD_TOKEN: sandboxCredential.guardTokenOf(sandboxId),
             },
@@ -979,13 +1050,18 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           }).pipe(Effect.flatMap(requireSuccess("Marking the sandbox prepared")));
         });
 
-        const stopProcesses = (externalId: string, sandboxSetup: SandboxSetup) =>
-          runInSandbox("StopProcesses", {
+        /** In the home, as a kept VM whose preparation never finished may have no checkout. */
+        const stopProcesses = (externalId: string) =>
+          execInSandbox({
             externalId,
-            sandboxSetup,
             command: stopProcessesScript,
+            cwd: SANDBOX_HOME,
+            env: {},
             timeout: PROCESS_COMMAND_TIMEOUT,
-          }).pipe(Effect.flatMap(requireSuccess("Stopping the processes")));
+          }).pipe(
+            asProviderStep("StopProcesses", CommandResult),
+            Effect.flatMap(requireSuccess("Stopping the processes")),
+          );
 
         /** Before setup, so a name dropped since the last start is gone before anything reads it. */
         const writeApplicationEnv = (externalId: string, sandboxSetup: SandboxSetup) =>
@@ -1011,6 +1087,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         const runSetup = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
+          revision: number,
         ) {
           if (sandboxSetup.setup === null) return;
           yield* runInSandbox("RunSetup", {
@@ -1024,13 +1101,14 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             // A minute more than setup's own deadline, so the script can say it ran out.
             timeout: Duration.sum(SETUP_TIMEOUT, Duration.minutes(1)),
             retry: NO_RETRY,
+            untilMovedOnFrom: revision,
           }).pipe(Effect.flatMap(requireSuccess("Setup")));
         });
 
         /**
-         * After a resume. A VM that kept its memory still runs the processes; one that booted again
-         * runs nothing, so it first gets the recipe changed while it was paused, as a restart that
-         * keeps the VM would. What the app job needs of that comes back with it.
+         * After a resume: the workspace gets the recipe changed while it was paused, as a restart
+         * that keeps the VM would. A VM that kept its memory still runs the processes, one that
+         * booted again runs nothing; what the app job needs of that comes back with it.
          */
         const resumeWorkspace = Effect.fnUntraced(function* (
           externalId: string,
@@ -1044,30 +1122,43 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             command: readProcessesRunningScript,
             timeout: PROCESS_COMMAND_TIMEOUT,
           });
-          const booted = processesRunning.exitCode !== 0;
-          if (booted) yield* prepareCheckout(externalId, sandboxSetup, false);
+          yield* prepareCheckout(externalId, sandboxSetup, false);
           // A pull request pushed to while its sandbox was paused moves now, and sets up again.
           const movedHead = yield* checkOutPullRequestHead(externalId, sandboxSetup);
-          return { booted, movedHead };
+          return { booted: processesRunning.exitCode !== 0, movedHead };
         });
 
         /**
-         * The app after a resume: processes that kept running are brought in line with the recipe in
-         * place; a VM that booted again, or whose checkout moved, runs setup first.
+         * The app in a ready workspace, once its resources are awaited. With `runsSetup` the
+         * processes stop, setup runs and they start again; without it, those a pause kept are
+         * brought in line with the recipe in place. Ends early once the sandbox moved on from
+         * `revision`, so an outdated start never brings its processes up after a newer one began.
          */
-        const resumeApplication = Effect.fnUntraced(function* (
+        const startApplication = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
           revision: number,
-          resumed: { readonly booted: boolean; readonly movedHead: boolean },
+          runsSetup: boolean,
         ) {
+          if (runsSetup) yield* recordApplicationStartStep(sandboxId, revision, "setup");
           yield* startTunnel(externalId, sandboxSetup);
           yield* writeApplicationEnv(externalId, sandboxSetup);
-          if (!resumed.booted && resumed.movedHead) yield* stopProcesses(externalId, sandboxSetup);
-          if (resumed.booted || resumed.movedHead) {
-            yield* recordApplicationStartStep(sandboxId, revision, "setup");
-            yield* runSetup(externalId, sandboxSetup);
+          if (runsSetup) {
+            const beforeSetup = yield* readApplicationInProgress(
+              sandboxId,
+              revision,
+              "ReadBeforeSetup",
+            );
+            if (Option.isNone(beforeSetup)) return;
+            yield* stopProcesses(externalId);
+            yield* runSetup(externalId, sandboxSetup, revision);
           }
+          const beforeProcesses = yield* readApplicationInProgress(
+            sandboxId,
+            revision,
+            "ReadBeforeStartingProcesses",
+          );
+          if (Option.isNone(beforeProcesses)) return;
           yield* recordApplicationStartStep(sandboxId, revision, "app");
           yield* startProcesses(externalId, sandboxSetup);
         });
@@ -1202,24 +1293,11 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         ) {
           yield* startSsh(externalId);
           yield* writeGitHubAccess(externalId, sandboxSetup);
+          // Now, not in the app's job: a restart that is done never leaves the old app running.
+          if (!newProviderSandbox) yield* stopProcesses(externalId);
           yield* recordStartStep("repository");
           yield* prepareCheckout(externalId, sandboxSetup, newProviderSandbox);
           yield* checkOutPullRequestHead(externalId, sandboxSetup);
-        });
-
-        /** The app in a prepared workspace, once its resources are awaited: setup, then the processes. */
-        const startApplication = Effect.fnUntraced(function* (
-          externalId: string,
-          sandboxSetup: SandboxSetup,
-          revision: number,
-        ) {
-          yield* recordApplicationStartStep(sandboxId, revision, "setup");
-          yield* startTunnel(externalId, sandboxSetup);
-          yield* writeApplicationEnv(externalId, sandboxSetup);
-          yield* stopProcesses(externalId, sandboxSetup);
-          yield* runSetup(externalId, sandboxSetup);
-          yield* recordApplicationStartStep(sandboxId, revision, "app");
-          yield* startProcesses(externalId, sandboxSetup);
         });
 
         /**
@@ -1250,6 +1328,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         const checkHealth = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
+          revision: number,
         ) {
           const healthCheck = healthCheckOf(sandboxSetup.processes);
           if (healthCheck === null) return checkedHealth("unverified", null);
@@ -1264,6 +1343,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             },
             timeout: Duration.seconds(sandboxSetup.healthTimeoutSeconds + 60),
             retry: NO_RETRY,
+            untilMovedOnFrom: revision,
           }).pipe(Effect.result);
           if (Result.isFailure(healthResult)) {
             return checkedHealth("failed", healthResult.failure.message);
@@ -1444,8 +1524,8 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           startSsh,
           prepareWorkspace,
           resumeWorkspace,
+          readProcessesCurrent,
           startApplication,
-          resumeApplication,
           writeApplicationState,
           recordWorkspaceUnprepared,
           checkHealth,
