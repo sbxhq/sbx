@@ -43,28 +43,34 @@ sha256_of() {
   fi
 }
 
+# GitHub answers JSON indented or on one line, either at any time. This puts each field on a line of
+# its own; a quote inside a value stays escaped, so no text in one reads as a field.
+fields_of() {
+  printf '%s\n' "$1" | tr '{},' '[\n*]' | sed 's/^[[:space:]]*//; s/":[[:space:]]*/": /'
+}
+
 install_sbx() {
   command -v curl >/dev/null 2>&1 || fail "it needs curl."
   asset=$(platform)
   install_dir="${SBX_INSTALL_DIR:-$HOME/.local/bin}"
 
-  # The repository releases more than the CLI, newest first. GitHub answers indented JSON, one
-  # field per line, and a release's tag_name comes before its prerelease.
+  # The repository releases more than the CLI, newest first. A release's tag_name comes before its
+  # prerelease.
   releases=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
     "https://api.github.com/repos/$RELEASES_REPOSITORY/releases?per_page=100") ||
     fail "couldn't read sbx's releases from GitHub."
-  tag=$(printf '%s\n' "$releases" | awk '
-    /^    "tag_name": / { tag = $2; gsub(/[",]/, "", tag) }
-    /^    "prerelease": false/ && tag ~ /^cli-v/ { print tag; exit }
+  tag=$(fields_of "$releases" | awk '
+    /^"tag_name": / { tag = $2; gsub(/"/, "", tag) }
+    /^"prerelease": false/ && tag ~ /^cli-v/ { print tag; exit }
   ')
   [ -n "$tag" ] || fail "there is no sbx CLI release yet."
 
   release=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
     "https://api.github.com/repos/$RELEASES_REPOSITORY/releases/tags/$tag") ||
     fail "couldn't read release $tag from GitHub."
-  digest=$(printf '%s\n' "$release" | awk -v name="\"$asset\"," '
+  digest=$(fields_of "$release" | awk -v name="\"$asset\"" '
     $1 == "\"name\":" { matched = ($2 == name) }
-    matched && $1 == "\"digest\":" { value = $2; gsub(/[",]/, "", value); sub(/^sha256:/, "", value); print value; exit }
+    matched && $1 == "\"digest\":" { value = $2; gsub(/"/, "", value); sub(/^sha256:/, "", value); print value; exit }
   ')
   [ -n "$digest" ] || fail "release $tag has no $asset."
 
