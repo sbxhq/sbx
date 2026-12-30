@@ -136,6 +136,11 @@ export const updateCommand = Command.make(
     yield* Console.log(
       `Updated ${binary} from sbx v${cliVersion} to ${newVersion}, the release ${cliRelease.tag}.`,
     );
+    // The new binary, whose commands the completions list.
+    const { stdout } = yield* runProgram(binary, ["completion-setup"]).pipe(
+      Effect.orElseSucceed(() => ({ stdout: "" })),
+    );
+    if (stdout !== "") yield* Console.log(stdout.trimEnd());
   }),
 ).pipe(
   Command.withDescription(

@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import * as FileSystem from "node:fs";
+import * as OperatingSystem from "node:os";
 import * as Path from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
@@ -43,5 +45,28 @@ describe("sbx --completions", () => {
     expect(bashOffers(["sbx", "sandbox", "create", ""])).toBe("acme/repositories");
     expect(bashOffers(["sbx", "ssh", "ac"])).toBe("acme/sandboxes");
     expect(bashOffers(["sbx", "repository", "add", ""])).toBe("");
+  });
+});
+
+describe("sbx completion-setup", () => {
+  it.each([
+    ["bash", ".bashrc"],
+    ["zsh", ".zshrc"],
+    ["fish", ".config/fish/completions/sbx.fish"],
+  ])("adds itself to %s once, after what is there", (shell, startupFile) => {
+    const home = FileSystem.mkdtempSync(Path.join(OperatingSystem.tmpdir(), "sbx-completions-"));
+    const startupPath = Path.join(home, startupFile);
+    const setUp = () =>
+      execFileSync("bun", [main, "completion-setup"], {
+        encoding: "utf8",
+        env: { PATH: process.env["PATH"], HOME: home, SHELL: `/bin/${shell}` },
+      });
+    FileSystem.mkdirSync(Path.dirname(startupPath), { recursive: true });
+    FileSystem.writeFileSync(startupPath, "# mine\n");
+    expect(setUp()).toContain(startupPath);
+    expect(setUp()).toBe("");
+    const startupText = FileSystem.readFileSync(startupPath, "utf8");
+    expect(startupText.startsWith("# mine\n")).toBe(true);
+    expect(startupText.match(/if .*completion\./gu)).toHaveLength(1);
   });
 });
