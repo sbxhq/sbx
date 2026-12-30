@@ -37,6 +37,7 @@ export function SetupStatus(props: {
   const progress = useSetupProgress(props.repositoryId, true);
   const now = useNow(false);
   const [starting, setStarting] = useState(false);
+  const [enteringCode, setEnteringCode] = useState(false);
   const userId = useCurrentAccount().data?.user.id;
   const { repository, sandbox, neededServices } = progress;
   const sandboxRuns = progress.parts.some((part) => part.id === "sandbox" && part.done);
@@ -57,6 +58,9 @@ export function SetupStatus(props: {
     parts = [...parts, { id: "test", title: "Test", done: sandboxRuns && props.test.tested }];
   }
   const current = parts.find((part) => !part.done)?.id;
+  // The key that ticks Sign in may be another computer's, so until the agent saves the recipe a code
+  // it shows can still be approved.
+  const takesCode = current === "recipe";
 
   const openSandbox = sandbox && props.test === undefined && (
     <Button
@@ -81,7 +85,7 @@ export function SetupStatus(props: {
     servicesBody = <NeededServices neededServices={neededServices} />;
   const body: { [Part in SetupPartId | "test"]: ReactNode } = {
     "sign-in": <SignInCli />,
-    recipe: <WritingRecipe />,
+    recipe: <Waiting message="Your agent is writing the recipe." />,
     services: servicesBody,
     sandbox: (
       <Waiting message={(sandbox && sandboxStatus?.label) ?? "Your agent is starting it."}>
@@ -152,6 +156,17 @@ export function SetupStatus(props: {
                       <Text variant="aside"> · {part.detail}</Text>
                     )}
                   </span>
+                  {part.id === "sign-in" && takesCode && !enteringCode && (
+                    <Text>
+                      <button
+                        type="button"
+                        className="ix-link"
+                        onClick={() => setEnteringCode(true)}
+                      >
+                        Enter a code
+                      </button>
+                    </Text>
+                  )}
                   {state === "done" && part.id === "sandbox" && openSandbox}
                   {part.id === "test" && sandboxRuns && sandbox && props.test && (
                     // Taller than the title, which stays level with its marker.
@@ -172,6 +187,9 @@ export function SetupStatus(props: {
                     </Text>
                     <ArrowUpRightIcon aria-hidden="true" className="size-3 shrink-0" />
                   </a>
+                )}
+                {part.id === "sign-in" && takesCode && enteringCode && (
+                  <DeviceCodeForm inline autoFocus onApproved={() => setEnteringCode(false)} />
                 )}
                 {state === "current" && body[part.id]}
               </div>
@@ -230,30 +248,6 @@ function SignInCli() {
     <div className="grid gap-3">
       <Waiting message="Enter the code your agent shows." />
       <DeviceCodeForm inline onApproved={() => setApproved(true)} />
-    </div>
-  );
-}
-
-/**
- * The key that counts as signed in may be another machine's, so an agent that shows a code can still
- * have it approved here.
- */
-function WritingRecipe() {
-  const [enteringCode, setEnteringCode] = useState(false);
-  return (
-    <div className="grid gap-3">
-      <Waiting message="Your agent is writing the recipe.">
-        {!enteringCode && (
-          <Text>
-            <button type="button" className="ix-link" onClick={() => setEnteringCode(true)}>
-              Enter a code
-            </button>
-          </Text>
-        )}
-      </Waiting>
-      {enteringCode && (
-        <DeviceCodeForm inline autoFocus onApproved={() => setEnteringCode(false)} />
-      )}
     </div>
   );
 }

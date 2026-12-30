@@ -1544,9 +1544,9 @@ form sits inline on the page.
    Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs, and
                   after that while its rows show (every minute behind the guide's ring)
                     Sign in     an API key exists (the agent's `sbx login`, approved on the page it
-                                opens, or with its code typed in this row)
-                    Recipe      repository.recipeSavedAt; until then also takes a login code, as the
-                                key that ticked Sign in may be another machine's
+                                opens, or with its code typed in this row); the key may be another
+                                machine's, so the row takes a code until the recipe is saved
+                    Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
                     Sandbox     a sandbox of this repository is ready; one that starts shows its
