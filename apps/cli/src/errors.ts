@@ -337,13 +337,17 @@ export class RecipeServicesUnnamed extends Schema.TaggedError<RecipeServicesUnna
   }
 }
 
-/** A sandbox `--wait` watched settled without its app up. */
+/** A sandbox `--wait` watched settled without its app up, or didn't settle in time. */
 export class SandboxNotReady extends Schema.TaggedError<SandboxNotReady>()("SandboxNotReady", {
-  sshHost: Schema.String,
-  status: Schema.String,
+  outcome: Schema.String,
+  problem: Schema.NullOr(Schema.String),
+  nextSteps: Schema.Array(Schema.String),
 }) {
   override get [CliError.userMessage]() {
-    return `${this.sshHost} ended ${this.status}. sbx sandbox ssh ${this.sshHost} sbx-app status shows why.`;
+    const lines = [this.outcome];
+    if (this.problem !== null) lines.push("", this.problem.trimEnd());
+    lines.push("", "What to do:", ...this.nextSteps.map((nextStep) => `- ${nextStep}`));
+    return lines.join("\n  ");
   }
 }
 

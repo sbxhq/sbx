@@ -157,6 +157,8 @@ const START_TUNNEL_TIMEOUT_MINUTES = 15;
 const FETCH_TIMEOUT = Duration.minutes(5);
 const SETUP_TIMEOUT = Duration.minutes(SETUP_TIMEOUT_MINUTES);
 const PROCESS_COMMAND_TIMEOUT = Duration.minutes(2);
+/** Only names the creator in commits, so a lookup that hangs must not hold up the start. */
+const GITHUB_PERSON_TIMEOUT = Duration.seconds(30);
 
 /** How long a started process must keep running before it counts as started. */
 const START_GRACE_SECONDS = 5;
@@ -1137,7 +1139,15 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             let gitIdentity = {};
             const creatorUserId = sandboxSetup.createdByUserId ?? null;
             if (creatorUserId !== null) {
-              const person = yield* github.sandboxPerson(creatorUserId);
+              const person = yield* github.sandboxPerson(creatorUserId).pipe(
+                Effect.timeoutOrElse({
+                  duration: GITHUB_PERSON_TIMEOUT,
+                  orElse: () =>
+                    Effect.logWarning("GitHub's person didn't answer; commits go without a name", {
+                      sandboxId,
+                    }).pipe(Effect.as(null)),
+                }),
+              );
               if (person !== null) {
                 gitIdentity = { SBX_GIT_USER_NAME: person.name, SBX_GIT_USER_EMAIL: person.email };
               }

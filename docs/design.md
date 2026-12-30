@@ -3870,6 +3870,13 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   repository is `owner/name` as on GitHub, its id, or a name only one of the organization's has.
   `sbx sandbox create` without one lists the organization's to pick from, in a terminal; without a
   terminal it fails, so a script never waits on a prompt.
+- `--wait` on `sbx sandbox create` and `restart` ends when the app is up, when the sandbox settles
+  without it, or when it stays in one status for longer than any start takes (`patienceMinutesOf`),
+  so an agent never waits on a stuck start for good. It fails with the error and what to do
+  (`nextStepsOf`): fix the recipe when the app failed, try again once when sbx or the provider did,
+  stop when the same error comes back. The sandbox's page shows the same (`SandboxTrouble`), with
+  Restart, Start over for one that never came up, and a prompt for the person's agent
+  (`sandboxFixPromptOf`). All of them are in the contract's `sandbox/problems.ts`.
 - `sbx --completions <shell>` prints Effect's completion script, in which a tab after a repository or
   sandbox argument runs `sbx completion-names repositories` or `sandboxes` (hidden from `--help`) for
   the names as they are then. It answers nothing when signed out, offline or after three seconds.
@@ -4196,7 +4203,7 @@ apps/cli/src/
   login/Credentials.ts            the config file, or SBX_URL and SBX_API_KEY
   login/commands.ts               login, logout, whoami
   openCommandOf.ts                opening a link in the app the system has for it
-  sandbox/commands.ts             list, create (--branch, --wait), restart, and ssh, forward, logs and open under sbx sandbox
+  sandbox/commands.ts             list, create (--branch, --wait), restart (--wait), and ssh, forward, logs and open under sbx sandbox
   sandbox/sandboxNamed.ts         a sandbox on the command line
   ssh/commands.ts                 ssh (and --stdio), forward, logs, open, ssh-config
   ssh/Relay.ts                    waiting while a sandbox wakes; ssh's ProxyCommand over the relay
