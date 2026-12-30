@@ -14,6 +14,8 @@ import {
   type ProviderId,
   SandboxCredentialRefused,
   SandboxStates,
+  type SandboxStatus,
+  SandboxStatuses,
   checkoutPathOf,
   SANDBOX_HOME,
   type UserId,
@@ -63,6 +65,19 @@ const checkoutPathOrHome = (repositoryName: string | null) => {
   return checkoutPathOf(repositoryName);
 };
 
+const isStart = Schema.is(
+  Schema.Literals([SandboxStatuses.Creating, SandboxStatuses.Starting, SandboxStatuses.Restarting]),
+);
+
+/** The row keeps the last start's step, which says nothing once that start is over. */
+const startProgressOf = (
+  { startStep, startStepAt }: tables.StoredSandbox,
+  sandboxStatus: SandboxStatus,
+) => {
+  if (!isStart(sandboxStatus) || startStep === null || startStepAt === null) return null;
+  return { step: startStep, since: startStepAt };
+};
+
 const sandboxDetailsOf = (
   storedSandbox: tables.StoredSandbox,
   sandboxRecord: SandboxRecord,
@@ -89,6 +104,7 @@ const sandboxDetailsOf = (
   applicationState: sandboxRecord.applicationState,
   applicationDetail: sandboxRecord.applicationDetail,
   stateDetail: sandboxRecord.stateDetail,
+  startProgress: startProgressOf(storedSandbox, status(sandboxRecord)),
   actions: actions(sandboxRecord),
   createdByUserId: storedSandbox.createdByUserId,
   pullRequestNumber: storedSandbox.pullRequestNumber,

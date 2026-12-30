@@ -3,14 +3,13 @@ import { Button } from "@sbx/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@sbx/ui/components/popover";
 import { Text } from "@sbx/ui/components/text";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { useSlug } from "../organizations/use-slug.ts";
-import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
 import { ProgressRing } from "./progress-ring.tsx";
 import { dismissSetup } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
+import { useStartedToast } from "./use-started-toast.ts";
 import { useSetupProgress } from "./use-setup-progress.ts";
 
 /** The Setup guide's button in the corner, and the setup's status it opens. */
@@ -19,27 +18,11 @@ export function GuideButton(props: { repositoryId: RepositoryId }) {
   const [open, setOpen] = useState(false);
   const progress = useSetupProgress(props.repositoryId, false);
   const navigate = useNavigate();
-  const { sandbox } = progress;
-  const tone = sandbox && sandboxStatusOf(sandbox, 0).tone;
-  // Someone who went on while it started hears how it ended, on whichever page they are.
-  const earlierTone = useRef(tone);
-  const announce = useEffectEvent(() => {
-    if (sandbox === undefined) return;
-    const action = {
-      label: "Open",
-      onClick: () =>
-        void navigate({
-          to: "/$slug/sandboxes/$sandboxId",
-          params: { slug, sandboxId: sandbox.id },
-        }),
-    };
-    if (tone === "success") toast.success("Your sandbox is running", { action });
-    if (tone === "danger") toast.error("Your sandbox didn't start", { action });
+  useStartedToast(progress.sandbox, {
+    label: "Open",
+    onClick: (sandboxId) =>
+      void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId } }),
   });
-  useEffect(() => {
-    if (earlierTone.current === "progress" && tone !== "progress") announce();
-    earlierTone.current = tone;
-  }, [tone]);
   // Shown once it knows how far the setup is, so the ring never counts up from a guess.
   if (progress.loading || !progress.signInKnown) return null;
   const total = progress.parts.length;

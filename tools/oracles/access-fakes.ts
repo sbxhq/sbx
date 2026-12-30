@@ -60,6 +60,8 @@ export const storedSandboxOf = (sandbox: {
   stateDetail: null,
   applicationState: null,
   applicationDetail: null,
+  startStep: null,
+  startStepAt: null,
   operationId: null,
   revision: 1,
   lastActiveAt: null,

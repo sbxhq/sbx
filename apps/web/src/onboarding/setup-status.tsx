@@ -94,7 +94,7 @@ export function SetupStatus(props: {
   if (sandbox && sandboxStatus?.tone === "progress") {
     body.sandbox = (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <StartingSandbox sandbox={sandbox} />
+        <StartingSandbox sandbox={sandbox} hasServices={neededServices.length > 0} />
         {openSandbox}
       </div>
     );

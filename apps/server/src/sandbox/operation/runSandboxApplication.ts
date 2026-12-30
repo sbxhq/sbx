@@ -110,6 +110,7 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
   const startApplication = Effect.fnUntraced(function* () {
     if (ApplicationStart.guards.Prepared(applicationStart)) {
       yield* tell("starting", progress.phase, null);
+      yield* sandboxOperationSteps.recordApplicationStartStep(sandboxId, revision, "services");
       yield* awaitServiceResources(applicationStart.recordedPlan);
     }
     // A resume neither makes nor awaits resources; it reads their outputs again because the
@@ -119,9 +120,9 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
     progress.phase = "StartApplication";
     yield* tell("starting", progress.phase, null);
     if (ApplicationStart.guards.Prepared(applicationStart)) {
-      yield* steps.startApplication(externalId, sandboxSetup);
+      yield* steps.startApplication(externalId, sandboxSetup, revision);
     } else {
-      yield* steps.resumeApplication(externalId, sandboxSetup, applicationStart);
+      yield* steps.resumeApplication(externalId, sandboxSetup, revision, applicationStart);
     }
     if (!(yield* stillCurrent("ReadBeforeHealthCheck"))) return Option.none();
     progress.phase = "CheckHealth";

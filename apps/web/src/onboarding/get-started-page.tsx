@@ -33,6 +33,7 @@ import { ProviderStep } from "./provider-step.tsx";
 import { dismissSetup, startSetup, useSetupRepository } from "./setup-repository.ts";
 import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
+import { useStartedToast } from "./use-started-toast.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
 const STEP_TITLES: { readonly [Step in OnboardingStep]: string } = {
@@ -104,6 +105,10 @@ export function GetStartedPage() {
   const sandbox = running ?? sandboxes.data?.find((each) => each.repositoryId === picked?.id);
   // It can take minutes, which nobody has to wait out here: the Setup guide says when it is up.
   const starting = sandbox !== undefined && sandboxStatusOf(sandbox, 0).tone === "progress";
+  // On the sandbox's own step the page says it already.
+  let awaitedSandbox: typeof sandbox;
+  if (chosenStep === "coding-agents" && !finished) awaitedSandbox = sandbox;
+  useStartedToast(awaitedSandbox, { label: "Test", onClick: () => openStep("sandbox") });
   const done: { readonly [Step in OnboardingStep]: boolean } = {
     provider: connected.length > 0,
     github: reachedGitHub.data?.some((match) => match.installationId !== null) === true,

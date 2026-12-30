@@ -1,4 +1,4 @@
-import { isTransientSandboxState } from "@sbx/contract";
+import { isTransientSandboxState, SandboxStatuses } from "@sbx/contract";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { runApi } from "../shared/run-api.ts";
@@ -10,7 +10,10 @@ export const sandboxesQuery = queryOptions({
   queryFn: ({ signal }) => runApi((client) => client.sandbox.list(), signal),
   structuralSharing: keepUnchanged,
   refetchInterval: (query) => {
-    const changing = query.state.data?.some((sandbox) => isTransientSandboxState(sandbox.state));
+    const changing = query.state.data?.some(
+      (sandbox) =>
+        isTransientSandboxState(sandbox.state) || sandbox.status === SandboxStatuses.Starting,
+    );
     if (changing === true) return POLL_WHILE_CHANGING;
     return POLL_AT_REST;
   },
