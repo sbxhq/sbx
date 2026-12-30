@@ -46,7 +46,7 @@ sha256_of() {
 # GitHub answers JSON indented or on one line, either at any time. This puts each field on a line of
 # its own; a quote inside a value stays escaped, so no text in one reads as a field.
 fields_of() {
-  printf '%s\n' "$1" | tr '{},' '\n\n\n' | sed 's/^[[:space:]]*//; s/":[[:space:]]*/": /'
+  printf '%s\n' "$1" | tr '{},' '[\n*]' | sed 's/^[[:space:]]*//; s/":[[:space:]]*/": /'
 }
 
 install_sbx() {
