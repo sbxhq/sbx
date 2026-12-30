@@ -81,7 +81,7 @@ export function SetupStatus(props: {
     servicesBody = <NeededServices neededServices={neededServices} />;
   const body: { [Part in SetupPartId | "test"]: ReactNode } = {
     "sign-in": <SignInCli />,
-    recipe: <WritingRecipe />,
+    recipe: <Waiting message="Your agent is writing the recipe." />,
     services: servicesBody,
     sandbox: (
       <Waiting message={(sandbox && sandboxStatus?.label) ?? "Your agent is starting it."}>
@@ -230,30 +230,6 @@ function SignInCli() {
     <div className="grid gap-3">
       <Waiting message="Enter the code your agent shows." />
       <DeviceCodeForm inline onApproved={() => setApproved(true)} />
-    </div>
-  );
-}
-
-/**
- * The key that counts as signed in may be another machine's, so an agent that shows a code can still
- * have it approved here.
- */
-function WritingRecipe() {
-  const [enteringCode, setEnteringCode] = useState(false);
-  return (
-    <div className="grid gap-3">
-      <Waiting message="Your agent is writing the recipe.">
-        {!enteringCode && (
-          <Text>
-            <button type="button" className="ix-link" onClick={() => setEnteringCode(true)}>
-              Enter a code
-            </button>
-          </Text>
-        )}
-      </Waiting>
-      {enteringCode && (
-        <DeviceCodeForm inline autoFocus onApproved={() => setEnteringCode(false)} />
-      )}
     </div>
   );
 }
