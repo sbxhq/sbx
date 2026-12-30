@@ -24,6 +24,7 @@ import {
   RequestRefused,
   SandboxNotReady,
 } from "../errors.ts";
+import { pickRepository } from "../repository/pickRepository.ts";
 import { repositoryArgument, repositoryNamed } from "../repository/repositoryNamed.ts";
 import { SbxClient } from "../SbxClient.ts";
 import { guideAccounts } from "../service/guideAccounts.ts";
@@ -119,7 +120,7 @@ const statusLineOf = (sandboxDetails: SandboxDetails) =>
 const createCommand = Command.make(
   "create",
   {
-    repository: repositoryArgument,
+    repository: repositoryArgument.pipe(Argument.optional),
     branch: Flag.String("branch").pipe(
       Flag.withAlias("b"),
       Flag.withSchema(BranchName),
@@ -135,10 +136,11 @@ const createCommand = Command.make(
   },
   Effect.fn("sandbox create")(function* ({ repository, branch, wait }) {
     const sbx = yield* SbxClient;
-    const repositoryDetails = yield* repositoryNamed(
-      repository,
-      yield* sbx.call(sbx.client.repository.list()),
-    );
+    const repositories = yield* sbx.call(sbx.client.repository.list());
+    const repositoryDetails = yield* Option.match(repository, {
+      onNone: () => pickRepository(repositories, ["sbx", "sandbox", "create"]),
+      onSome: (name) => repositoryNamed(name, repositories),
+    });
     const [repositoryRecipe, accounts] = yield* Effect.all(
       [
         sbx.call(sbx.client.repository.recipe({ params: { repositoryId: repositoryDetails.id } })),
