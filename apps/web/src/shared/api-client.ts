@@ -3,7 +3,6 @@ import { Context, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
-import { fetchWithEarlyReads } from "./early-reads.ts";
 import { viewedOrganization } from "./viewed-organization.ts";
 
 const inViewedOrganization = (request: HttpClientRequest.HttpClientRequest) => {
@@ -16,9 +15,6 @@ const inViewedOrganization = (request: HttpClientRequest.HttpClientRequest) => {
 export class ApiClient extends Context.Service<ApiClient>()("@sbx/web/shared/ApiClient", {
   make: HttpApiClient.make(Api, { transformClient: HttpClient.mapRequest(inViewedOrganization) }),
 }) {
-  static readonly layer = Layer.effect(this, this.make).pipe(
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchWithEarlyReads)),
-  );
+  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(FetchHttpClient.layer));
   static readonly runtime = ManagedRuntime.make(this.layer);
 }

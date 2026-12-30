@@ -9,7 +9,7 @@ import { useLinkGitHub } from "../account/use-link-github.ts";
 import { useLinkedGitHubAccount } from "../account/use-linked-github-account.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 import { githubInstallUrl } from "../repositories/github-install-url.ts";
-import { githubRepositoriesQuery } from "../repositories/repository-picker.tsx";
+import { githubRepositoriesQuery } from "../repositories/github-repositories-query.ts";
 import { GitHubMark } from "../shared/github-mark.tsx";
 import { RowMessage } from "../shared/row-message.tsx";
 import { SkeletonRows } from "../shared/skeleton-rows.tsx";

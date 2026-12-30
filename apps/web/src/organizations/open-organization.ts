@@ -6,7 +6,6 @@ import * as Schema from "effect/Schema";
 import { authCall, authClient } from "../account/auth-client.ts";
 import { sessionQuery } from "../account/session-query.ts";
 import { currentAccountQuery } from "../account/use-current-account.ts";
-import { rememberOpenedOrganization } from "../shared/early-reads.ts";
 import { viewedOrganization, viewOrganization } from "../shared/viewed-organization.ts";
 
 /**
@@ -49,7 +48,6 @@ export const openOrganization = async (
   // Hovering a link to another organization must not switch this tab to it.
   if (preload && shown !== undefined) throw notFound({ routeId: rootRouteId });
   viewOrganization(organization.id);
-  rememberOpenedOrganization(slug, organization.id);
   const session = queryClient.getQueryData(sessionQuery.queryKey);
   if (shown !== undefined || cachedAccount.currentOrganization.id !== organization.id) {
     queryClient.clear();

@@ -9,6 +9,7 @@ import { agentVendorsQuery } from "../../../agents/use-agent-vendors.ts";
 import { connectionsQuery } from "../../../connections/use-connections.ts";
 import { providersQuery } from "../../../connections/use-providers.ts";
 import { GetStartedPage } from "../../../onboarding/get-started-page.tsx";
+import { preloadLaterSteps } from "../../../onboarding/later-steps.ts";
 import { repositoriesQuery } from "../../../repositories/use-repositories.ts";
 
 export const Route = createFileRoute("/_signed-in/$slug/get-started")({
@@ -26,6 +27,8 @@ export const Route = createFileRoute("/_signed-in/$slug/get-started")({
       queryClient.query({ ...gitHubAppQuery, staleTime: "static" }),
       queryClient.query({ ...currentAccountQuery, staleTime: "static" }),
     ]);
+    // The later steps' code, once nothing the first one needs is still downloading.
+    preloadLaterSteps();
   },
   component: GetStartedPage,
 });

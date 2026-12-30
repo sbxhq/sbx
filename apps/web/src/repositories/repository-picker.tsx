@@ -11,7 +11,7 @@ import { Button } from "@sbx/ui/components/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@sbx/ui/components/input-group";
 import { Spinner } from "@sbx/ui/components/spinner";
 import { Tray, TrayRow, TrayRowDetail, TrayRowText, TrayRowTitle } from "@sbx/ui/components/tray";
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { LockIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -31,6 +31,7 @@ import { SkeletonRows } from "../shared/skeleton-rows.tsx";
 import { agentAccountsQuery } from "../agents/use-agent-accounts.ts";
 import { agentVendorsQuery } from "../agents/use-agent-vendors.ts";
 import { githubInstallUrl } from "./github-install-url.ts";
+import { githubRepositoriesQuery } from "./github-repositories-query.ts";
 import { repositoriesQuery, useRepositories } from "./use-repositories.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
@@ -50,14 +51,6 @@ const blockedOf = (gitHubRepositoryMatch: GitHubRepositoryMatch) => {
   if (!gitHubRepositoryMatch.canPush) return "You can't push to it";
   return null;
 };
-
-/** The repositories on GitHub that match `query`, newest push first. */
-export const githubRepositoriesQuery = (query: string) =>
-  queryOptions({
-    queryKey: ["github-repositories", query],
-    queryFn: ({ signal }) =>
-      runApi((client) => client.github.searchGitHubRepositories({ query: { query } }), signal),
-  });
 
 /**
  * A searchable list of the repositories you reach on GitHub, newest push first, each with Add,

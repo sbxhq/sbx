@@ -2,12 +2,7 @@ import { organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as Schema from "effect/Schema";
 
-import { fetchWithEarlyReads } from "../shared/early-reads.ts";
-
-export const authClient = createAuthClient({
-  plugins: [organizationClient()],
-  fetchOptions: { customFetchImpl: fetchWithEarlyReads },
-});
+export const authClient = createAuthClient({ plugins: [organizationClient()] });
 
 export class AuthError extends Error {
   readonly code: string | undefined;

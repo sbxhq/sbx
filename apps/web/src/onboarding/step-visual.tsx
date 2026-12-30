@@ -19,9 +19,8 @@ import {
   TrayRowText,
   TrayRowTitle,
 } from "@sbx/ui/components/tray";
-import { noop } from "@tanstack/react-query";
 import { BoxIcon, FolderGit2Icon } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useEffect } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { useAgentVendors } from "../agents/use-agent-vendors.ts";
 import { RecipeEditorSkeleton } from "../repositories/recipe-editor-skeleton.tsx";
@@ -31,14 +30,8 @@ import { GitHubMark } from "../shared/github-mark.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { useNow } from "../shared/use-now.ts";
+import { RecipeViewer } from "./later-steps.ts";
 import type { OnboardingStep } from "./onboarding-steps.ts";
-
-// The code editor is most of the page's code, and only a recipe the agent saved needs it: it loads
-// behind the earlier steps.
-const loadRecipeViewer = () => import("../repositories/recipe-viewer.tsx");
-const RecipeViewer = lazy(() =>
-  loadRecipeViewer().then((module) => ({ default: module.RecipeViewer })),
-);
 
 const CAPTIONS: {
   readonly [Step in Exclude<OnboardingStep, "repository">]: { title: string; detail?: string };
@@ -66,9 +59,6 @@ export function StepVisual(props: {
   sandbox: SandboxDetails | undefined;
 }) {
   const { step, repository } = props;
-  useEffect(() => {
-    loadRecipeViewer().catch(noop);
-  }, []);
   if (step === "repository") return <RepositoryArt repository={repository} />;
   if (step === "sandbox" && repository !== undefined) {
     return <FollowedSetup {...props} step={step} repository={repository} />;

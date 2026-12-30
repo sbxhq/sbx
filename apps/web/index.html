@@ -10,30 +10,6 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- The page's first reads go out while its code downloads, not after it. Only for the
-      organization this browser showed last, so a visitor who never signed in sends none
-      (src/shared/early-reads.ts hands each answer to the call that asks for it). -->
-    <script>
-      try {
-        const [, slug, page] = location.pathname.split("/");
-        const opened = JSON.parse(localStorage.getItem("sbx-opened-organization"));
-        if (opened !== null && opened.slug === slug) {
-          const reads = (window.sbxEarlyReads = {});
-          const read = (path, headers) => {
-            reads[path] = { headers, answer: fetch(path, { headers }).catch(() => null) };
-          };
-          read("/api/auth/get-session", {});
-          read("/api/accounts/me", {});
-          const paths = ["/api/repositories", "/api/sandboxes", "/api/billing"];
-          if (page === "get-started") {
-            paths.push("/api/connections", "/api/connections/providers", "/api/github/app");
-          }
-          for (const path of paths) read(path, { "x-sbx-organization": opened.id });
-        }
-      } catch {
-        // Without storage, or with something else in it, the page reads as it goes.
-      }
-    </script>
   </head>
   <body>
     <div id="root"></div>

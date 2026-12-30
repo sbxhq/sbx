@@ -1,4 +1,4 @@
-import { useMatchRoute } from "@tanstack/react-router";
+import { CatchBoundary, useMatchRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 import { useSlug } from "../organizations/use-slug.ts";
@@ -30,8 +30,11 @@ export function SetupGuide() {
     return null;
   }
   return (
-    <Suspense>
-      <GuideButton repositoryId={setupRepository.repositoryId} />
-    </Suspense>
+    // Without its code there is no guide, and the page it sits on stays.
+    <CatchBoundary getResetKey={() => setupRepository.repositoryId} errorComponent={() => null}>
+      <Suspense>
+        <GuideButton repositoryId={setupRepository.repositoryId} />
+      </Suspense>
+    </CatchBoundary>
   );
 }
