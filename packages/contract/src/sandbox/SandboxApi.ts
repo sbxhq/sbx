@@ -11,7 +11,7 @@ import { BranchName } from "../repository/fields.ts";
 import { BaseImageNotBuilt, ConnectionUnavailable, NoConnection } from "../connection/errors.ts";
 import { LoginUser } from "../connection/fields.ts";
 import { ServicesNotConnected } from "../service/errors.ts";
-import { IDLE_TIMEOUT_MINUTES } from "./fields.ts";
+import { IDLE_TIMEOUT_MINUTES, SandboxName } from "./fields.ts";
 import { SandboxActionNotAllowed, SandboxCredentialRefused, SandboxNotFound } from "./errors.ts";
 import { SshHost } from "./ssh.ts";
 import {
@@ -42,6 +42,12 @@ export const DEFAULT_IDLE_TIMEOUT_MINUTES = 60;
 export const CreateSandbox = Schema.Struct({
   repositoryId: RepositoryId,
   branch: Schema.optionalKey(BranchName),
+  name: Schema.optionalKey(SandboxName).annotate({
+    description: "What to call it. Without one, its branch and when it started: main-dec30-1810",
+  }),
+  timeZone: Schema.optionalKey(Schema.String).annotate({
+    description: "Time zone of the start time in the name, such as Europe/Berlin. UTC without one",
+  }),
   idleTimeoutMinutes: Schema.optionalKey(IdleTimeoutMinutes),
 });
 
@@ -60,6 +66,8 @@ export const SandboxDetails = Schema.Struct({
   /** None, with no branch, for a plain sandbox: an agent's, for a repository sbx doesn't know. */
   repositoryId: Schema.NullOr(RepositoryId),
   branch: Schema.NullOr(Schema.String),
+  /** What a person called it, or its branch and when it started. */
+  name: Schema.String,
   /** Its name in `~/.ssh/config`, which `sbx sandbox create` and `sbx ssh-config` write: `ssh <sshHost>` gets in. */
   sshHost: SshHost,
   /** Whom `ssh <sshHost>` logs in as: its provider's login user. */

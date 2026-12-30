@@ -6,6 +6,7 @@ import {
   type RepositoryId,
   RunningSandboxLimitReached,
   type SandboxDetails,
+  SandboxName,
   ServicesNotConnected,
   fullNameOf,
 } from "@sbx/contract";
@@ -46,11 +47,11 @@ import { errorMessage } from "../account/auth-client.ts";
 import { type LimitReached, LimitDialog } from "../billing/limit-dialog.tsx";
 import { billingQuery } from "../billing/use-billing.ts";
 import { useServices } from "../services/use-services.ts";
+import { FieldInput } from "../shared/field-input.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
 import { showSandbox } from "./show-sandbox.ts";
 import { sandboxesQuery, useSandboxes } from "./use-sandboxes.ts";
-import { useSandboxNameOf } from "./use-sandbox-name-of.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
 const PAUSE_AFTER = [
@@ -76,6 +77,9 @@ const branchesQuery = (repositoryId: RepositoryId | undefined) =>
 /** A branch git accepts, or none for the default branch. */
 const BranchField = Schema.toStandardSchemaV1(Schema.Union([Schema.Literal(""), BranchName]));
 
+/** What to call it, or none to have sbx name it. */
+const NameField = Schema.toStandardSchemaV1(Schema.Union([Schema.Literal(""), SandboxName]));
+
 /**
  * A sandbox of a repository on one branch. A branch GitHub doesn't have yet starts from the default
  * branch. At the plan's limit it offers to pause a running one to make room.
@@ -88,25 +92,34 @@ export function NewSandboxDialog(props: {
 }) {
   const slug = useSlug();
   const queryClient = useQueryClient();
-  const sandboxNameOf = useSandboxNameOf();
   const navigate = useNavigate();
   const sandboxes = useSandboxes();
   const [limitReached, setLimitReached] = useState<LimitReached | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
   const firstId = props.repositoryId ?? props.repositories[0]?.id ?? "";
-  const start = async (value: { repositoryId: string; branch: string; pauseAfter: number }) => {
+  const start = async (value: {
+    repositoryId: string;
+    branch: string;
+    name: string;
+    pauseAfter: number;
+  }) => {
     const repository = props.repositories.find((each) => each.id === value.repositoryId);
     if (repository === undefined) return;
+    let named = {};
+    if (value.name !== "") named = { name: value.name };
     const sandbox = await runApi((client) =>
       client.sandbox.create({
         payload: {
           repositoryId: repository.id,
           branch: value.branch.trim() || repository.defaultBranch,
+          ...named,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           idleTimeoutMinutes: value.pauseAfter,
         },
       }),
     );
     captureAnalyticsEvent("sandbox created", {
+      named: value.name !== "",
       default_branch: sandbox.branch === repository.defaultBranch,
       pause_after_minutes: value.pauseAfter,
     });
@@ -121,6 +134,7 @@ export function NewSandboxDialog(props: {
     defaultValues: {
       repositoryId: firstId,
       branch: "",
+      name: "",
       pauseAfter: DEFAULT_IDLE_TIMEOUT_MINUTES,
     },
     onSubmit: async ({ value }) => {
@@ -230,6 +244,19 @@ export function NewSandboxDialog(props: {
                 );
               }}
             </form.Field>
+            <form.Field name="name" validators={{ onSubmit: NameField }}>
+              {(field) => (
+                <Field data-invalid={!field.state.meta.isValid}>
+                  <FieldLabel htmlFor="new-sandbox-name">Name</FieldLabel>
+                  <FieldInput
+                    field={field}
+                    id="new-sandbox-name"
+                    autoComplete="off"
+                    placeholder="Optional"
+                  />
+                </Field>
+              )}
+            </form.Field>
             <form.Field name="pauseAfter">
               {(field) => (
                 <Field>
@@ -292,7 +319,7 @@ export function NewSandboxDialog(props: {
               await form.handleSubmit();
             }}
           >
-            Pause {sandboxNameOf(running)} and start
+            Pause {running.name} and start
           </BusyButton>
         )}
       </LimitDialog>

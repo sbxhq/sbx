@@ -8,7 +8,9 @@ export function SandboxSkeletonRows(props: { count?: number | undefined }) {
   return (
     <SkeletonRows count={props.count}>
       <SandboxRowBlocks when="2 h ago">
-        <SandboxRowName startedBy="You">fix-checkout</SandboxRowName>
+        <SandboxRowName startedBy="You" branch="main">
+          main-dec30-1810
+        </SandboxRowName>
         <SandboxRowState detail="for 2 h 14 min">Running</SandboxRowState>
       </SandboxRowBlocks>
     </SkeletonRows>
