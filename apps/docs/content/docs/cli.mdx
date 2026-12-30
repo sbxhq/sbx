@@ -23,11 +23,11 @@ sbx login https://app.getsbx.com
 
 It prints a link and a code to approve in your browser, then keeps an API key in `~/.config/sbx/config.json`. In CI or for an agent, set `SBX_URL` and `SBX_API_KEY` instead.
 
-| Command      | Does                               |
-| ------------ | ---------------------------------- |
-| `sbx login`  | Signs in, approved in the browser. |
-| `sbx logout` | Signs out and deletes its API key. |
-| `sbx whoami` | Shows who you're signed in as.     |
+| Command      | Does                                                                 |
+| ------------ | -------------------------------------------------------------------- |
+| `sbx login`  | Signs in, approved in the browser. Keeps a sign-in that still works. |
+| `sbx logout` | Signs out and deletes its API key.                                   |
+| `sbx whoami` | Shows who you're signed in as.                                       |
 
 Commands take a repository as `owner/name`, and a sandbox by its name, SSH host or id, or the start of one. Add `--help` to any command for its flags.
 

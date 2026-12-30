@@ -3848,7 +3848,9 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   Auth's bearer plugin) it creates an API key named after the machine, keeps it in
   `~/.config/sbx/config.json` (mode 600) with the server's URL, and signs the session out.
   `sbx logout` deletes the key; Settings → Account lists a person's keys, each with Revoke.
-  Signing in again on the same machine deletes the key it held.
+  On a server its key still works on, `sbx login` only says who is signed in, since agents run it
+  on every setup; signing in as someone else there takes `sbx logout` first. A key the server refuses,
+  or another server, signs in again and deletes the key the machine held.
 
 ```
  terminal: sbx login <url>           sbx (Better Auth)                    browser, signed in

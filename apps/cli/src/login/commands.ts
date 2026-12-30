@@ -9,6 +9,11 @@ import { SbxClient } from "../SbxClient.ts";
 import { Credentials } from "./Credentials.ts";
 import { Login } from "./Login.ts";
 
+const whoami = Effect.fn("whoami")(function* (sbx: SbxClient["Service"]) {
+  const me = yield* sbx.call(sbx.client.account.me());
+  return `${me.user.name} (${me.user.email}) in ${me.currentOrganization.name}, on ${sbx.url.origin}`;
+});
+
 export const loginCommand = Command.make(
   "login",
   {
@@ -24,6 +29,19 @@ export const loginCommand = Command.make(
     const url = Option.orElse(server, () => Option.map(previous, (signedIn) => signedIn.url));
     if (Option.isNone(url)) {
       return yield* new SignInFailed({ reason: "Name the server: sbx login <server URL>" });
+    }
+    // An agent runs this on every setup, and a new sign-in needs the person each time.
+    if (Option.isSome(previous) && previous.value.url.origin === url.value.origin) {
+      const signedInAs = yield* whoami(yield* SbxClient.make).pipe(
+        Effect.asSome,
+        Effect.catchTag("ApiKeyRefused", () => Effect.succeedNone),
+      );
+      if (Option.isSome(signedInAs)) {
+        yield* Console.log(
+          `Already signed in as ${signedInAs.value}. To sign in as someone else, run sbx logout first.`,
+        );
+        return;
+      }
     }
     const login = yield* Login;
     const { savedLogin, user, apiKeyName } = yield* login.signIn(url.value);
@@ -70,11 +88,7 @@ export const whoamiCommand = Command.make(
   "whoami",
   {},
   Effect.fn("whoami")(function* () {
-    const sbx = yield* SbxClient;
-    const me = yield* sbx.call(sbx.client.account.me());
-    yield* Console.log(
-      `${me.user.name} (${me.user.email}) in ${me.currentOrganization.name}, on ${sbx.url.origin}`,
-    );
+    yield* Console.log(yield* whoami(yield* SbxClient));
   }),
 ).pipe(
   Command.withDescription("Show who the CLI is signed in as"),
