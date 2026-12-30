@@ -47,6 +47,7 @@ export * from "./sandbox/SandboxApi.ts";
 export * from "./process/errors.ts";
 export * from "./process/ProcessApi.ts";
 export * from "./sandbox/ssh.ts";
+export * from "./sandbox/start.ts";
 export * from "./sandbox/states.ts";
 export * from "./sandbox/vm.ts";
 export * from "./service/errors.ts";

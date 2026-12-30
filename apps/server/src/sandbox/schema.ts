@@ -69,6 +69,8 @@ export const sandboxes = pgTable(
     /** The step its last start reached, outside the machine's record; only a start shows it. */
     startStep: text("start_step").$type<StartStep>(),
     startStepAt: timestamp("start_step_at", { withTimezone: true }),
+    /** How much of the VM's files the provider had copied in, in the machine step; none if it didn't say. */
+    startCopiedPercent: integer("start_copied_percent"),
     operationId: text("operation_id").$type<OperationId>(),
     externalId: text("external_id"),
     revision: integer("revision").notNull(),
@@ -114,6 +116,7 @@ export const sandboxes = pgTable(
       isOneOf(table.applicationState, ApplicationState.literals),
     ),
     check("sandboxes_start_step", isOneOf(table.startStep, StartStep.literals)),
+    check("sandboxes_start_copied_percent", sql`${table.startCopiedPercent} between 0 and 100`),
     check(
       "sandboxes_operation_only_in_transient_states",
       sql`(${table.operationId} is not null) = (${isOneOf(table.state, TransientSandboxState.literals)})`,

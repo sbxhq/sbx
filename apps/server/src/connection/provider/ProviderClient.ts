@@ -34,6 +34,17 @@ export const ProviderSandboxStates = {
 export const ProviderSandboxState = Schema.Literals(Object.values(ProviderSandboxStates));
 export type ProviderSandboxState = typeof ProviderSandboxState.Type;
 
+/**
+ * How far a provider sandbox that is still `starting` is: the provider's own word for where it is,
+ * and how much of its files are copied in, for a provider that restores them after it boots. Both
+ * only inform: a copy can end short of 100 percent, so nothing waits for it.
+ */
+export const StartingDetail = Schema.Struct({
+  phase: Schema.String,
+  copiedPercent: Schema.NullOr(Schema.Int),
+});
+export type StartingDetail = typeof StartingDetail.Type;
+
 /** The label every provider sandbox carries, with its sandbox's id as the value. */
 export const SANDBOX_LABEL = "sbx";
 
@@ -191,6 +202,10 @@ export type ProviderClient = {
   readonly state: (
     externalId: string,
   ) => Effect.Effect<Option.Option<ProviderSandboxState>, ProviderError>;
+  /** What the provider says of one that is `starting`; none when it says nothing, or it isn't. */
+  readonly startingDetail?: (
+    externalId: string,
+  ) => Effect.Effect<Option.Option<StartingDetail>, ProviderError>;
   /**
    * Pauses the provider sandbox: its disk (and, where the provider can, its memory) is kept.
    * Pausing a paused one succeeds.

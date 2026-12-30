@@ -7,11 +7,13 @@ import {
   SandboxStatuses,
   type ServiceResourceDetails,
   type RepositoryId,
+  failedStepOf,
   fullNameOf,
   nextStepsOf,
   patienceMinutesOf,
   problemOf,
   recipeServiceGapsOf,
+  startDetailOf,
 } from "@sbx/contract";
 import { Argument, Command, Flag } from "effect/cli";
 import * as Clock from "effect/Clock";
@@ -121,6 +123,15 @@ const statusLineOf = (sandboxDetails: SandboxDetails) =>
     ),
   ].join("\n");
 
+/** Its status, the step of its start and how far that is, such as how much of its files are in. */
+const startLineOf = ({ sshHost, status, startProgress }: SandboxDetails) => {
+  const statusLine = `${sshHost}: ${status}`;
+  if (startProgress === null || failedStepOf({ status, startProgress }) !== null) return statusLine;
+  const startDetail = startDetailOf(startProgress);
+  if (startDetail === null) return `${statusLine}, ${startProgress.step}`;
+  return `${statusLine}, ${startProgress.step} (${startDetail.toLowerCase()})`;
+};
+
 /**
  * Watches a sandbox until its app is up. Fails with why and what to do next when it ends without
  * it, or stays in one status for longer than any start takes, so a script never waits for good.
@@ -141,17 +152,25 @@ const waitUntilReady = Effect.fnUntraced(function* (startedSandboxDetails: Sandb
     }
     yield* Effect.sleep(WAIT_INTERVAL);
     const lastStatus = sandboxDetails.status;
+    const lastStartLine = startLineOf(sandboxDetails);
     sandboxDetails = yield* sbx.call(
       sbx.client.sandbox.get({ params: { sandboxId: sandboxDetails.id } }),
     );
     if (sandboxDetails.status !== lastStatus) {
       statusSince = yield* Clock.currentTimeMillis;
-      yield* Console.log(`${sandboxDetails.sshHost}: ${sandboxDetails.status}`);
+    }
+    const startLine = startLineOf(sandboxDetails);
+    // Where it settled is said once, below: with its previews, or as the error.
+    if (startLine !== lastStartLine && !Schema.is(SettledStatus)(sandboxDetails.status)) {
+      yield* Console.log(startLine);
     }
   }
   if (!Schema.is(ReadyStatus)(sandboxDetails.status)) {
+    const failedStep = failedStepOf(sandboxDetails);
+    let endedStatus = `${sandboxDetails.sshHost} ended ${sandboxDetails.status}.`;
+    if (failedStep !== null) endedStatus = `${endedStatus} ${failedStep}:`;
     return yield* new SandboxNotReady({
-      outcome: `${sandboxDetails.sshHost} ended ${sandboxDetails.status}.`,
+      outcome: endedStatus,
       problem: problemOf(sandboxDetails),
       nextSteps: nextStepsOf(sandboxDetails),
     });
