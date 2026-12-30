@@ -1,7 +1,7 @@
 import { Button } from "@sbx/ui/components/button";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+
+import { useCopy } from "./use-copy.ts";
 
 /** Copies a value; its label says "Copied" for a moment, in the same width. */
 export function CopyButton(props: {
@@ -10,27 +10,10 @@ export function CopyButton(props: {
   size?: "default" | "sm";
   onCopied?: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { copied, copy } = useCopy(props.value, props.onCopied);
   const label = props.label ?? "Copy";
   return (
-    <Button
-      variant="outline"
-      size={props.size ?? "default"}
-      onClick={() => {
-        navigator.clipboard.writeText(props.value).then(
-          () => {
-            setCopied(true);
-            props.onCopied?.();
-          },
-          () => toast.error("Couldn't copy. Your browser blocked it."),
-        );
-      }}
-    >
+    <Button variant="outline" size={props.size ?? "default"} onClick={copy}>
       {!copied && <CopyIcon aria-hidden="true" />}
       {copied && <CheckIcon aria-hidden="true" />}
       <span className="grid">

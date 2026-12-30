@@ -30,11 +30,11 @@ import { billingQuery } from "../billing/use-billing.ts";
 import { useConnections } from "../connections/use-connections.ts";
 import { sandboxesQuery } from "../sandboxes/use-sandboxes.ts";
 import { runApi } from "../shared/run-api.ts";
-import { ConfirmDialog } from "../shared/confirm-dialog.tsx";
 import { SettingControl } from "../shared/setting-control.tsx";
 import { SettingLabel } from "../shared/setting-label.tsx";
 import { SettingRow } from "../shared/setting-row.tsx";
 import { SettingSelect } from "../shared/setting-select.tsx";
+import { TypeNameDialog } from "../shared/type-name-dialog.tsx";
 import { connectionIdOf, NOT_CONNECTED } from "./connection-items.ts";
 import { repositoriesQuery } from "./use-repositories.ts";
 import { repositoryQuery } from "./use-repository.ts";
@@ -247,12 +247,13 @@ function DeleteRepository(props: { repository: RepositoryDetails; allowed: boole
           </Button>
         </SettingControl>
       </SettingRow>
-      <ConfirmDialog
+      <TypeNameDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${fullName}?`}
-        description="Your code on GitHub stays."
-        confirmLabel="Delete"
+        name={fullName}
+        title={`Delete ${fullName}`}
+        description="Everything but your code on GitHub is gone for good."
+        confirmLabel="Delete repository"
         onConfirm={async () => {
           await runApi((client) =>
             client.repository.remove({ params: { repositoryId: repository.id } }),

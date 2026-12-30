@@ -1,4 +1,11 @@
-import { problemOf, type SandboxDetails, type SandboxStatus, SandboxStatuses } from "@sbx/contract";
+import {
+  failedStepOf,
+  problemOf,
+  type SandboxDetails,
+  type SandboxStatus,
+  SandboxStatuses,
+  startDetailOf,
+} from "@sbx/contract";
 
 import { duration } from "../shared/relative-time.ts";
 
@@ -30,9 +37,10 @@ export const sandboxStatusOf = (sandboxDetails: SandboxDetails, now: number) => 
   const status = STATUS[sandboxDetails.status];
   const problem = problemOf(sandboxDetails);
   let detail = "";
+  if (status.tone === "progress") detail = startDetailOf(sandboxDetails.startProgress) ?? "";
   if (status.tone === "success") detail = `for ${duration(sandboxDetails.createdAt, now)}`;
   if (sandboxDetails.pausesAt !== null && status.tone === "success")
     detail = `Pauses at ${timeFormat.format(sandboxDetails.pausesAt)} if unused`;
-  if (problem !== null) detail = problem.split("\n")[0] ?? "";
+  if (problem !== null) detail = failedStepOf(sandboxDetails) ?? problem.split("\n")[0] ?? "";
   return { ...status, detail, problem };
 };
