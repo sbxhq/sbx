@@ -44,7 +44,9 @@ Paste this into your agent, in the repository's checkout:
 Set up sbx for <owner>/<repository>, the repository in this checkout, and start its first sandbox.
 
 1. If `sbx --version` fails, install it: `curl -fsSL https://app.getsbx.com/install.sh | sh`.
-2. Run `sbx login https://app.getsbx.com` and wait until I approve it.
+2. Run `sbx whoami`. If it names me on https://app.getsbx.com, go on to step 3.
+   Otherwise run `sbx login https://app.getsbx.com`, show me its link and code, and wait
+   until I approve it.
 3. Run `sbx recipe prompt <owner>/<repository>` and follow it to write the recipe. Saving it
    lists what each service still needs.
 4. If services the app needs aren't connected, tell me all of them and wait. I connect
@@ -63,7 +65,7 @@ Set up sbx for <owner>/<repository>, the repository in this checkout, and start 
    whether to send them as feedback. Keep the file until I have answered.
 ```
 
-It writes the [recipe](/docs/recipes) and starts the first sandbox. You approve the sign-in.
+It writes the [recipe](/docs/recipes) and starts the first sandbox. You approve the sign-in the first time.
 
 </Step>
 <Step>
