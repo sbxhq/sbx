@@ -1697,15 +1697,15 @@ are. `POST /api/sandboxes` takes `{ repositoryId }`, refused for a repository no
      ─▶ StartProcesses (process-compose up, with a config generated from sbx.yaml)
      ─▶ CheckHealth (process-compose project is-ready --wait)
      ─▶ RecordApplicationState (healthy, failed with the step's output, unverified)
- restart: ReadSandboxSetup, keep or replace the VM, StopSetup; a kept VM reads the recipe it was
-          prepared for (ReadPrepared): never finished → RunRepositorySteps; an older recipe →
+ restart: ReadSandboxSetup, keep or replace the VM, StopSetup; a kept VM stops the old app
+          (StopProcesses), then reads the recipe it was prepared for (ReadPrepared): never finished → RunRepositorySteps; an older recipe →
           RunRecipeSteps (its steps, mise install and prepare in the checkout as it is, no clone);
           this recipe → nothing; then RecordWorkspaceReady, and the app's job as for a create
- resume:  ReadSandboxSetup, resume, ReadProcessesRunning: a VM that kept its processes still
-          runs them, and the app's job's StartProcesses updates them in place; one that didn't
-          first gets the recipe changed while it was paused (ReadPrepared, as a restart that keeps
-          the VM), and the app's job runs RunSetup and StartProcesses; no setup when they kept
-          running
+ resume:  ReadSandboxSetup, resume, ReadProcessesRunning, and the recipe changed while it was
+          paused (ReadPrepared, as a restart that keeps the VM). The app's job, for a VM that kept
+          its processes, asks whether they are current (ReadProcessesCurrent: the recipe, setup and
+          env they started with): yes → StartProcesses updates them in place, no setup; no, or a VM
+          that kept none → StopProcesses, RunSetup, StartProcesses
 ```
 
 - Running the app's own commands (the recipe's steps, `setup`, starting processes, the health
@@ -1718,8 +1718,11 @@ are. `POST /api/sandboxes` takes `{ repositoryId }`, refused for a repository no
 - A VM keeps the fingerprint of the recipe it was prepared for (`~/.sbx/prepared`), so a restart
   that keeps it applies a recipe changed since: the recipe's steps, `mise install` and `prepare` run again in
   the checkout as it is. The clone doesn't, since it deletes the checkout and the work in it. A
-  resume does the same when the VM's processes didn't survive the pause; one whose processes did
-  only updates them. Whether they survived is asked of process-compose in the VM, not of the
+  resume does the same. Processes that survived the pause stay only when they were started with the
+  recipe, `setup` and env there are now (`~/.sbx/started` keeps their fingerprint); otherwise they
+  stop and `setup` runs before they start again, since it may write what they read (2026-12-30: a
+  `setup` changed while paused was skipped, and the app stopped on the key it would have written).
+  Whether they survived is asked of process-compose in the VM, not of the
   provider: only E2B keeps them, Daytona and Boat boot the VM again, Modal's memory snapshot
   restores the files and the sandbox's own entrypoint but not the processes started in it, and a
   server that died before the pause leaves nothing running on any of them.
@@ -3852,7 +3855,9 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   Auth's bearer plugin) it creates an API key named after the machine, keeps it in
   `~/.config/sbx/config.json` (mode 600) with the server's URL, and signs the session out.
   `sbx logout` deletes the key; Settings → Account lists a person's keys, each with Revoke.
-  Signing in again on the same machine deletes the key it held.
+  On a server its key still works on, `sbx login` only says who is signed in, since agents run it
+  on every setup; signing in as someone else there takes `sbx logout` first. A key the server refuses,
+  or another server, signs in again and deletes the key the machine held.
 
 ```
  terminal: sbx login <url>           sbx (Better Auth)                    browser, signed in
@@ -4811,7 +4816,8 @@ Every start (create, restart, resume) is split in two at the point a template al
 
 ```
  SandboxRun (create, restart, resume): the workspace, what the agent waits for
-   … the VM runs ─▶ StopSetup (restart) ─▶ StartSsh ─▶ WriteGitHubAccess ─▶ the checkout
+   … the VM runs ─▶ StopSetup (restart) ─▶ StartSsh ─▶ WriteGitHubAccess
+     ─▶ StopProcesses (restart) ─▶ the checkout
    (FetchBranch, or RunRepositorySteps / RunRecipeSteps as today, MarkPrepared; a resume:
    ReadProcessesRunning) ─▶ CheckOutPullRequestHead
    ├─ all done:   RecordWorkspaceReady: running, application_state starting
@@ -4826,9 +4832,10 @@ Every start (create, restart, resume) is split in two at the point a template al
      ─▶ WriteApplicationState(starting, StartApplication) ─▶ StopProcesses
      ─▶ RunSetup ─▶ StartProcesses ─▶ CheckHealth ─▶ RecordApplicationState (healthy, failed,
      unverified) ─▶ WriteApplicationState(the outcome) ─▶ ReportPullRequestDone
-   before each phase (ReadApplicationInProgress, ReadBeforeStartingApplication,
-     ReadBeforeHealthCheck, ReadBeforeRecordingApplicationState): the sandbox still running at
-     the job's revision, else it ends, recording nothing
+   before each phase (ReadApplicationInProgress, ReadBeforeStartingApplication, ReadBeforeSetup,
+     ReadBeforeStartingProcesses, ReadBeforeHealthCheck, ReadBeforeRecordingApplicationState),
+     and every 2 seconds during AwaitServiceResources, RunSetup and CheckHealth: the sandbox
+     still running at the job's revision, else it ends, recording nothing
    WriteApplicationState ─▶ /var/lib/sbx/application/ in the VM: sbx-app, and the shells' notice
 
  spawn ─▶ SandboxStore.ensure ─▶ running?
@@ -4855,6 +4862,13 @@ Every start (create, restart, resume) is split in two at the point a template al
   then KILL (`StopSetup`, beside `StopRunner`), so two setups never run at once and a pause doesn't
   snapshot one halfway. A delete only destroys the VM. A resume finds no processes running after a
   setup that never finished, so it runs setup again, as it does after a reboot.
+- **A restart that is done has stopped the old app (2026-12-30).** The next start's job waits in the
+  same queue as the last one's, which could sit in its health check for the whole `health_timeout`
+  (or, once a pause cut its command off, until that command's deadline): a restart reported success
+  in two seconds while the old command kept running. So the restart itself stops the processes, and
+  a job's long waits end within seconds once its revision is no longer the sandbox's
+  (`untilMovedOn`). `e2e/sandbox-restart.test.ts` drives both, and the resumes above, with the real
+  jobs, scripts and process-compose.
 - **`unprepared`**, a new `application_state`: the VM runs but has no workspace, with why in
   `application_detail`. Only the workspace's steps record it, and a restart prepares the workspace
   again in the same VM. `failed` keeps meaning the app didn't start; the agent can still work, and

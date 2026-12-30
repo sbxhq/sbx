@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stops every process process-compose runs and process-compose itself; process-compose ends each
-# process's group with TERM, then KILL after its shutdown timeout, and returns once all are gone.
+# process's group with TERM, then KILL after its shutdown timeout, and returns once all are gone. A
+# health check still waiting for them (check-health.sh) ends too.
 set -euo pipefail
 
 directory="$HOME/.sbx"
@@ -9,6 +10,7 @@ export PC_LOG_FILE="$directory/process-compose.log" NO_COLOR=1 PC_API_TOKEN_PATH
 mkdir -p "$directory" "${XDG_CONFIG_HOME:-$HOME/.config}/process-compose"
 compose() { process-compose --use-uds --unix-socket "$socket" "$@"; }
 
+pkill -TERM -f "^(\S*/)?process-compose .*--unix-socket $socket project is-ready" || true
 if ! compose project state > /dev/null 2>&1; then
   # Not running (never started, or a pause didn't keep them), or running with another token, which
   # refuses this one: TERM stops it and its processes all the same.
