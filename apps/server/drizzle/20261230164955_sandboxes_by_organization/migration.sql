@@ -1,0 +1,1 @@
+CREATE INDEX "sandboxes_organization_id_index" ON "sandboxes" ("organization_id");
