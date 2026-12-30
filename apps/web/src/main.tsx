@@ -1,6 +1,12 @@
 import "@sbx/ui/globals.css";
 import { TooltipProvider } from "@sbx/ui/components/tooltip";
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  noop,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -34,6 +40,12 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+}
+
+// The opened page's code downloads while the session and the account are read, not after them.
+const [openedRoutes] = router.getMatchedRoutes(router.latestLocation.pathname);
+for (const route of openedRoutes) {
+  void router.loadRouteChunk(route)?.catch(noop);
 }
 
 const root = document.getElementById("root");

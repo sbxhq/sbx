@@ -5,15 +5,14 @@ import { Tray, TrayRowText } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { useGitHubApp } from "../account/use-github-app.ts";
 import { useLinkedGitHubAccount } from "../account/use-linked-github-account.ts";
 import { useAgentAccounts } from "../agents/use-agent-accounts.ts";
 import { usePlanIncludes } from "../billing/use-plan-includes.ts";
 import { useConnections } from "../connections/use-connections.ts";
-import { AgentPrompt } from "../repositories/agent-prompt.tsx";
-import { githubRepositoriesQuery } from "../repositories/repository-picker.tsx";
+import { githubRepositoriesQuery } from "../repositories/github-repositories-query.ts";
 import { useRepositories } from "../repositories/use-repositories.ts";
 import { useSandboxes } from "../sandboxes/use-sandboxes.ts";
 import { SbxWordmark } from "../shared/sbx-wordmark.tsx";
@@ -21,12 +20,15 @@ import { SkeletonRows } from "../shared/skeleton-rows.tsx";
 import { SplitLayout } from "../shared/split-layout.tsx";
 import { SplitAside } from "../shared/split-aside.tsx";
 import { ONBOARDING_STEPS, type OnboardingStep } from "./onboarding-steps.ts";
-import { CodingAgentsStep } from "./coding-agents-step.tsx";
-import { GitHubStep } from "./github-step.tsx";
+import {
+  AgentPrompt,
+  CodingAgentsStep,
+  GitHubStep,
+  RepositoryStep,
+  SetupStatus,
+} from "./later-steps.ts";
 import { ProviderStep } from "./provider-step.tsx";
-import { RepositoryStep } from "./repository-step.tsx";
 import { startSetup, useSetupRepository } from "./setup-repository.ts";
-import { SetupStatus } from "./setup-status.tsx";
 import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
 import { useSlug } from "../organizations/use-slug.ts";
@@ -202,37 +204,39 @@ export function GetStartedPage() {
               </SkeletonRows>
             </Tray>
           )}
-          {!loading && step === "provider" && (
-            <ProviderStep connections={connected} onConnected={() => openStep("provider")} />
-          )}
-          {!loading && step === "github" && <GitHubStep />}
-          {!loading && step === "repository" && (
-            <RepositoryStep
-              repositories={list}
-              connections={connected}
-              picked={picked}
-              changing={changing}
-              onChoose={(repositoryId) => {
-                setChosenId(repositoryId);
-                setChanging(false);
-              }}
-              onChange={() => setChanging(true)}
-            />
-          )}
-          {!loading && step === "agent" && picked !== undefined && (
-            <AgentPrompt repository={picked} />
-          )}
-          {!loading && step === "coding-agents" && (
-            <CodingAgentsStep
-              repository={picked}
-              finishLabel={nextLabel}
-              onBack={() => openStep(steps[index - 1]?.id ?? "provider")}
-              onFinish={next}
-            />
-          )}
-          {!loading && step === "sandbox" && picked !== undefined && (
-            <SetupStatus repositoryId={picked.id} />
-          )}
+          <Suspense>
+            {!loading && step === "provider" && (
+              <ProviderStep connections={connected} onConnected={() => openStep("provider")} />
+            )}
+            {!loading && step === "github" && <GitHubStep />}
+            {!loading && step === "repository" && (
+              <RepositoryStep
+                repositories={list}
+                connections={connected}
+                picked={picked}
+                changing={changing}
+                onChoose={(repositoryId) => {
+                  setChosenId(repositoryId);
+                  setChanging(false);
+                }}
+                onChange={() => setChanging(true)}
+              />
+            )}
+            {!loading && step === "agent" && picked !== undefined && (
+              <AgentPrompt repository={picked} />
+            )}
+            {!loading && step === "coding-agents" && (
+              <CodingAgentsStep
+                repository={picked}
+                finishLabel={nextLabel}
+                onBack={() => openStep(steps[index - 1]?.id ?? "provider")}
+                onFinish={next}
+              />
+            )}
+            {!loading && step === "sandbox" && picked !== undefined && (
+              <SetupStatus repositoryId={picked.id} />
+            )}
+          </Suspense>
           {step !== "coding-agents" && (
             <div className="flex items-center justify-between gap-3">
               <span>

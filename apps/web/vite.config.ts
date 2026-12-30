@@ -2,7 +2,30 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite-plus";
+import { defineConfig, loadEnv, type Plugin } from "vite-plus";
+
+// The text and heading fonts start with the page's styles, not once text is drawn: the first screen
+// would show in a fallback font and move as they arrive.
+const preloadFonts: Plugin = {
+  name: "preload-fonts",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, { bundle }) =>
+      Object.keys(bundle ?? {})
+        .filter((fileName) => /\/(inter|outfit)-latin-wght-normal-[^/]+\.woff2$/.test(fileName))
+        .map((fileName) => ({
+          tag: "link",
+          attrs: {
+            rel: "preload",
+            as: "font",
+            type: "font/woff2",
+            href: `/${fileName}`,
+            crossorigin: true,
+          },
+          injectTo: "head",
+        })),
+  },
+};
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, "");
@@ -18,6 +41,7 @@ export default defineConfig(({ mode }) => {
         presets: [reactCompilerPreset()],
       }),
       tailwindcss(),
+      preloadFonts,
     ],
     resolve: {
       alias: { "@": `${import.meta.dirname}/src` },
@@ -28,10 +52,11 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               // Route loaders import every feature's queries, and those import small contract
-              // modules: one chunk for them all, not a request each before the first paint.
+              // modules: one chunk for them all, not a request each before the first paint. The two
+              // hooks that parse a recipe stay out, since no loader needs them and parsers are large.
               {
                 name: "queries",
-                test: /apps\/web\/src\/[^/]+\/use-[^/]+\.ts$|packages\/contract\/src\/(ids|sandbox\/states|[^/]+\/fields|organization\/roles)\.ts$/,
+                test: /apps\/web\/src\/[^/]+\/use-(?!setup-progress|open-setting-choices)[^/]+\.ts$|packages\/contract\/src\/(ids|sandbox\/states|[^/]+\/fields|organization\/roles)\.ts$/,
               },
             ],
           },

@@ -20,16 +20,17 @@ import {
   TrayRowTitle,
 } from "@sbx/ui/components/tray";
 import { BoxIcon, FolderGit2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { useAgentVendors } from "../agents/use-agent-vendors.ts";
-import { RecipeViewer } from "../repositories/recipe-viewer.tsx";
+import { RecipeEditorSkeleton } from "../repositories/recipe-editor-skeleton.tsx";
 import { useRepository } from "../repositories/use-repository.ts";
 import { sandboxStatusOf, type Tone } from "../sandboxes/sandbox-status-of.ts";
 import { GitHubMark } from "../shared/github-mark.tsx";
 import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { useNow } from "../shared/use-now.ts";
+import { RecipeViewer } from "./later-steps.ts";
 import type { OnboardingStep } from "./onboarding-steps.ts";
 
 const CAPTIONS: {
@@ -79,7 +80,9 @@ function FollowedSetup(props: {
   return (
     <div className="grid h-full content-start gap-8 overflow-y-auto px-12 py-16">
       <Caption title="The recipe" />
-      <RecipeViewer repositoryId={props.repository.id} />
+      <Suspense fallback={<RecipeEditorSkeleton />}>
+        <RecipeViewer repositoryId={props.repository.id} />
+      </Suspense>
     </div>
   );
 }
