@@ -878,12 +878,13 @@ connection's key rejected, so a 403 is `rejected` unless the answer says the key
 (`sbx/no-forbidden-as-unauthorized`). A step that meets an open circuit waits it out for up to ten minutes. A
 provider failure marked `retryable` is tried again; any other failure is
 recorded as `failed` (a delete keeps retrying with backoff). Where the connection's webhook is
-registered, a wait is the Workflow's `waitForEvent` for three minutes, after which one read
-decides; elsewhere it polls. The event's type names the operation, the target state and the VM
+registered, a wait is the Workflow's `waitForEvent`, a minute at a time with a read after each;
+elsewhere it polls. The event's type names the operation, the target state and the VM
 (`providerSignalType`), and the observer sends it to the instance running the sandbox's queue
 (`Outbox.runningInstanceOf`, `signalProvider`). Waiting for a state fails at once
-when the VM is gone or `failed`, and after three minutes when it is still `starting` or
-`pausing`; a create then destroys the VM it made, so none is left running, and
+when the VM is gone or `failed`, and after three minutes without progress
+(`ProviderClient.startingDetail`; a provider that says nothing gets three minutes in all), or twenty
+in all, when it is still `starting` or `pausing`; a create then destroys the VM it made, so none is left running, and
 stops pointing at it (`releasesProviderSandbox`). When that destroy still fails after ten minutes,
 it becomes a **dead letter** (`dead-letter/`, `dead_letters`): parked for a person to retry or
 dismiss as a cleanup on its sandbox, provider or service in the web app, never retried on its own; a retry runs in the

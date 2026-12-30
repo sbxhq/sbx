@@ -38,6 +38,7 @@ import {
   ProviderSandboxStates,
   isPortClosedBy,
   SANDBOX_LABEL,
+  startingPhaseOf,
 } from "../ProviderClient.ts";
 import {
   cleanupCommand,
@@ -1134,6 +1135,14 @@ export const InstaboxClient = (configuration: {
       machineOf("state", externalId).pipe(
         Effect.map(Option.flatMap(stateOf)),
         asProviderCall("state"),
+      ),
+
+    startingDetail: (externalId) =>
+      machineOf("startingDetail", externalId).pipe(
+        Effect.map((machine) =>
+          Option.flatMap(machine, (known) => startingPhaseOf(stateOf(known), known.state)),
+        ),
+        asProviderCall("startingDetail"),
       ),
 
     pause,

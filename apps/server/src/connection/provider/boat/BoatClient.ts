@@ -221,9 +221,13 @@ const startingDetailOf = (sandbox: Boat.Sandbox): Option.Option<StartingDetail> 
   if (sandbox.hydration === undefined || sandbox.hydration === null) {
     return Option.some({ phase: sandbox.state, copiedPercent: null });
   }
-  const { phase, percent } = sandbox.hydration;
-  if (percent === null) return Option.some({ phase, copiedPercent: null });
-  return Option.some({ phase, copiedPercent: Math.min(100, Math.max(0, Math.floor(percent))) });
+  const { phase, percent, entriesDone, entriesTotal } = sandbox.hydration;
+  const copied = { phase, copiedFiles: entriesDone, totalFiles: entriesTotal };
+  if (percent === null) return Option.some({ ...copied, copiedPercent: null });
+  return Option.some({
+    ...copied,
+    copiedPercent: Math.min(100, Math.max(0, Math.floor(percent))),
+  });
 };
 
 /**

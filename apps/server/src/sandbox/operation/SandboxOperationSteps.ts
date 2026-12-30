@@ -17,8 +17,10 @@ import {
   APPLICATION_ENV_FILE,
   APPLICATION_ENV_HOOK,
   LOGIN_USERS,
+  MACHINE_START_MINUTES,
   SETUP_TIMEOUT_MINUTES,
 } from "@sbx/contract";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -130,16 +132,19 @@ const RETRY_FOR_TEN_MINUTES = Schedule.exponential("5 seconds").pipe(
   Schedule.upTo({ duration: "10 minutes" }),
 );
 
-/** While a provider sandbox is still `starting` or `pausing`: every second, for up to 3 minutes. */
-const TRANSITION_POLLING = Schedule.spaced("1 second").pipe(
-  Schedule.upTo({ duration: "3 minutes" }),
-);
+/** While a provider sandbox is still `starting` or `pausing`, until `waitLimitOf` ends the wait. */
+const TRANSITION_POLLING = Schedule.spaced("1 second");
 
 /**
- * How long a wait for a provider event lasts in all, as long as polling would have tried: one wait
- * after another, each followed by a state read, so whoever waits hears how far the start is.
+ * How long a wait goes on without progress: a provider that says nothing of a start gets this long
+ * in all, one that copies a large sandbox's files as long as they keep coming.
  */
-const EVENT_WAITS = ["", "2", "3"] as const;
+const STALLED_AFTER = Duration.minutes(3);
+
+/** The longest a start may take, however steadily it moves. */
+const START_LIMIT = Duration.minutes(MACHINE_START_MINUTES);
+
+/** One wait for a provider event; a state read and how far the start is come after each. */
 const EVENT_WAIT_TIME = Duration.minutes(1);
 
 /** How often a polled start reads how far it is, beside its state. */
@@ -302,9 +307,47 @@ const newerStartingDetail = (
 ): StartingDetail | null => {
   if (Option.isNone(read)) return previous;
   return {
-    phase: read.value.phase,
+    ...read.value,
     copiedPercent: read.value.copiedPercent ?? previous?.copiedPercent ?? null,
   };
+};
+
+/** A wait for a VM: how far its start is, everything it said so far, and when it last said something new. */
+type TransitionWait = {
+  readonly startingDetail: StartingDetail | null;
+  readonly readings: ReadonlySet<string>;
+  readonly progressedAt: number;
+};
+
+/**
+ * Progress is a reading not seen before: a new phase counts, and a provider that goes back and
+ * forth between two of them doesn't.
+ */
+const waitAfterReading = (
+  transitionWait: TransitionWait,
+  startingDetail: StartingDetail | null,
+  now: number,
+): TransitionWait => {
+  if (startingDetail === null) return transitionWait;
+  const { phase, copiedPercent, copiedFiles } = startingDetail;
+  const reading = JSON.stringify([phase, copiedPercent, copiedFiles]);
+  if (transitionWait.readings.has(reading)) return { ...transitionWait, startingDetail };
+  return {
+    startingDetail,
+    readings: new Set([...transitionWait.readings, reading]),
+    progressedAt: now,
+  };
+};
+
+/** Why a wait that began at `startedAt` ends now, for its error; none while it may go on. */
+const waitLimitOf = (startedAt: number, progressedAt: number, now: number) => {
+  if (now - startedAt >= Duration.toMillis(START_LIMIT)) {
+    return `within ${Duration.toMinutes(START_LIMIT)} minutes`;
+  }
+  if (now - progressedAt >= Duration.toMillis(STALLED_AFTER)) {
+    return `and made no progress for ${Duration.toMinutes(STALLED_AFTER)} minutes`;
+  }
+  return null;
 };
 
 const nonRetryableProviderError = (
@@ -654,21 +697,22 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             .state(externalId)
             .pipe(asProviderStep("ReadProviderSandboxState", Schema.Option(ProviderSandboxState)));
 
-        const stillTransitioningAfterDeadline = (
+        const stillTransitioningAtLimit = (
           waitTarget: WaitTarget,
+          waitLimit: string,
           providerSandboxState: ProviderSandboxState,
           startingDetail: StartingDetail | null,
         ) =>
           nonRetryableProviderError(
             "WaitForProviderSandboxState",
             "timeout",
-            `The provider sandbox didn't become ${waitTarget}; it is still ${providerSandboxState}${startingWordsOf(startingDetail)}.`,
+            `The provider sandbox didn't become ${waitTarget} ${waitLimit}; it is still ${providerSandboxState}${startingWordsOf(startingDetail)}.`,
             providerId,
           );
 
         /**
-         * Reads how far the VM's start is and records it for whoever waits. It only informs, so a
-         * read that fails is left out and never fails the start.
+         * Reads how far the VM's start is, and records it for whoever waits. A read that fails is
+         * left out: it never fails the start, and counts as no progress.
          */
         const followStart = Effect.fnUntraced(function* (
           waitTarget: WaitTarget,
@@ -684,6 +728,16 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
               .pipe(Effect.catchTag("ProviderError", () => Effect.succeedNone)),
           );
           const copiedPercent = startingDetail?.copiedPercent ?? null;
+          if (
+            startingDetail !== null &&
+            (startingDetail.phase !== previous?.phase || copiedPercent !== previous.copiedPercent)
+          ) {
+            yield* Effect.logInfo("A VM's start moved on", {
+              sandboxId,
+              externalId,
+              ...startingDetail,
+            });
+          }
           if (copiedPercent !== null && copiedPercent !== previous?.copiedPercent) {
             yield* sandboxStore
               .recordCopiedPercent(sandboxId, { operationId }, copiedPercent)
@@ -696,35 +750,59 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           return startingDetail;
         });
 
-        /** Gone or `failed` fails at once; `starting` or `pausing` is read again until `TRANSITION_POLLING` ends. */
-        const pollForProviderSandboxState = Effect.fnUntraced(
-          function* (waitTarget: WaitTarget, externalId: string) {
-            const startingDetail = yield* Ref.make<StartingDetail | null>(null);
-            const following = Ref.get(startingDetail).pipe(
-              Effect.flatMap((previous) => followStart(waitTarget, externalId, previous)),
-              Effect.flatMap((newer) => Ref.set(startingDetail, newer)),
-              Effect.delay(STARTING_DETAIL_INTERVAL),
-              Effect.forever,
-            );
-            const polling = providerClient.state(externalId).pipe(
-              Effect.flatMap(checkReached(waitTarget, providerId)),
+        /** Gone or `failed` fails at once; `starting` or `pausing` is read again until `waitLimitOf`. */
+        const pollForProviderSandboxState = Effect.fnUntraced(function* (
+          waitTarget: WaitTarget,
+          externalId: string,
+        ) {
+          // Outside the step, so its retries share one limit and stay within the step's timeout.
+          const startedAt = yield* Clock.currentTimeMillis;
+          const transitionWait = yield* Ref.make<TransitionWait>({
+            startingDetail: null,
+            readings: new Set(),
+            progressedAt: startedAt,
+          });
+          const following = Effect.gen(function* () {
+            const { startingDetail } = yield* Ref.get(transitionWait);
+            const newer = yield* followStart(waitTarget, externalId, startingDetail);
+            const now = yield* Clock.currentTimeMillis;
+            yield* Ref.update(transitionWait, (latest) => waitAfterReading(latest, newer, now));
+          }).pipe(Effect.delay(STARTING_DETAIL_INTERVAL), Effect.forever);
+          const checkState = providerClient.state(externalId).pipe(
+            Effect.flatMap(checkReached(waitTarget, providerId)),
+            Effect.catchTag(
+              "StillTransitioning",
+              Effect.fnUntraced(function* (stillTransitioning) {
+                const { startingDetail, progressedAt } = yield* Ref.get(transitionWait);
+                const now = yield* Clock.currentTimeMillis;
+                const waitLimit = waitLimitOf(startedAt, progressedAt, now);
+                if (waitLimit === null) return yield* stillTransitioning;
+                return yield* stillTransitioningAtLimit(
+                  waitTarget,
+                  waitLimit,
+                  stillTransitioning.providerSandboxState,
+                  startingDetail,
+                );
+              }),
+            ),
+          );
+          const polling = Effect.gen(function* () {
+            // A retry follows a provider that couldn't be asked, which says nothing of the VM.
+            const progressedAt = yield* Clock.currentTimeMillis;
+            yield* Ref.update(transitionWait, (latest) => ({ ...latest, progressedAt }));
+            return yield* checkState.pipe(
               Effect.retry({
                 schedule: TRANSITION_POLLING,
                 while: Schema.is(StillTransitioning),
               }),
-              Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
-                Effect.flatMap(Ref.get(startingDetail), (latest) =>
-                  Effect.fail(
-                    stillTransitioningAfterDeadline(waitTarget, providerSandboxState, latest),
-                  ),
-                ),
-              ),
+              // Only its type: the retry above goes on until another failure.
+              Effect.catchTag("StillTransitioning", Effect.die),
             );
-            return yield* Effect.raceFirst(polling, following);
-          },
-          (polling, waitTarget) =>
-            polling.pipe(asProviderStep(WAIT_ACTIVITY_NAMES[waitTarget], ProviderSandboxState)),
-        );
+          });
+          return yield* Effect.raceFirst(polling, following).pipe(
+            asProviderStep(WAIT_ACTIVITY_NAMES[waitTarget], ProviderSandboxState),
+          );
+        });
 
         /**
          * Waits for the provider's event instead of polling (a connection with a webhook):
@@ -734,8 +812,8 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
          *    there (or failed, or gone), for up to `EVENT_WAIT_TIME`. The instance hibernates while
          *    it waits and wakes on whichever comes first.
          * 3. After it (nothing yet, or an event lost), a read of the state and of how far the start
-         *    is, then the next wait; after the last of `EVENT_WAITS` the state decides, as polling
-         *    would have.
+         *    is, then the next wait, until `waitLimitOf` ends them, as it ends polling. The waits
+         *    are its clock: a replay counts them again, where the time of day would have moved on.
          */
         const awaitProviderSandboxState = Effect.fnUntraced(function* (
           waitTarget: WaitTarget,
@@ -750,12 +828,33 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           if (Result.isSuccess(alreadyReached)) return alreadyReached.success;
           if (!Schema.is(StillTransitioning)(alreadyReached.failure))
             return yield* alreadyReached.failure;
-          let stillTransitioning = alreadyReached.failure;
-          let startingDetail: StartingDetail | null = null;
-          for (const wait of EVENT_WAITS) {
-            startingDetail = yield* followStart(waitTarget, externalId, startingDetail).pipe(
-              asStep(`FollowStart${wait}`, Schema.NullOr(StartingDetail)),
-            );
+          let { providerSandboxState } = alreadyReached.failure;
+          let transitionWait: TransitionWait = {
+            startingDetail: null,
+            readings: new Set(),
+            progressedAt: 0,
+          };
+          let waits = 0;
+          while (true) {
+            // The first wait's steps have no number.
+            let wait = "";
+            if (waits > 0) wait = String(waits + 1);
+            const startingDetail = yield* followStart(
+              waitTarget,
+              externalId,
+              transitionWait.startingDetail,
+            ).pipe(asStep(`FollowStart${wait}`, Schema.NullOr(StartingDetail)));
+            const waited = waits * Duration.toMillis(EVENT_WAIT_TIME);
+            transitionWait = waitAfterReading(transitionWait, startingDetail, waited);
+            const waitLimit = waitLimitOf(0, transitionWait.progressedAt, waited);
+            if (waitLimit !== null) {
+              return yield* stillTransitioningAtLimit(
+                waitTarget,
+                waitLimit,
+                providerSandboxState,
+                startingDetail,
+              );
+            }
             const event = yield* waitForProvider(
               `${names.race}${wait}`,
               { operationId, waitTarget, externalId },
@@ -777,13 +876,9 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             if (Result.isSuccess(reachedNow)) return reachedNow.success;
             if (!Schema.is(StillTransitioning)(reachedNow.failure))
               return yield* reachedNow.failure;
-            stillTransitioning = reachedNow.failure;
+            providerSandboxState = reachedNow.failure.providerSandboxState;
+            waits += 1;
           }
-          return yield* stillTransitioningAfterDeadline(
-            waitTarget,
-            stillTransitioning.providerSandboxState,
-            startingDetail,
-          );
         });
 
         /** With a webhook the operation waits for its event; without one it polls the VM. */
