@@ -3866,6 +3866,12 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   switched off. A revoked or unknown key is answered 401, and the CLI says to sign in again.
 - A sandbox on the command line is its id, its SSH host, or a prefix of either that names one. A
   repository is `owner/name` as on GitHub, its id, or a name only one of the organization's has.
+  `sbx sandbox create` without one lists the organization's to pick from, in a terminal; without a
+  terminal it fails, so a script never waits on a prompt.
+- `sbx --completions <shell>` prints Effect's completion script, in which a tab after a repository or
+  sandbox argument runs `sbx completion-names repositories` or `sandboxes` (hidden from `--help`) for
+  the names as they are then. It answers nothing when signed out, offline or after three seconds.
+  PowerShell's script completes commands and flags only.
 
 ### Installing it
 

@@ -164,6 +164,12 @@ export class NoSuchRepository extends Schema.TaggedError<NoSuchRepository>()("No
   }
 }
 
+export class NoRepositories extends Schema.TaggedError<NoRepositories>()("NoRepositories", {}) {
+  override get [CliError.userMessage]() {
+    return "No repositories. Add one with: sbx repository add owner/name";
+  }
+}
+
 export class GitHubRepositoryUnreachable extends Schema.TaggedError<GitHubRepositoryUnreachable>()(
   "GitHubRepositoryUnreachable",
   { repositoryName: Schema.String },

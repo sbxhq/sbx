@@ -18,7 +18,7 @@ import {
 } from "../errors.ts";
 import { SbxClient } from "../SbxClient.ts";
 import { textTable } from "../textTable.ts";
-import { repositoryNamed } from "./repositoryNamed.ts";
+import { repositoryArgument, repositoryNamed } from "./repositoryNamed.ts";
 import { repositoryPageOf } from "./repositoryPageOf.ts";
 
 /** Why GitHub's answer can't be added, as the web app's picker says it. */
@@ -44,7 +44,8 @@ const connectionNamed = (connectionName: string, connections: ReadonlyArray<Conn
 const addCommand = Command.make(
   "add",
   {
-    repository: Argument.String("repository").pipe(
+    // Named apart from `repositoryArgument`, whose completions are the repositories already added.
+    repository: Argument.String("github-repository").pipe(
       Argument.withDescription("owner/name or the GitHub URL of a repository"),
     ),
     connection: Flag.String("connection").pipe(
@@ -100,10 +101,6 @@ const addCommand = Command.make(
 ).pipe(
   Command.withDescription("Add a repository from GitHub to the organization"),
   Command.provide(SbxClient.layer),
-);
-
-const repositoryArgument = Argument.String("repository").pipe(
-  Argument.withDescription("owner/name as on GitHub, its id, or a name only one repository has"),
 );
 
 const listCommand = Command.make(
