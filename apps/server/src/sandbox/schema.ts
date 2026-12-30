@@ -76,6 +76,8 @@ export const sandboxes = pgTable(
     ...timestamps(),
   },
   (table) => [
+    // An organization's list, which its open pages keep reading, and the counts its plan limits.
+    index("sandboxes_organization_id_index").on(table.organizationId),
     // A provider event without our label finds its sandbox by the VM's id on the connection.
     index("sandboxes_connection_id_external_id_index").on(table.connectionId, table.externalId),
     // One sandbox per pull request: events that arrive together create it once.
