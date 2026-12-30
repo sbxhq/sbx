@@ -22,6 +22,21 @@ const assetsFor = (request: Request, env: Env) => {
   return env.ASSETS;
 };
 
+/**
+ * The web app's build names each file in `/assets` after its content, so a browser keeps it and
+ * never asks again. One this build doesn't have gets the app's page as its answer, which kept
+ * under that name would break the app in that browser: it is a 404 instead.
+ */
+const assetOf = async (request: Request, fetcher: Fetcher) => {
+  const answer = await fetcher.fetch(request);
+  if (!new URL(request.url).pathname.startsWith("/assets/")) return answer;
+  if (answer.headers.get("content-type")?.startsWith("text/html") === true)
+    return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+  const kept = new Response(answer.body, answer);
+  kept.headers.set("cache-control", "public, max-age=31536000, immutable");
+  return kept;
+};
+
 const isTimeout = (cause: unknown) =>
   isError(cause) &&
   (cause.name === "WorkflowTimeoutError" || cause.message.startsWith("WorkflowTimeoutError"));
@@ -73,7 +88,7 @@ export class Maintenance extends WorkflowEntrypoint<Env, Params> {
 const handler: ExportedHandler<Env> = {
   fetch: (request, env, context) => {
     const assets = assetsFor(request, env);
-    if (assets !== undefined) return assets.fetch(request);
+    if (assets !== undefined) return assetOf(request, assets);
     return Server.fetch(request, bindingsOf(env), webSocketPairs, (promise) =>
       context.waitUntil(promise),
     );
