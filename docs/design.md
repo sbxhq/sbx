@@ -622,7 +622,8 @@ invocation that waits on work another invocation started ("your Worker's code ha
 lookup runs on its own invocation's database connections. So a miss runs the caller's own lookup,
 misses at the same time each look up, and the last to finish stays. Effect's `Cache` and
 `Effect.cached*` would let a second invocation join the first one's lookup, so
-`sbx/no-shared-lookups` keeps them out of `apps/server`. The same holds for the isolate's build.
+`sbx/no-shared-lookups` keeps them out of `apps/server`, and Effect's `Semaphore` with them: a
+cancelled invocation never gives its permit back. The same holds for the isolate's build.
 
 `Database` and `Auth` are built once and hold no socket: each statement and transaction runs
 on a connection of the current invocation's pool (`database/InvocationDatabase.ts`), and Better
@@ -3030,9 +3031,10 @@ to the one repository).
   owns (it holds password hashes and sessions already), against putting them in the secret store,
   which would mean taking the refresh over from Better Auth. Open for review.
 - **A refresh replaces both tokens** ("that refresh token and the old user access token will no
-  longer work"), so two at once would lose the link: refreshes for one person run one at a time (a
-  semaphore per person, a row lock once there are several runners), and a token handed out is used
-  as it is, never refreshed elsewhere.
+  longer work"), so two at once would lose the link: refreshes for one person run one at a time,
+  under a Postgres advisory lock taken only for a token about to expire, and a token handed out is
+  used as it is, never refreshed elsewhere. A lock in the isolate's memory can't do this: workerd
+  cancels a request without running its finalizers, so the lock would stay taken.
 - **A link can break,** and sbx finds out when it asks for the token rather than storing it: a
   refresh token past its six months, a refused refresh, or GitHub refusing the token (the person
   revoked sbx on GitHub) is `GitHubLinkBroken`, and the web app asks them to link GitHub again.
@@ -3874,6 +3876,13 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   repository is `owner/name` as on GitHub, its id, or a name only one of the organization's has.
   `sbx sandbox create` without one lists the organization's to pick from, in a terminal; without a
   terminal it fails, so a script never waits on a prompt.
+- `--wait` on `sbx sandbox create` and `restart` ends when the app is up, when the sandbox settles
+  without it, or when it stays in one status for longer than any start takes (`patienceMinutesOf`),
+  so an agent never waits on a stuck start for good. It fails with the error and what to do
+  (`nextStepsOf`): fix the recipe when the app failed, try again once when sbx or the provider did,
+  stop when the same error comes back. The sandbox's page shows the same (`SandboxTrouble`), with
+  Restart, Start over for one that never came up, and a prompt for the person's agent
+  (`sandboxFixPromptOf`). All of them are in the contract's `sandbox/problems.ts`.
 - `sbx --completions <shell>` prints Effect's completion script, in which a tab after a repository or
   sandbox argument runs `sbx completion-names repositories` or `sandboxes` (hidden from `--help`) for
   the names as they are then. It answers nothing when signed out, offline or after three seconds.
@@ -4200,7 +4209,7 @@ apps/cli/src/
   login/Credentials.ts            the config file, or SBX_URL and SBX_API_KEY
   login/commands.ts               login, logout, whoami
   openCommandOf.ts                opening a link in the app the system has for it
-  sandbox/commands.ts             list, create (--branch, --wait), restart, and ssh, forward, logs and open under sbx sandbox
+  sandbox/commands.ts             list, create (--branch, --wait), restart (--wait), and ssh, forward, logs and open under sbx sandbox
   sandbox/sandboxNamed.ts         a sandbox on the command line
   ssh/commands.ts                 ssh (and --stdio), forward, logs, open, ssh-config
   ssh/Relay.ts                    waiting while a sandbox wakes; ssh's ProxyCommand over the relay

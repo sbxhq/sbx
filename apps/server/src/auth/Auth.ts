@@ -18,10 +18,8 @@ import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as RcMap from "effect/RcMap";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import * as Pg from "pg";
 
 import {
@@ -71,6 +69,13 @@ const decodeInvitationBody = Schema.decodeUnknownOption(
 
 /** The invitation link's key is derived for this alone. */
 const INVITATION_KEY_PURPOSE = "sbx invitation link";
+
+/** Longer than the 5 seconds before its end at which Better Auth renews a token, so none is renewed without the lock. */
+const GITHUB_RENEWAL_MARGIN = Duration.minutes(1);
+/** How long a renewal waits for another one of the same person's, and how long one may take. */
+const GITHUB_RENEWAL_WAIT = "20s";
+const GITHUB_RENEWAL_LIMIT = "15s";
+
 const isOrganizationId = Schema.is(OrganizationId);
 const isUserId = Schema.is(UserId);
 const decodeOrganizationId = Schema.decodeSync(OrganizationId);
@@ -940,8 +945,8 @@ const makeAuth = (options: {
     return expired !== undefined;
   };
 
-  /** A user token that works now, renewed by Better Auth when it has expired; null when refused. */
-  const githubAccessToken = async (userId: UserId, accountId: string) => {
+  /** Better Auth's answer, which renews a token that has expired; null when GitHub refused. */
+  const readGitHubAccessToken = async (userId: UserId, accountId: string) => {
     try {
       const { accessToken } = await auth.api.getAccessToken({ body: { accountId, userId } });
       return accessToken;
@@ -950,6 +955,48 @@ const makeAuth = (options: {
       if (isAPIError(error)) return null;
       throw error;
     }
+  };
+
+  /**
+   * GitHub's renewal replaces both tokens, so a second one at once would lose the link. The lock is
+   * Postgres's and never waits without end: one in the isolate's memory stays taken when workerd
+   * cancels the request that holds it, and every later one for that person then hangs.
+   */
+  const renewGitHubToken = (userId: UserId, accountId: string) =>
+    database.transaction(async (transaction) => {
+      await transaction.execute(
+        // oxlint-disable-next-line sbx/no-raw-sql -- Drizzle has no builder for a transaction's settings
+        sql`select set_config('lock_timeout', ${GITHUB_RENEWAL_WAIT}, true), set_config('idle_in_transaction_session_timeout', ${GITHUB_RENEWAL_LIMIT}, true)`,
+      );
+      await transaction.execute(
+        // oxlint-disable-next-line sbx/no-raw-sql -- a lock on the account's row would block Better Auth's own write of the renewed tokens, which runs on another connection
+        sql`select pg_advisory_xact_lock(hashtext(${`github-token:${userId}`}))`,
+      );
+      return readGitHubAccessToken(userId, accountId);
+    });
+
+  // One renewal at a time in a request: each holds a connection and needs a second one, so several
+  // at once could take the whole pool and wait for each other.
+  let lastRenewal: Promise<string | null> = Promise.resolve(null);
+
+  /** A user token that works now, renewed when it is about to expire; null when refused. */
+  const githubAccessToken = async (userId: UserId, accountId: string) => {
+    const [expiring] = await database
+      .select({ id: authSchema.accounts.id })
+      .from(authSchema.accounts)
+      .where(
+        and(
+          eq(authSchema.accounts.id, accountId),
+          lte(
+            authSchema.accounts.accessTokenExpiresAt,
+            new Date(Date.now() + Duration.toMillis(GITHUB_RENEWAL_MARGIN)),
+          ),
+        ),
+      );
+    if (expiring === undefined) return readGitHubAccessToken(userId, accountId);
+    const renew = () => renewGitHubToken(userId, accountId);
+    lastRenewal = lastRenewal.then(renew, renew);
+    return lastRenewal;
   };
 
   /** The organization's member who linked this GitHub account; null when no member did. */
@@ -1240,7 +1287,7 @@ export class Auth extends Context.Service<
       return instance;
     });
 
-    const readGitHubToken = Effect.fn("Auth.readGitHubToken")(function* (userId: UserId) {
+    const githubTokenFor = Effect.fn("Auth.githubTokenFor")(function* (userId: UserId) {
       const { githubAccountOf, githubRefreshExpired, githubAccessToken } =
         yield* instanceForRequest;
       const githubAccount = yield* betterAuthCall(() => githubAccountOf(userId));
@@ -1258,16 +1305,6 @@ export class Auth extends Context.Service<
       return Redacted.make(accessToken);
     });
 
-    // GitHub's refresh replaces both tokens, so a second refresh at once would lose the link.
-    const githubTokenLocks = yield* RcMap.make<UserId, Semaphore.Semaphore, never, never>({
-      lookup: () => Semaphore.make(1),
-      idleTimeToLive: Duration.minutes(1),
-    });
-    const githubTokenFor = (userId: UserId) =>
-      RcMap.get(githubTokenLocks, userId).pipe(
-        Effect.flatMap((lock) => lock.withPermits(1)(readGitHubToken(userId))),
-        Effect.scoped,
-      );
     /** One of Better Auth's reads, for the request running now. */
     const call = <A>(read: (instance: ReturnType<typeof makeAuth>) => Promise<A>) =>
       Effect.flatMap(instanceForRequest, (instance) => betterAuthCall(() => read(instance)));

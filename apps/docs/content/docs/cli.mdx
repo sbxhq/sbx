@@ -43,7 +43,7 @@ Press Tab to complete commands, flags, repositories and sandboxes. The installer
 | `sbx sandbox create [repository]`              | Starts one and adds it to SSH. Without a repository, lists yours to pick from. `--branch` picks a branch, `--name` names it, `--wait` waits for the app. |
 | `sbx sandbox pause <sandbox>`                  | Pauses it.                                                                                                                                               |
 | `sbx sandbox resume <sandbox>`                 | Wakes it.                                                                                                                                                |
-| `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app.                                                                                                                   |
+| `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app. `--wait` waits for the app.                                                                                       |
 | `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                                                                                     |
 | `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                                                                                              |
 | `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                                                                                               |
