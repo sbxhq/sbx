@@ -557,6 +557,9 @@ const closed = (jsonSchema: Schema.Json): Schema.Json => {
 export const recipeSettingsJsonSchema = () =>
   closed(Schema.decodeUnknownSync(Schema.Json)(Schema.toJsonSchemaDocument(RecipeSettings).schema));
 
+/** The same JSON Schema as text, for `sbx recipe schema`. */
+export const recipeSchemaText = () => JSON.stringify(recipeSettingsJsonSchema(), null, 2);
+
 /** A recipe's `sbx.yaml` as settings; one with issues (never a saved one) reads as none. */
 export const recipeSettingsOf = (sbxYaml: string): RecipeSettings => {
   const decoded = Schema.decodeUnknownResult(RecipeSettings)(parseDocument(sbxYaml).toJS() ?? {});

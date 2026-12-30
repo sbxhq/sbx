@@ -1471,25 +1471,30 @@ below). It says the recipe works only once a sandbox's app is up with its health
    └─ recipePromptOf (contract, repository/recipeGuide.ts): the steps (getting and signing in the
       CLI, how the app runs, which setup the person wants, sources,
       where each step goes, check, save, report), the recipe sbx has now, and
-      recipeGuideOf(accounts, app origin): how sbx builds and runs a recipe, each file's rules,
-      every service with its options, outputs and whether the organization has an account
-      (Settings → Services' link),
-      an example whose database comes from one, sbx.yaml's JSON Schema (recipeSettingsJsonSchema,
-      the one the editor's language server reads)
+      recipeGuideOf(accounts): how sbx builds and runs a recipe, each file's rules,
+      the names of the services and which the organization has an account for, and
+      an example whose database comes from one
  the repository's page: Write with your agent ── AgentPromptDialog: sbx login, the command below,
    and Copy prompt, the same recipePromptOf over the page's own queries
  claude "$(sbx recipe prompt acme/web)"        the person's agent, in their checkout
    writes .sbx/Dockerfile and .sbx/sbx.yaml
+   sbx recipe schema ── sbx.yaml's JSON Schema (recipeSettingsJsonSchema, the one the editor's
+      language server reads), no sign-in
    sbx recipe check ── checkRecipe on .sbx/, locally, no sign-in; file:line: message, exit 1
    sbx recipe save acme/web ── checkRecipe, then PUT /api/repositories/:id/recipe
-   sbx service list ── GET /api/services, /api/services/accounts: servicesGuideOf, the
-      prompt's own Services section, as the organization has them now
+   sbx service list ── GET /api/services, /api/services/accounts: servicesGuideOf, every
+      service with its options, outputs and account, as the organization has them now
    sbx recipe build acme/web --wait ── POST /:id/template, then GET until it ends: built, or the
       error and the end of the log, exit 1
    sbx recipe template acme/web --log ── GET /:id/template, /:id/template/log: built or failed,
       and the end of what the build printed
 ```
 
+- Agents cut the middle out of a long output (Codex keeps 10,000 tokens, Claude Code 30,000
+  characters), so the services' details and the JSON Schema are commands of their own, and
+  `tools/api-checks/agent-output-length.test.ts` keeps each output whole.
+- The setup prompt works from any folder: outside a checkout the agent clones the repository. It
+  starts with `sbx update`, and goes on with the sbx it has when that fails.
 - The prompt is the guide, not a copy of the docs: the parts that can drift (sizes, sbx's ports,
   the services with their options and outputs, every key of `sbx.yaml` with its description) are
   read from the contract's own definitions when it is printed.
@@ -1612,9 +1617,9 @@ connection: the build, its log and its outcome live with the image, and one work
 - Steps that record an outcome hold the image's row and change it only while `operation_id` is
   still theirs, so a build a newer one replaced records nothing. A build still `building` after five
   hours (an hour per attempt, retried) counts as dead and can be started again.
-- What reaches the log depends on the provider: E2B's and Modal's build output, Boat's replayed
-  steps and their output, and Daytona's snapshot states (its build log is a separate stream, not
-  read yet).
+- A build's output reaches the log while it runs: a provider that builds images streams it (E2B,
+  Modal) or answers its log so far (Daytona), and one that replays the steps passes on what the
+  running step has printed (`onOutput` in `replayImageSteps`), every three seconds, in whole lines.
 - The connection's row shows Building image, Image failed or No image; New sandbox disables a
   connection without an image and says why.
 
@@ -3841,7 +3846,7 @@ parameters as options and its answer as a table, or JSON with `--json`:
 sbx login [<server URL>] | logout | whoami
 sbx sandbox list | create | restart | ssh | forward | logs | open  built in this stack
             pause | resume | delete                               one per endpoint, later
-sbx recipe prompt | check | save | template                        a recipe written by your own agent
+sbx recipe prompt | schema | check | save | template               a recipe written by your own agent
 sbx service list, sbx connection list                              what a recipe can use, and where it runs
 sbx repository …, sbx connection add …, sbx service add … later
 sbx ssh-config
@@ -5691,6 +5696,91 @@ The URL says which organization a page shows, so two tabs show two teams, and a 
 - **A personal organization whose slug is still its id** (made by a Worker on older code after
   `workspace_slugs` ran) gets a readable one at its person's next sign-in
   (`ensurePersonalOrganization`).
+
+## How a screen is built (designed 2026-12-17)
+
+The rules every screen of the web app follows, so a new one looks and behaves like the rest. The
+parts are in `packages/ui` and `apps/web/src/shared`; use one before making another. AGENTS.md
+("Web app", "Components") has the rules of the code itself, and what lint checks.
+
+### Parts
+
+- **One text size.** Content is `text-sm` (14 px); what matters more is heavier or darker, not
+  larger. Only the page's title is large. Mono is for what you would paste: a name to type, a
+  command, an id.
+- **One filled button per view:** the thing you came to do, at the end of the page's title row.
+  Every other button is quiet. Icon-only buttons are for ⋯, copy, close and other well-known icons,
+  and always have a name.
+- **Links go, buttons do.** What takes you somewhere is a link; what changes something is a button.
+  A row you open is a link.
+- **Views of one thing are tabs.** There is no breadcrumb: no page is more than two levels deep.
+- **Rows sit in a tray** (`Tray`, `TrayRow`), each its own lighter block, under the group's name.
+  A row is a few groups of two lines, each about one thing, with no table header. What you manage is
+  always rows; a card is only for choosing between a few things side by side.
+- **Corners come from one radius** (`--radius`, 12 px): what you press or type into is `md`, a popup
+  `lg`, a tray or dialog `xl`. A surface inside another has the outer corner minus the gap between
+  them. Only dots, switches, avatars and the floating button are round.
+- **Orange is the brand's color and stays rare:** the filled button, focus, and what is chosen.
+
+### Where a thing opens
+
+| What it is                            | Where it opens                                 |
+| ------------------------------------- | ---------------------------------------------- |
+| More actions on one thing             | Its ⋯ menu (`RowMenu`)                         |
+| A short task with one outcome         | A dialog                                       |
+| Several sections, or a long form      | A page                                         |
+| Something that can be taken back      | Nowhere: it happens, with Undo beside it       |
+| Something that loses one thing        | `ConfirmDialog`, which says what is lost       |
+| Something that takes everything in it | `TypeNameDialog`, which also asks for its name |
+
+`TypeNameDialog` is for a team and a repository. The name is in a chip that copies it (`CopyChip`),
+the red button stays off until the name matches, and closing clears the field. Deleting an account
+needs a link sent by email instead.
+
+### Behavior
+
+- **Copying confirms in place** (`CopyButton`, `CopyChip`): the icon turns into a check for a
+  moment, with no toast. Copying from a menu, which closes, is the exception.
+- **A busy button keeps its width** (`BusyButton`, `BusyLabel`): its spinner waits 100 ms, so quick
+  work never flashes one, then shows for at least 500 ms.
+- **Loading never blanks what was there.** A first visit shows skeleton rows, the real row with its
+  text hidden, so nothing changes height. A return visit shows the cached rows and a small spinner
+  (`BackgroundSpinner`). Empty and failed sit where the first row goes, and a failure has a retry.
+- **Nothing moves unless you moved it.** What arrives late has its size kept for it, and numbers that
+  change have fixed-width digits.
+- **An error is under its field**, in the hint's place, and goes once the value is right. A refusal
+  from the server lands on the field it is about.
+- **A setting saves as it changes** and goes back, with the reason, if sbx refuses it. Fields that
+  belong together have one Save, off until something changed. What sbx names, may refuse or charges
+  for waits for the answer.
+- **One look for a state** (`StatusDot`): a dot, a word, and what it is doing or since when. Only a
+  state on its way to another moves.
+- **A log follows its newest line** until you scroll up, in a block of fixed height.
+- **A saved key is never shown again:** its ending, whether it works, and Replace. A refused key
+  never replaces one that works.
+- **A plan's limit is said when you reach it** (`LimitDialog`): the button works, and offers making
+  room or upgrading. Who can't upgrade is told who can.
+- **A toast reports what happened somewhere else.** It never asks a question.
+
+### Keyboard and screen readers
+
+- A button shows the focus ring only when reached from the keyboard; a field always does.
+- A list is one Tab stop (`useRovingFocus`): arrows, Home and End move between rows, Enter opens, and
+  the next Tab reaches that row's ⋯. On a touch screen ⋯ always shows.
+- A menu of actions has an icon on every item, and Delete last, red, after a separator. A list to pick
+  from has no icons.
+- A dialog takes focus, keeps it, closes on Escape and gives it back.
+- With reduced motion nothing scales, slides or pulses. Color is never the only sign of something.
+
+### Pages
+
+- **Every page:** one sidebar with the organization at the top, then a centred column with the title
+  row.
+- **A sandbox:** what runs (status, processes, their logs) in the wide column, the facts beside it.
+- **Adding a repository:** a list with search; Add goes straight to the repository's page.
+- **Setting up with an agent:** one screen with the prompt, then a setup guide that follows on every
+  page until it is done.
+- **Settings:** one sidebar with every section, the organization's above the person's.
 
 ## Data model
 
