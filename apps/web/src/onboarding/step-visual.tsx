@@ -50,15 +50,18 @@ const CAPTIONS: {
  * its own part into focus and dims the rest; what is real so far (the provider, the repository,
  * the sandbox's status) is shown as it is. The agent's step shows a recipe instead, and the
  * repository's step only a picture. All of that is a picture, so nothing in it takes focus; once
- * the agent saved the recipe, following along shows the recipe itself.
+ * the agent saved the recipe, following along shows the recipe itself. Once `finished`, the picture
+ * holds only what is real, as it is about to become the page.
  */
 export function StepVisual(props: {
   step: OnboardingStep;
+  finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails | undefined;
   sandbox: SandboxDetails | undefined;
 }) {
   const { step, repository } = props;
+  if (props.finished) return <Picture {...props} step="sandbox" />;
   if (step === "repository") return <RepositoryArt repository={repository} />;
   if (step === "sandbox" && repository !== undefined) {
     return <FollowedSetup {...props} step={step} repository={repository} />;
@@ -69,6 +72,7 @@ export function StepVisual(props: {
 /** The recipe the agent saved, following its later saves; the picture until there is one. */
 function FollowedSetup(props: {
   step: Exclude<OnboardingStep, "repository">;
+  finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails;
   sandbox: SandboxDetails | undefined;
@@ -89,6 +93,7 @@ function FollowedSetup(props: {
 
 function Picture(props: {
   step: Exclude<OnboardingStep, "repository">;
+  finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails | undefined;
   sandbox: SandboxDetails | undefined;
@@ -122,14 +127,13 @@ function Caption(props: { title: string; detail?: string | undefined }) {
 
 function AppPreview(props: {
   step: OnboardingStep;
+  finished: boolean;
   connection: ConnectionDetails | undefined;
   repository: RepositoryDetails | undefined;
   sandbox: SandboxDetails | undefined;
 }) {
   const { step } = props;
   const now = useNow(false);
-  const vendors = useAgentVendors();
-  const vendor = vendors.data?.[0];
   const repositoryName = (props.repository && fullNameOf(props.repository)) ?? "your-org/your-app";
   let first: { label: string; tone: Tone; detail: string } = {
     label: "Not started",
@@ -145,8 +149,13 @@ function AppPreview(props: {
       detail: preview?.url.replace(/^https?:\/\//u, "") ?? "You",
     };
   }
+  let ownName = props.repository?.defaultBranch ?? "main";
+  if (props.finished) ownName = props.sandbox?.name ?? ownName;
   return (
-    <div className="absolute top-0 left-0 grid h-136 w-full grid-cols-[12rem_1fr] overflow-hidden rounded-tl-2xl bg-background shadow-xl ring-1 ring-border">
+    <div
+      data-slot="app-preview"
+      className="absolute top-0 left-0 grid h-136 w-full grid-cols-[12rem_1fr] overflow-hidden rounded-tl-2xl bg-background shadow-xl ring-1 ring-border"
+    >
       <div className="bg-sidebar p-2">
         <SidebarMenu>
           <SidebarMenuItem>
@@ -166,7 +175,7 @@ function AppPreview(props: {
       <div className="grid content-start gap-6 p-6">
         <div className="flex items-center gap-3">
           <span className="text-2xl font-medium tracking-tight text-foreground">Sandboxes</span>
-          <Focus on={step === "provider"}>
+          <Focus on={step === "provider" || props.finished}>
             <ProviderBadge connection={props.connection} />
           </Focus>
         </div>
@@ -175,37 +184,49 @@ function AppPreview(props: {
           <Tray>
             <PreviewRow
               on={step === "sandbox"}
-              name={props.repository?.defaultBranch ?? "main"}
+              name={ownName}
               detail={first.detail}
               status={first.label}
               tone={first.tone}
             />
-            <PreviewRow on={false} name="fix-login" detail="You" status="Running" tone="success" />
-            <PreviewRow
-              on={step === "github"}
-              name="fix-login-form"
-              detail="pr-42.preview"
-              status="Running"
-              tone="success"
-            >
-              <Badge variant="secondary">
-                <GitHubMark />
-                Pull request #42
-              </Badge>
-            </PreviewRow>
-            <PreviewRow
-              on={step === "coding-agents"}
-              name="add-search"
-              detail="You"
-              status="Running"
-              tone="success"
-            >
-              <Badge variant="secondary">{vendor?.name ?? "Agent"}</Badge>
-            </PreviewRow>
+            {!props.finished && <ExampleRows step={step} />}
           </Tray>
         </Section>
       </div>
     </div>
+  );
+}
+
+/** The sandboxes the team will have next: another branch's, a pull request's and an agent's. */
+function ExampleRows(props: { step: OnboardingStep }) {
+  const { step } = props;
+  const vendors = useAgentVendors();
+  const vendor = vendors.data?.[0];
+  return (
+    <>
+      <PreviewRow on={false} name="fix-login" detail="You" status="Running" tone="success" />
+      <PreviewRow
+        on={step === "github"}
+        name="fix-login-form"
+        detail="pr-42.preview"
+        status="Running"
+        tone="success"
+      >
+        <Badge variant="secondary">
+          <GitHubMark />
+          Pull request #42
+        </Badge>
+      </PreviewRow>
+      <PreviewRow
+        on={step === "coding-agents"}
+        name="add-search"
+        detail="You"
+        status="Running"
+        tone="success"
+      >
+        <Badge variant="secondary">{vendor?.name ?? "Agent"}</Badge>
+      </PreviewRow>
+    </>
   );
 }
 

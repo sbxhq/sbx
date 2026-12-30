@@ -294,6 +294,28 @@
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
   }
+  /* The end of Get started: the picture of the app grows into the app. Before it, the page's own
+     wrapper holds the picture, so only one element has the name at a time. With reduced motion
+     nothing is named, and the pages crossfade. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:active-view-transition-type(enter-app) {
+      & [data-slot="app-preview"],
+      & [data-slot="sidebar-wrapper"]:not(:has([data-slot="app-preview"])) {
+        view-transition-name: app;
+      }
+      &::view-transition-group(app) {
+        animation-duration: 700ms;
+        animation-timing-function: var(--ease-out);
+      }
+      /* The picture's text is larger than the page's, so it leaves before the two show at once. */
+      &::view-transition-old(app) {
+        animation-duration: 150ms;
+      }
+      &::view-transition-new(app) {
+        animation-duration: 400ms;
+      }
+    }
+  }
   /* With reduced motion, popups only fade: nothing scales, slides or grows. !important because
      the animation utilities set these on the element, in a later layer. */
   @media (prefers-reduced-motion: reduce) {

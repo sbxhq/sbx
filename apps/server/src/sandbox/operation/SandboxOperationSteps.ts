@@ -8,6 +8,7 @@ import {
   type SandboxId,
   SandboxEvents,
   SandboxStates,
+  type StartStep,
   SSHD_PORT,
   PROCESS_API_PORT,
   WEBSOCAT_PORT,
@@ -412,6 +413,16 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           .readApplication(sandboxId, revision)
           .pipe(asStep(name, Schema.Option(ApplicationInProgress)));
 
+      /** Tells whoever waits how far the app's job is, while `revision` is still the sandbox's. */
+      const recordApplicationStartStep = (
+        sandboxId: SandboxId,
+        revision: number,
+        startStep: StartStep,
+      ) =>
+        sandboxStore
+          .recordStartStep(sandboxId, { revision }, startStep)
+          .pipe(asStep(`RecordStartStep(${startStep})`, Schema.Void));
+
       const recordApplicationState = (
         sandboxId: SandboxId,
         checkedRevision: number,
@@ -515,6 +526,12 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           serviceResourceStore
             .markAllDeleting(sandboxId)
             .pipe(asStep("MarkServiceResourcesDeleting", Schema.Array(ResourceOperation)));
+
+        /** Tells whoever waits how far the start is, while this operation is still the sandbox's. */
+        const recordStartStep = (startStep: StartStep) =>
+          sandboxStore
+            .recordStartStep(sandboxId, { operationId }, startStep)
+            .pipe(asStep(`RecordStartStep(${startStep})`, Schema.Void));
 
         /** Read for this operation only, never journaled. */
         const readServiceOutputs = () => serviceResourceStore.readOutputs(sandboxId);
@@ -1039,12 +1056,17 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         const resumeApplication = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
+          revision: number,
           resumed: { readonly booted: boolean; readonly movedHead: boolean },
         ) {
           yield* startTunnel(externalId, sandboxSetup);
           yield* writeApplicationEnv(externalId, sandboxSetup);
           if (!resumed.booted && resumed.movedHead) yield* stopProcesses(externalId, sandboxSetup);
-          if (resumed.booted || resumed.movedHead) yield* runSetup(externalId, sandboxSetup);
+          if (resumed.booted || resumed.movedHead) {
+            yield* recordApplicationStartStep(sandboxId, revision, "setup");
+            yield* runSetup(externalId, sandboxSetup);
+          }
+          yield* recordApplicationStartStep(sandboxId, revision, "app");
           yield* startProcesses(externalId, sandboxSetup);
         });
 
@@ -1170,6 +1192,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         ) {
           yield* startSsh(externalId);
           yield* writeGitHubAccess(externalId, sandboxSetup);
+          yield* recordStartStep("repository");
           yield* prepareCheckout(externalId, sandboxSetup, newProviderSandbox);
           yield* checkOutPullRequestHead(externalId, sandboxSetup);
         });
@@ -1178,11 +1201,14 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         const startApplication = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
+          revision: number,
         ) {
+          yield* recordApplicationStartStep(sandboxId, revision, "setup");
           yield* startTunnel(externalId, sandboxSetup);
           yield* writeApplicationEnv(externalId, sandboxSetup);
           yield* stopProcesses(externalId, sandboxSetup);
           yield* runSetup(externalId, sandboxSetup);
+          yield* recordApplicationStartStep(sandboxId, revision, "app");
           yield* startProcesses(externalId, sandboxSetup);
         });
 
@@ -1386,6 +1412,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
 
         return {
           recordServiceResources,
+          recordStartStep,
           markServiceResourcesDeleting,
           readServiceOutputs,
           readRepositoryVariables,
@@ -1429,6 +1456,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         followPullRequestHead,
         readApplicationInProgress,
         recordApplicationState,
+        recordApplicationStartStep,
         recordOutcome,
         awaitServiceResources,
         awaitServiceResourcesDeleted,

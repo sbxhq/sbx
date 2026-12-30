@@ -73,6 +73,13 @@ export const ApplicationState = Schema.Literals([
 ]);
 export type ApplicationState = typeof ApplicationState.Type;
 
+/**
+ * How far a start is: the VM, the repository's checkout with the recipe's steps, the services'
+ * resources, the recipe's setup, then its processes until they answer.
+ */
+export const StartStep = Schema.Literals(["machine", "repository", "services", "setup", "app"]);
+export type StartStep = typeof StartStep.Type;
+
 /** The application states that keep why, in `application_detail`. */
 export const ExplainedApplicationState = ApplicationState.pick(["failed", "unprepared"]);
 export const isExplainedApplicationState = Schema.is(ExplainedApplicationState);

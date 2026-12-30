@@ -2,13 +2,14 @@ import { type RepositoryId, fullNameOf } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@sbx/ui/components/popover";
 import { Text } from "@sbx/ui/components/text";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useSlug } from "../organizations/use-slug.ts";
 import { ProgressRing } from "./progress-ring.tsx";
 import { dismissSetup } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
+import { useStartedToast } from "./use-started-toast.ts";
 import { useSetupProgress } from "./use-setup-progress.ts";
 
 /** The Setup guide's button in the corner, and the setup's status it opens. */
@@ -16,6 +17,12 @@ export function GuideButton(props: { repositoryId: RepositoryId }) {
   const slug = useSlug();
   const [open, setOpen] = useState(false);
   const progress = useSetupProgress(props.repositoryId, false);
+  const navigate = useNavigate();
+  useStartedToast(progress.sandbox, {
+    label: "Open",
+    onClick: (sandboxId) =>
+      void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId } }),
+  });
   // Shown once it knows how far the setup is, so the ring never counts up from a guess.
   if (progress.loading || !progress.signInKnown) return null;
   const total = progress.parts.length;
