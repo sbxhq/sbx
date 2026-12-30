@@ -8,6 +8,7 @@ import { lazy, Suspense, useState } from "react";
 
 import { RepositorySessionTypes } from "../agents/repository-session-types.tsx";
 import { useConnections } from "../connections/use-connections.ts";
+import { isUp } from "../sandboxes/is-up.ts";
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { SandboxRows } from "../sandboxes/sandbox-rows.tsx";
 import { SandboxSkeletonRows } from "../sandboxes/sandbox-skeleton-rows.tsx";
@@ -30,6 +31,7 @@ import { setupOf } from "./setup-of.ts";
 import { TemplateSection } from "./template-section.tsx";
 import { useRepository } from "./use-repository.ts";
 import { VariablesEditor } from "./variables-editor.tsx";
+import { dismissSetup, startSetup, useSetupRepository } from "../onboarding/setup-repository.ts";
 import { useSlug } from "../organizations/use-slug.ts";
 
 // The editor brings CodeMirror and the recipe's checker, most of this page's code: it loads when
@@ -46,8 +48,8 @@ const TABS: ReadonlyArray<{ value: RepositoryTab; label: string }> = [
 ];
 
 /**
- * A repository: its sandboxes first, then how they're made. Until its
- * recipe is saved it opens on Set up.
+ * A repository: its sandboxes first, then how they're made. Until its recipe is saved it opens on
+ * Set up, which has the page to itself and is no tab: its steps are the only thing to follow there.
  */
 export function RepositoryPage(props: {
   repositoryId: RepositoryId;
@@ -63,19 +65,33 @@ export function RepositoryPage(props: {
   const providerName = connections.data?.find(
     (connection) => connection.id === repository.data?.connectionId,
   )?.providerName;
-  const settingUp = repository.data?.recipeSavedAt === null;
-  const tab = openTabOf(props.tab, repository.data);
-  let tabs = TABS;
-  if (settingUp) tabs = [{ value: "setup", label: "Set up" }, ...TABS];
-  const openTab = (repositoryTab: RepositoryTab) =>
+  const setupRepository = useSetupRepository();
+  const followed =
+    setupRepository?.repositoryId === props.repositoryId && !setupRepository.dismissed;
+  const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
+  const settingUp = repository.data?.recipeSavedAt === null || followed;
+  const tab = openTabOf(props.tab, repository.data, followed);
+  const openTab = (repositoryTab: RepositoryTab, replace = false) =>
     void navigate({
       to: "/$slug/repositories/$repositoryId",
       params: { slug, repositoryId: props.repositoryId },
       search: { tab: repositoryTab },
+      replace,
     });
-  const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
+  const running = own?.some(isUp) === true;
   let actions: React.ReactNode;
-  if (repository.data !== undefined && !settingUp) {
+  if (tab === "setup") {
+    actions = !running && (
+      <Link
+        to="/$slug/repositories/$repositoryId"
+        params={{ slug, repositoryId: props.repositoryId }}
+        search={{ tab: "sandboxes" }}
+        className="ix-link text-sm text-muted-foreground"
+      >
+        Skip for now
+      </Link>
+    );
+  } else if (repository.data !== undefined && repository.data.recipeSavedAt !== null) {
     actions = (
       <Button onClick={() => setCreating(true)}>
         <PlusIcon aria-hidden="true" />
@@ -93,12 +109,12 @@ export function RepositoryPage(props: {
     meta = undefined;
   }
   let pageTabs: React.ReactNode;
-  if (repository.isPending || repository.data !== undefined) {
+  if (repository.isPending || (repository.data !== undefined && tab !== "setup")) {
     pageTabs = (
       <PageTabs
         label="Repository"
         pending={repository.isPending}
-        tabs={tabs.map((each) => ({
+        tabs={TABS.map((each) => ({
           label: each.label,
           current: each.value === tab,
           link: {
@@ -147,13 +163,28 @@ export function RepositoryPage(props: {
         )}
         {repository.data !== undefined && (
           <>
-            {tab === "setup" && <RepositorySetup repository={repository.data} />}
+            {tab === "setup" && (
+              <RepositorySetup
+                repository={repository.data}
+                followed={followed}
+                running={running}
+                onFollow={() => {
+                  startSetup(props.repositoryId);
+                  // Named in the address, so saving the recipe doesn't end the setup on this page.
+                  openTab("setup", true);
+                }}
+                onFinish={() => {
+                  dismissSetup(props.repositoryId);
+                  openTab("sandboxes");
+                }}
+              />
+            )}
             {tab === "sandboxes" && (
               <div className="grid gap-8">
                 <SandboxRows label="Sandboxes" sandboxes={own ?? []}>
                   {own === undefined && <SandboxSkeletonRows />}
                   {own?.length === 0 && settingUp && (
-                    <RowMessage title="No sandboxes yet" detail="Set the repository up first.">
+                    <RowMessage title="No sandboxes yet">
                       <Button variant="outline" onClick={() => openTab("setup")}>
                         Set it up
                       </Button>

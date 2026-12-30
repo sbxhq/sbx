@@ -20,14 +20,16 @@ export const RepositorySearch = Schema.toStandardSchemaV1(
 
 /**
  * The tab that opens: the one asked for, else Set up until the recipe is saved and Sandboxes after.
- * Set up once the recipe is saved opens Sandboxes.
+ * Set up stays open to someone who follows the setup, whose services and sandbox come after the
+ * recipe; anyone else it sends to Sandboxes once the recipe is saved.
  */
 export const openTabOf = (
   repositoryTab: RepositoryTab | undefined,
   repositoryDetails: RepositoryDetails | undefined,
+  followed: boolean,
 ): RepositoryTab => {
-  const settingUp = repositoryDetails?.recipeSavedAt === null;
-  if (settingUp && repositoryTab === undefined) return "setup";
-  if (!settingUp && repositoryTab === "setup") return "sandboxes";
+  const recipeMissing = repositoryDetails?.recipeSavedAt === null;
+  if (recipeMissing && repositoryTab === undefined) return "setup";
+  if (!recipeMissing && !followed && repositoryTab === "setup") return "sandboxes";
   return repositoryTab ?? "sandboxes";
 };
