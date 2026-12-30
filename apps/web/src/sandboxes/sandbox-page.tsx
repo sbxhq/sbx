@@ -284,7 +284,8 @@ function StatusLine(props: { sandbox: SandboxDetails }) {
             {status.label}
           </span>
         </TrayRowTitle>
-        <TrayRowDetail>{status.detail}</TrayRowDetail>
+        {/* What went wrong is in the card below. */}
+        {status.problem === null && <TrayRowDetail>{status.detail}</TrayRowDetail>}
       </TrayRowText>
     </TrayRow>
   );
