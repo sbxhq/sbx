@@ -157,15 +157,12 @@ export function SetupStatus(props: {
                     )}
                   </span>
                   {part.id === "sign-in" && takesCode && !enteringCode && (
-                    <Text>
-                      <button
-                        type="button"
-                        className="ix-link"
-                        onClick={() => setEnteringCode(true)}
-                      >
+                    // Taller than the title, which stays level with its marker.
+                    <span className="-my-1">
+                      <Button variant="outline" size="sm" onClick={() => setEnteringCode(true)}>
                         Enter a code
-                      </button>
-                    </Text>
+                      </Button>
+                    </span>
                   )}
                   {state === "done" && part.id === "sandbox" && openSandbox}
                   {part.id === "test" && sandboxRuns && sandbox && props.test && (
