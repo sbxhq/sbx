@@ -63,23 +63,22 @@ export function DeleteTeamDialog(props: {
           <DialogHeader>
             <DialogTitle>Delete {props.name}</DialogTitle>
             <DialogDescription>
-              Its sandboxes, repositories, connections, services and secrets go with it. This
-              can&apos;t be undone.
+              Everything in it is gone for good.
               {props.paidUntil !== null &&
-                ` Its plan ends now, not on ${props.paidUntil.toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`}
+                ` Its plan ends today, not ${props.paidUntil.toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <div className="flex items-center justify-between gap-2">
-                <FieldLabel htmlFor="confirmation" className="min-w-0 wrap-anywhere">
-                  Type {props.name} to confirm
-                </FieldLabel>
-                <CopyButton value={props.name} size="sm" />
+              <FieldLabel htmlFor="confirmation">Type {props.name} to confirm</FieldLabel>
+              <div className="flex gap-2">
+                <div className="grid min-w-0 flex-1 gap-2">
+                  <form.Field name="confirmation">
+                    {(field) => <FieldInput field={field} autoComplete="off" autoFocus />}
+                  </form.Field>
+                </div>
+                <CopyButton value={props.name} />
               </div>
-              <form.Field name="confirmation">
-                {(field) => <FieldInput field={field} autoComplete="off" autoFocus />}
-              </form.Field>
             </Field>
           </FieldGroup>
           <DialogFooter>
