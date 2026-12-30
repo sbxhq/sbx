@@ -10,12 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@sbx/ui/components/dialog";
-import { Field, FieldGroup, FieldLabel } from "@sbx/ui/components/field";
+import { Field, FieldGroup, FieldTitle } from "@sbx/ui/components/field";
 import { useForm } from "@tanstack/react-form";
 import { toast } from "sonner";
 
 import { errorMessage } from "../account/auth-client.ts";
-import { CopyButton } from "../shared/copy-button.tsx";
+import { CopyText } from "../shared/copy-text.tsx";
 import { FieldInput } from "../shared/field-input.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
@@ -70,15 +70,21 @@ export function DeleteTeamDialog(props: {
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="confirmation">Type {props.name} to confirm</FieldLabel>
-              <div className="flex gap-2">
-                <div className="grid min-w-0 flex-1 gap-2">
-                  <form.Field name="confirmation">
-                    {(field) => <FieldInput field={field} autoComplete="off" autoFocus />}
-                  </form.Field>
-                </div>
-                <CopyButton value={props.name} />
-              </div>
+              <FieldTitle>
+                <span>
+                  Type <CopyText value={props.name} /> to confirm
+                </span>
+              </FieldTitle>
+              <form.Field name="confirmation">
+                {(field) => (
+                  <FieldInput
+                    field={field}
+                    aria-label={`Type ${props.name} to confirm`}
+                    autoComplete="off"
+                    autoFocus
+                  />
+                )}
+              </form.Field>
             </Field>
           </FieldGroup>
           <DialogFooter>
