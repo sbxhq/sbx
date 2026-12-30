@@ -28,28 +28,34 @@ const FOLLOW_RESOURCES = 5000;
 
 /**
  * How far a sandbox that isn't up yet is, step by step, and how long it has been at the one it is
- * at: a large repository takes minutes, and a bare "Starting" reads as stuck.
+ * at: a large repository takes minutes, and a bare "Starting" reads as stuck. Once the start
+ * failed, the step it failed at, whose error `SandboxTrouble` shows.
  */
 export function StartingSandbox(props: { sandbox: SandboxDetails; hasServices: boolean }) {
   const { sandbox } = props;
   const now = useNow(true);
   const { startProgress } = sandbox;
+  const status = sandboxStatusOf(sandbox, now);
+  let reachedTone: "progress" | "danger" = "progress";
+  if (status.tone === "danger") reachedTone = "danger";
   if (startProgress === null) {
     return (
       <Text role="status" className="flex items-center gap-2">
-        <StatusDot tone="progress" />
-        {sandboxStatusOf(sandbox, now).label}
+        <StatusDot tone={reachedTone} />
+        {status.label}
       </Text>
     );
   }
   const steps = StartStep.literals.filter((step) => step !== "services" || props.hasServices);
-  const reached = steps.indexOf(startProgress.step);
+  let reached = steps.indexOf(startProgress.step);
+  // Only a recipe that names services shows them, though every start passes that step.
+  if (reached === -1) reached = steps.indexOf("setup");
   return (
     <ol className="grid w-full gap-1.5">
       {steps.map((step, index) => {
-        let tone: "success" | "progress" | "idle" = "idle";
+        let tone: "success" | "progress" | "danger" | "idle" = "idle";
         if (index < reached) tone = "success";
-        if (index === reached) tone = "progress";
+        if (index === reached) tone = reachedTone;
         return (
           <li
             key={step}
@@ -59,10 +65,15 @@ export function StartingSandbox(props: { sandbox: SandboxDetails; hasServices: b
           >
             <StatusDot tone={tone} />
             <Text>{STEP_LABELS[step]}</Text>
-            {tone === "progress" && step === "services" && <ServicesMade sandbox={sandbox} />}
+            {index === reached && step === "services" && <ServicesMade sandbox={sandbox} />}
             {tone === "progress" && step === "app" && <ProcessesUp sandbox={sandbox} />}
             {tone === "progress" && (
               <Text className="ms-auto tabular-nums">{duration(startProgress.since, now)}</Text>
+            )}
+            {tone === "danger" && (
+              <Text variant="error" className="ms-auto">
+                Failed
+              </Text>
             )}
           </li>
         );
@@ -72,7 +83,7 @@ export function StartingSandbox(props: { sandbox: SandboxDetails; hasServices: b
 }
 
 const currentOf = (tone: string) => {
-  if (tone === "progress") return "step";
+  if (tone === "progress" || tone === "danger") return "step";
   return undefined;
 };
 

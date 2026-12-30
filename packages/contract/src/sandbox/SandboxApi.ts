@@ -82,7 +82,7 @@ export const SandboxDetails = Schema.Struct({
   /** Why the application failed: what its setup, processes or health check printed. */
   applicationDetail: Schema.NullOr(Schema.String),
   stateDetail: Schema.NullOr(StateDetail),
-  /** While it starts: the step it is at, and since when. */
+  /** While it starts, or once that start failed: the step it is or was at, and since when. */
   startProgress: Schema.NullOr(Schema.Struct({ step: StartStep, since: Schema.Date })),
   actions: Schema.Array(SandboxAction),
   /** In the recipe's order. */
