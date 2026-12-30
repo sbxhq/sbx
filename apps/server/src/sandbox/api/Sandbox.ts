@@ -81,13 +81,13 @@ const isStart = Schema.is(
  * failed there. A VM that disappears later is `failed` too, but at no step.
  */
 const startProgressOf = (
-  { startStep, startStepAt }: tables.StoredSandbox,
+  { startStep, startStepAt, startCopiedPercent }: tables.StoredSandbox,
   sandboxRecord: SandboxRecord,
 ) => {
   const startFailed = Schema.is(OperationFailed)(sandboxRecord.stateDetail);
   if (!isStart(status(sandboxRecord)) && !startFailed) return null;
   if (startStep === null || startStepAt === null) return null;
-  return { step: startStep, since: startStepAt };
+  return { step: startStep, since: startStepAt, copiedPercent: startCopiedPercent };
 };
 
 const sandboxDetailsOf = (

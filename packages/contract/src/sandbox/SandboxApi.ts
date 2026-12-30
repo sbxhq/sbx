@@ -14,13 +14,13 @@ import { ServicesNotConnected } from "../service/errors.ts";
 import { IDLE_TIMEOUT_MINUTES, SandboxName } from "./fields.ts";
 import { SandboxActionNotAllowed, SandboxCredentialRefused, SandboxNotFound } from "./errors.ts";
 import { SshHost } from "./ssh.ts";
+import { StartProgress } from "./start.ts";
 import {
   ApplicationState,
   SandboxAction,
   SandboxEventType,
   SandboxState,
   SandboxStatus,
-  StartStep,
   StateDetail,
 } from "./states.ts";
 
@@ -83,7 +83,7 @@ export const SandboxDetails = Schema.Struct({
   applicationDetail: Schema.NullOr(Schema.String),
   stateDetail: Schema.NullOr(StateDetail),
   /** While it starts, or once that start failed: the step it is or was at, and since when. */
-  startProgress: Schema.NullOr(Schema.Struct({ step: StartStep, since: Schema.Date })),
+  startProgress: Schema.NullOr(StartProgress),
   actions: Schema.Array(SandboxAction),
   /** In the recipe's order. */
   previews: Schema.Array(SandboxPreview),

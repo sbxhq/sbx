@@ -1,4 +1,5 @@
 import {
+  failedStepOf,
   fullNameOf,
   isTransientSandboxState,
   patienceMinutesOf,
@@ -64,7 +65,7 @@ export function SandboxTrouble(props: { sandbox: SandboxDetails; staysOnPage?: b
     sandbox.status === SandboxStatuses.Creating &&
     sandbox.agentVendorId === null &&
     sandbox.repositoryId !== null;
-  let title = "What went wrong";
+  let title = failedStepOf(sandbox) ?? "What went wrong";
   let detail: string | undefined;
   if (overdue) {
     title = "This is taking too long";

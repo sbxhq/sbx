@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -52,6 +53,7 @@ import {
   ProviderSandboxObservations,
   ProviderSandboxState,
   ProviderSandboxStates,
+  StartingDetail,
 } from "../../connection/provider/ProviderClient.ts";
 import { ProviderError } from "../../connection/provider/ProviderError.ts";
 import { type CommandEnvValue, shellQuote } from "../../connection/provider/shell.ts";
@@ -132,10 +134,14 @@ const TRANSITION_POLLING = Schedule.spaced("1 second").pipe(
 );
 
 /**
- * How long a wait for a provider event lasts before one state read decides, as long as polling
- * would have tried.
+ * How long a wait for a provider event lasts in all, as long as polling would have tried: one wait
+ * after another, each followed by a state read, so whoever waits hears how far the start is.
  */
-const EVENT_DEADLINE = Duration.minutes(3);
+const EVENT_WAITS = ["", "2", "3"] as const;
+const EVENT_WAIT_TIME = Duration.minutes(1);
+
+/** How often a polled start reads how far it is, beside its state. */
+const STARTING_DETAIL_INTERVAL = Duration.seconds(5);
 
 /**
  * A step that runs the app's own commands (setup, starting, health) isn't retried. A crash can
@@ -270,6 +276,25 @@ const requireSuccess = (what: string) =>
 class StillTransitioning extends Schema.TaggedError<StillTransitioning>()("StillTransitioning", {
   providerSandboxState: ProviderSandboxState,
 }) {}
+
+/** Where a VM that ran out of time was, for the error: once destroyed, nobody can look. */
+const startingWordsOf = (startingDetail: StartingDetail | null) => {
+  if (startingDetail === null) return "";
+  if (startingDetail.copiedPercent === null) return ` (${startingDetail.phase})`;
+  return `, with ${startingDetail.copiedPercent}% of its files copied (${startingDetail.phase})`;
+};
+
+/** A newer reading without a percentage keeps the last one: the VM only didn't answer in time. */
+const newerStartingDetail = (
+  previous: StartingDetail | null,
+  read: Option.Option<StartingDetail>,
+): StartingDetail | null => {
+  if (Option.isNone(read)) return previous;
+  return {
+    phase: read.value.phase,
+    copiedPercent: read.value.copiedPercent ?? previous?.copiedPercent ?? null,
+  };
+};
 
 const nonRetryableProviderError = (
   step: string,
@@ -595,36 +620,85 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         const stillTransitioningAfterDeadline = (
           waitTarget: WaitTarget,
           providerSandboxState: ProviderSandboxState,
+          startingDetail: StartingDetail | null,
         ) =>
           nonRetryableProviderError(
             "WaitForProviderSandboxState",
             "timeout",
-            `The provider sandbox didn't become ${waitTarget}; it is still ${providerSandboxState}.`,
+            `The provider sandbox didn't become ${waitTarget}; it is still ${providerSandboxState}${startingWordsOf(startingDetail)}.`,
             providerId,
           );
 
-        /** Gone or `failed` fails at once; `starting` or `pausing` is read again until `TRANSITION_POLLING` ends. */
-        const pollForProviderSandboxState = (waitTarget: WaitTarget, externalId: string) =>
-          providerClient.state(externalId).pipe(
-            Effect.flatMap(checkReached(waitTarget, providerId)),
-            Effect.retry({
-              schedule: TRANSITION_POLLING,
-              while: Schema.is(StillTransitioning),
-            }),
-            Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
-              Effect.fail(stillTransitioningAfterDeadline(waitTarget, providerSandboxState)),
-            ),
-            asProviderStep(WAIT_ACTIVITY_NAMES[waitTarget], ProviderSandboxState),
+        /**
+         * Reads how far the VM's start is and records it for whoever waits. It only informs, so a
+         * read that fails is left out and never fails the start.
+         */
+        const followStart = Effect.fnUntraced(function* (
+          waitTarget: WaitTarget,
+          externalId: string,
+          previous: StartingDetail | null,
+        ) {
+          if (waitTarget !== ProviderSandboxStates.Running) return previous;
+          if (providerClient.startingDetail === undefined) return previous;
+          const startingDetail = newerStartingDetail(
+            previous,
+            yield* providerClient
+              .startingDetail(externalId)
+              .pipe(Effect.catchTag("ProviderError", () => Effect.succeedNone)),
           );
+          const copiedPercent = startingDetail?.copiedPercent ?? null;
+          if (copiedPercent !== null && copiedPercent !== previous?.copiedPercent) {
+            yield* sandboxStore
+              .recordCopiedPercent(sandboxId, { operationId }, copiedPercent)
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("How far a start is wasn't recorded", { sandboxId, cause }),
+                ),
+              );
+          }
+          return startingDetail;
+        });
+
+        /** Gone or `failed` fails at once; `starting` or `pausing` is read again until `TRANSITION_POLLING` ends. */
+        const pollForProviderSandboxState = Effect.fnUntraced(
+          function* (waitTarget: WaitTarget, externalId: string) {
+            const startingDetail = yield* Ref.make<StartingDetail | null>(null);
+            const following = Ref.get(startingDetail).pipe(
+              Effect.flatMap((previous) => followStart(waitTarget, externalId, previous)),
+              Effect.flatMap((newer) => Ref.set(startingDetail, newer)),
+              Effect.delay(STARTING_DETAIL_INTERVAL),
+              Effect.forever,
+            );
+            const polling = providerClient.state(externalId).pipe(
+              Effect.flatMap(checkReached(waitTarget, providerId)),
+              Effect.retry({
+                schedule: TRANSITION_POLLING,
+                while: Schema.is(StillTransitioning),
+              }),
+              Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
+                Effect.flatMap(Ref.get(startingDetail), (latest) =>
+                  Effect.fail(
+                    stillTransitioningAfterDeadline(waitTarget, providerSandboxState, latest),
+                  ),
+                ),
+              ),
+            );
+            return yield* Effect.raceFirst(polling, following);
+          },
+          (polling, waitTarget) =>
+            polling.pipe(asProviderStep(WAIT_ACTIVITY_NAMES[waitTarget], ProviderSandboxState)),
+        );
 
         /**
          * Waits for the provider's event instead of polling (a connection with a webhook):
          *
          * 1. One read first: the VM may already be there, or the event came before this wait began.
          * 2. Otherwise a wait for the Workflow event the observer sends when an event shows the VM
-         *    there (or failed, or gone), for up to `EVENT_DEADLINE`. The instance hibernates while
+         *    there (or failed, or gone), for up to `EVENT_WAIT_TIME`. The instance hibernates while
          *    it waits and wakes on whichever comes first.
-         * 3. After the deadline (an event lost), one more read decides, as polling would have.
+         * 3. After it (nothing yet, or an event lost), a read of the state and of how far the start
+         *    is, then the next wait; after the last of `EVENT_WAITS` the state decides, as polling
+         *    would have.
          */
         const awaitProviderSandboxState = Effect.fnUntraced(function* (
           waitTarget: WaitTarget,
@@ -639,27 +713,39 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           if (Result.isSuccess(alreadyReached)) return alreadyReached.success;
           if (!Schema.is(StillTransitioning)(alreadyReached.failure))
             return yield* alreadyReached.failure;
-          const event = yield* waitForProvider(
-            names.race,
-            { operationId, waitTarget, externalId },
-            EVENT_DEADLINE,
-          );
-          let observed: Option.Option<ProviderSandboxState>;
-          if (Option.isSome(event)) {
-            observed = Option.filter(
-              Option.some(event.value),
-              (observation): observation is ProviderSandboxState =>
-                observation !== ProviderSandboxObservations.Gone,
+          let stillTransitioning = alreadyReached.failure;
+          let startingDetail: StartingDetail | null = null;
+          for (const wait of EVENT_WAITS) {
+            startingDetail = yield* followStart(waitTarget, externalId, startingDetail).pipe(
+              asStep(`FollowStart${wait}`, Schema.NullOr(StartingDetail)),
             );
-          } else {
-            observed = yield* providerClient
-              .state(externalId)
-              .pipe(asProviderStep(names.after, Schema.Option(ProviderSandboxState)));
+            const event = yield* waitForProvider(
+              `${names.race}${wait}`,
+              { operationId, waitTarget, externalId },
+              EVENT_WAIT_TIME,
+            );
+            let observed: Option.Option<ProviderSandboxState>;
+            if (Option.isSome(event)) {
+              observed = Option.filter(
+                Option.some(event.value),
+                (observation): observation is ProviderSandboxState =>
+                  observation !== ProviderSandboxObservations.Gone,
+              );
+            } else {
+              observed = yield* providerClient
+                .state(externalId)
+                .pipe(asProviderStep(`${names.after}${wait}`, Schema.Option(ProviderSandboxState)));
+            }
+            const reachedNow = yield* reached(observed).pipe(Effect.result);
+            if (Result.isSuccess(reachedNow)) return reachedNow.success;
+            if (!Schema.is(StillTransitioning)(reachedNow.failure))
+              return yield* reachedNow.failure;
+            stillTransitioning = reachedNow.failure;
           }
-          return yield* reached(observed).pipe(
-            Effect.catchTag("StillTransitioning", ({ providerSandboxState }) =>
-              Effect.fail(stillTransitioningAfterDeadline(waitTarget, providerSandboxState)),
-            ),
+          return yield* stillTransitioningAfterDeadline(
+            waitTarget,
+            stillTransitioning.providerSandboxState,
+            startingDetail,
           );
         });
 

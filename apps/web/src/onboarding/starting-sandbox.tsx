@@ -3,6 +3,7 @@ import {
   type SandboxProcess,
   type ServiceResourceDetails,
   ServiceResourceStatuses,
+  startDetailOf,
   StartStep,
 } from "@sbx/contract";
 import { StatusDot } from "@sbx/ui/components/status-dot";
@@ -46,6 +47,7 @@ export function StartingSandbox(props: { sandbox: SandboxDetails; hasServices: b
       </Text>
     );
   }
+  const copying = startDetailOf(startProgress);
   const steps = StartStep.literals.filter((step) => step !== "services" || props.hasServices);
   let reached = steps.indexOf(startProgress.step);
   // Only a recipe that names services shows them, though every start passes that step.
@@ -65,6 +67,7 @@ export function StartingSandbox(props: { sandbox: SandboxDetails; hasServices: b
           >
             <StatusDot tone={tone} />
             <Text>{STEP_LABELS[step]}</Text>
+            {tone === "progress" && copying !== null && <Text>{copying}</Text>}
             {index === reached && step === "services" && <ServicesMade sandbox={sandbox} />}
             {tone === "progress" && step === "app" && <ProcessesUp sandbox={sandbox} />}
             {tone === "progress" && (
