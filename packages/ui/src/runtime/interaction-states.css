@@ -170,7 +170,7 @@
 .ix-tipped:has(:focus-visible) > [role="tooltip"] { opacity: 1; translate: -50% 0; }
 
 /* Press feedback for anything press() is attached to: cards, rows, custom controls. */
-[data-pressed]:not(.ix-btn, .ix-card, .ix-link, [aria-expanded="true"]) { transform: scale(.98); transition: transform 100ms var(--ix-down); }
+[data-pressed]:not(.ix-btn, .ix-card, .ix-link, [aria-expanded="true"], [data-slot="input-group"]) { transform: scale(.98); transition: transform 100ms var(--ix-down); }
 
 /* Fields. Errors change the border and the ring, and the message sits right under the field with
    one line reserved, so nothing below it jumps. */
