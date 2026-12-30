@@ -7,7 +7,7 @@ const schedules = [
   { name: "SandboxReconcile", expression: "0 * * * *" },
   { name: "OutboxRetention", expression: "0 * * * *" },
   { name: "GitHubReconcile", expression: "30 * * * *" },
-  { name: "BillingReconcile", expression: "45 * * * *" },
+  { name: "BillingReconcile", expression: "*/5 * * * *" },
   { name: "AgentControllerReconcile", expression: "15 * * * *" },
   { name: "AgentSessionCleanup", expression: "20 * * * *" },
   { name: "TunnelIdleClose", expression: "5 * * * *" },

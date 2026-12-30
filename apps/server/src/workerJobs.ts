@@ -235,10 +235,9 @@ export const runJob = Effect.fn("runJob")(function* (jobClaim: JobClaim) {
   yield* dispatchStep("Dispatch");
 });
 
-const scheduledJobs: Record<
-  ScheduledJobName,
-  Effect.Effect<void, never, Layer.Success<typeof JobServices>>
-> = {
+const scheduledJobsFor = (
+  scheduledTime: number,
+): Record<ScheduledJobName, Effect.Effect<void, never, Layer.Success<typeof JobServices>>> => ({
   SandboxIdlePause: SandboxJobs.use((sandboxJobs) => sandboxJobs.pauseUnusedSandboxes()),
   OrganizationDeletionResume: AccountJobs.use((accountJobs) =>
     accountJobs.resumeOrganizationDeletions(),
@@ -246,13 +245,15 @@ const scheduledJobs: Record<
   SandboxReconcile: SandboxJobs.use((sandboxJobs) => sandboxJobs.reconcile),
   OutboxRetention: Outbox.use((outbox) => outbox.prune()),
   GitHubReconcile: GitHubJobs.use((githubJobs) => githubJobs.reconcile()).pipe(Effect.orDie),
-  BillingReconcile: BillingJobs.use((billingJobs) => billingJobs.reconcile()).pipe(Effect.orDie),
+  BillingReconcile: BillingJobs.use((billingJobs) => billingJobs.reconcile(scheduledTime)).pipe(
+    Effect.orDie,
+  ),
   AgentControllerReconcile: AgentAccount.use((agentAccount) => agentAccount.reconcileControllers()),
   AgentSessionCleanup: AgentDispatch.use((agentDispatch) => agentDispatch.deletePausedSessions()),
   BaseImageRebuild: Connection.use((connection) => connection.rebuildBehindBaseImages()),
   TunnelIdleClose: Tunnel.use((tunnel) => tunnel.closeIdle()).pipe(Effect.orDie),
   TemplateRefresh: Template.use((template) => template.refreshBehindTemplates()).pipe(Effect.orDie),
-};
+});
 
 /** The jobs due every minute rarely have work, so they look first; the others always run. */
 const hasWork = (scheduledJobName: ScheduledJobName) => {
@@ -275,6 +276,7 @@ export const maintenanceDue = Effect.fn("maintenanceDue")(function* (scheduledTi
 
 /** One scheduled job failing every retry doesn't stop the others. */
 export const runMaintenance = Effect.fn("runMaintenance")(function* (scheduledTime: number) {
+  const scheduledJobs = scheduledJobsFor(scheduledTime);
   yield* Effect.forEach(
     scheduledJobsAt(scheduledTime),
     (name) =>

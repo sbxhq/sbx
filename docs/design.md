@@ -723,20 +723,20 @@ the hourly reconcile, and its sandbox can be acted on again.
 **Recurring** (`cron.ts`, UTC; each a step of the minute's `Maintenance` Workflow, whose
 instance is `maintenance-<minute>`, so a repeated tick starts none):
 
-| Job                          | When         | Does                                                                                    | Was                                     |
-| ---------------------------- | ------------ | --------------------------------------------------------------------------------------- | --------------------------------------- |
-| `SandboxIdlePause`           | every minute | pause sandboxes past their TTL; no Workflow when none is                                | ClusterCron `SandboxIdlePause`          |
-| `SandboxReconcile`           | `0 * * * *`  | `SandboxObserve` per stable sandbox, leaks destroyed                                    | ClusterCron `SandboxReconcile`          |
-| `OutboxRetention`            | `0 * * * *`  | completed jobs older than 7 days deleted                                                | ClusterCron `OperationJournalRetention` |
-| `GitHubReconcile`            | `30 * * * *` | `GitHubApply` to every installation's queue                                             | ClusterCron `GitHubReconcile`           |
-| `BillingReconcile`           | `45 * * * *` | `BillingSync` per organization                                                          | ClusterCron `BillingReconcile`          |
-| `AgentControllerReconcile`   | `15 * * * *` | `AgentControllerSync` per active agent account                                          | (new: controllers on Cloudflare)        |
-| `BaseImageRebuild`           | `0 2 * * *`  | base images built from older steps than the code's built again                          | (new)                                   |
-| `TemplateRefresh`            | `0 3 * * *`  | templates behind their default branch built again                                       | ClusterCron `TemplateRefresh`           |
-| `TunnelIdleClose`            | `5 * * * *`  | `TunnelClose` per paused sandbox unused 12 hours; leaks removed                         | (new)                                   |
-| `AgentSessionCleanup`        | `20 * * * *` | agent sessions' sandboxes paused or failed for 3 days deleted                           | (new)                                   |
-| `OrganizationDeletionResume` | every minute | an `OrganizationDeletion` pass per organization being deleted; no Workflow when none is | (new)                                   |
-| (the tick itself)            | every minute | dispatch: claims whose Workflow never started are delivered again                       | `resumeSuspendedOperations`             |
+| Job                          | When          | Does                                                                                    | Was                                     |
+| ---------------------------- | ------------- | --------------------------------------------------------------------------------------- | --------------------------------------- |
+| `SandboxIdlePause`           | every minute  | pause sandboxes past their TTL; no Workflow when none is                                | ClusterCron `SandboxIdlePause`          |
+| `SandboxReconcile`           | `0 * * * *`   | `SandboxObserve` per stable sandbox, leaks destroyed                                    | ClusterCron `SandboxReconcile`          |
+| `OutboxRetention`            | `0 * * * *`   | completed jobs older than 7 days deleted                                                | ClusterCron `OperationJournalRetention` |
+| `GitHubReconcile`            | `30 * * * *`  | `GitHubApply` to every installation's queue                                             | ClusterCron `GitHubReconcile`           |
+| `BillingReconcile`           | `*/5 * * * *` | `BillingSync` per organization, a twelfth of them each run                              | ClusterCron `BillingReconcile`          |
+| `AgentControllerReconcile`   | `15 * * * *`  | `AgentControllerSync` per active agent account                                          | (new: controllers on Cloudflare)        |
+| `BaseImageRebuild`           | `0 2 * * *`   | base images built from older steps than the code's built again                          | (new)                                   |
+| `TemplateRefresh`            | `0 3 * * *`   | templates behind their default branch built again                                       | ClusterCron `TemplateRefresh`           |
+| `TunnelIdleClose`            | `5 * * * *`   | `TunnelClose` per paused sandbox unused 12 hours; leaks removed                         | (new)                                   |
+| `AgentSessionCleanup`        | `20 * * * *`  | agent sessions' sandboxes paused or failed for 3 days deleted                           | (new)                                   |
+| `OrganizationDeletionResume` | every minute  | an `OrganizationDeletion` pass per organization being deleted; no Workflow when none is | (new)                                   |
+| (the tick itself)            | every minute  | dispatch: claims whose Workflow never started are delivered again                       | `resumeSuspendedOperations`             |
 
 Jobs not built yet, from the plan: `sandbox.cleanup` (hourly, delete people's sandboxes paused too
 long; agent sessions' are `AgentSessionCleanup`), `catalog.reconcile`, `secrets.poll`, `system.update_check`, `events.prune`.
@@ -5277,7 +5277,8 @@ organization is on a plan.
              a product with no plan in its metadata ─▶ defect: the row stays as it was
    a failure is retried (five attempts), then parked as a dead letter; the reconcile reads it again
 
- every hour, at a quarter to (Maintenance's BillingReconcile)
+ every five minutes, a twelfth of the organizations, so each once an hour (Maintenance's
+ BillingReconcile)
    worker/BillingJobs.reconcile ─▶ BillingSync, keyed by the run, for every organization with a row,
                                    every Polar customer with an active subscription, and every
                                    organization with something a cleanup would close
@@ -5291,6 +5292,8 @@ that arrive out of order or twice record the same thing.
 minutes apart, and then drops it; after ten failed events in a row it disables the endpoint and skips
 what is pending until a person turns it on again. Without the reconcile, an outage of a few hours or
 a wrong secret would leave an organization on a plan it no longer pays for, or on Free after it paid.
+It is spread over the hour because Polar limits requests per minute (500, and 100 in its sandbox):
+reading every organization at once went past that, and Polar's circuit then held up payments too.
 
 **Limits are checked where something starts, inside the transaction that starts it:**
 

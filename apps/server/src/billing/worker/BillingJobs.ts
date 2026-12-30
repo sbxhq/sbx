@@ -1,6 +1,8 @@
 import { newId, type OrganizationId, PLAN_LIMITS, Plans } from "@sbx/contract";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 
 import { AgentAccount } from "../../agent/AgentAccount.ts";
@@ -19,6 +21,17 @@ import {
 } from "../messages.ts";
 import { BillingPlan } from "../BillingPlan.ts";
 import { Polar } from "../Polar.ts";
+
+/**
+ * An hour's reconcile runs in as many parts, each with its own organizations. Polar limits requests
+ * per minute, and reading everyone at once goes past it: every call then fails, a payment's sync
+ * and a new checkout with it.
+ */
+const RECONCILE_PARTS = 12;
+const PART_MILLISECONDS = Duration.toMillis(Duration.hours(1)) / RECONCILE_PARTS;
+
+const partOf = (organizationId: OrganizationId) =>
+  Math.abs(Hash.string(organizationId)) % RECONCILE_PARTS;
 
 /**
  * Every subscription read again from Polar each hour: an event Polar couldn't deliver, or one that
@@ -65,7 +78,8 @@ export class BillingJobs extends Context.Service<BillingJobs>()(
         yield* sandboxJobs.pausePastPlan(organizationId);
       });
 
-      const reconcile = Effect.fn("BillingJobs.reconcile")(function* () {
+      const reconcile = Effect.fn("BillingJobs.reconcile")(function* (scheduledTime: number) {
+        const part = Math.floor(scheduledTime / PART_MILLISECONDS) % RECONCILE_PARTS;
         const toSync = new Set(yield* billingPlan.recordedOrganizations);
         for (const organizationId of yield* polar.subscribedOrganizations) {
           toSync.add(organizationId);
@@ -80,7 +94,7 @@ export class BillingJobs extends Context.Service<BillingJobs>()(
         }
         const reconcileId = newId("reconcile");
         yield* Effect.forEach(
-          toSync,
+          [...toSync].filter((organizationId) => partOf(organizationId) === part),
           (organizationId) =>
             outbox.enqueue(BillingSyncJob, {
               queue: billingQueueOf(organizationId),
@@ -93,7 +107,9 @@ export class BillingJobs extends Context.Service<BillingJobs>()(
         );
         // A trial whose job was never stored, as when sign-up enqueued nothing.
         yield* Effect.forEach(
-          yield* billingPlan.trialCandidates,
+          (yield* billingPlan.trialCandidates).filter(
+            ({ organizationId }) => partOf(organizationId) === part,
+          ),
           ({ organizationId }) =>
             outbox.enqueue(BillingTrialJob, {
               queue: billingQueueOf(organizationId),
