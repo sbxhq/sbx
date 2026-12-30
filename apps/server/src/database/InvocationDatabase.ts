@@ -8,6 +8,7 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+// oxlint-disable-next-line sbx/no-shared-lookups -- each invocation makes its own gate
 import * as Semaphore from "effect/Semaphore";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import * as Pg from "pg";

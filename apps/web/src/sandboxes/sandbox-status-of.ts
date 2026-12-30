@@ -1,10 +1,4 @@
-import {
-  ProviderMissing,
-  type SandboxDetails,
-  type SandboxStatus,
-  SandboxStatuses,
-} from "@sbx/contract";
-import * as Schema from "effect/Schema";
+import { problemOf, type SandboxDetails, type SandboxStatus, SandboxStatuses } from "@sbx/contract";
 
 import { duration } from "../shared/relative-time.ts";
 
@@ -27,15 +21,6 @@ const STATUS: { readonly [Status in SandboxStatus]: { label: string; tone: Tone 
   [SandboxStatuses.Resuming]: { label: "Waking up", tone: "progress" },
   [SandboxStatuses.Failed]: { label: "Failed", tone: "danger" },
   [SandboxStatuses.Deleting]: { label: "Deleting", tone: "progress" },
-};
-
-/** What went wrong, in the words sbx or the app gave. */
-const problemOf = (sandboxDetails: SandboxDetails) => {
-  if (sandboxDetails.applicationDetail !== null) return sandboxDetails.applicationDetail;
-  if (sandboxDetails.stateDetail === null) return null;
-  if (Schema.is(ProviderMissing)(sandboxDetails.stateDetail))
-    return "The VM is gone at the provider.";
-  return sandboxDetails.stateDetail.message;
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });

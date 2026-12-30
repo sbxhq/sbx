@@ -20,8 +20,9 @@ export const setupPromptOf = (
    keys only this app uses. Ask me only for outside credentials the app can't start
    without: tell me all their names and wait until I have added them in sbx.
 6. Once every service and secret is there, run \`sbx sandbox create ${fullName} --wait\`
-   and give me the preview link. If the app doesn't come up, read the error, fix the
-   recipe, save it and try again. It works only once the app is up and its health checks
+   and give me the preview link. If the sandbox fails or gets stuck, the command says why
+   and what to do: try again, fix the recipe, or stop. Do that, and stop when the same
+   error comes back. It works only once the app is up and its health checks
    pass. If you stop before that, start your report with "The app isn't running", then
    say why and what is left.
 7. Show me the hiccups in \`.sbx/hiccups.md\`, whether or not the app came up, and ask

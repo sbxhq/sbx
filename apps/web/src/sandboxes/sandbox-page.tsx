@@ -47,6 +47,7 @@ import { ConnectDialog } from "./connect-dialog.tsx";
 import { SandboxMenu } from "./sandbox-menu.tsx";
 import { SandboxProcesses } from "./sandbox-processes.tsx";
 import { SandboxServices } from "./sandbox-services.tsx";
+import { SandboxTrouble } from "./sandbox-trouble.tsx";
 import { sandboxStatusOf } from "./sandbox-status-of.ts";
 import { sshCommandOf } from "./ssh-command-of.ts";
 import { useSandbox, useSandboxHistory } from "./use-sandbox.ts";
@@ -193,7 +194,6 @@ function Loaded(props: { sandbox: SandboxDetails; repository: LinkedRepository |
   const [connecting, setConnecting] = useState(false);
   // Only the status line ticks, so a clock on it doesn't render the whole page every second.
   const now = useNow(false);
-  const status = sandboxStatusOf(sandbox, now);
   let kindLink: React.ReactElement | undefined;
   if (props.repository !== undefined && sandbox.pullRequestNumber !== null) {
     kindLink = (
@@ -205,16 +205,13 @@ function Loaded(props: { sandbox: SandboxDetails; repository: LinkedRepository |
       />
     );
   }
-  // The one thing this state asks for: get in, wake it, or start it again.
+  // The one thing this state asks for: get in, or wake it. What failed offers its own Restart.
   let primary: React.ReactNode = null;
   if (access.letsYouIn && sandbox.actions.includes("pause")) {
     primary = <Button onClick={() => setConnecting(true)}>Connect</Button>;
   }
   if (access.actsOnIt && sandbox.actions.includes("resume")) {
     primary = <BusyButton onAction={() => runAction("resume")}>Wake up</BusyButton>;
-  }
-  if (access.actsOnIt && status.tone === "danger" && sandbox.actions.includes("restart")) {
-    primary = <BusyButton onAction={() => runAction("restart")}>Restart</BusyButton>;
   }
   return (
     <>
@@ -247,6 +244,7 @@ function Loaded(props: { sandbox: SandboxDetails; repository: LinkedRepository |
               <Tray>
                 <StatusLine sandbox={sandbox} />
               </Tray>
+              <SandboxTrouble sandbox={sandbox} />
             </Section>
             <Cleanups
               deadLetters={(deadLetters.data ?? []).filter(

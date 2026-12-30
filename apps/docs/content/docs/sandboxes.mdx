@@ -98,6 +98,8 @@ Only the person who started a sandbox can get in. Everyone on the team still see
 
 Each wakes a paused sandbox first. To use T3 Code or another app over SSH, see [Remote access](/docs/remote-access).
 
+`--wait` returns once the app is up. When it fails, or a start is stuck, it prints the error and what to do next. The sandbox's page shows the same error, with **Copy prompt for your agent**.
+
 In the sandbox, `sbx-app status` shows what sbx did with the app, and `sbx-app wait` returns once it is up.
 
 ## git in a sandbox

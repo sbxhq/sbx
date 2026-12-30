@@ -128,6 +128,7 @@ export type AnalyticsEvent =
   | "connect command copied"
   | "ssh command copied"
   | "agent prompt copied"
+  | "sandbox fix prompt copied"
   | "preview url copied";
 
 export const captureAnalyticsEvent = (

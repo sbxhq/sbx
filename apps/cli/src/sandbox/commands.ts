@@ -4,14 +4,17 @@ import {
   IdleTimeoutMinutes,
   SandboxDetails,
   SandboxName,
-  SandboxStatus,
   SandboxStatuses,
   type ServiceResourceDetails,
   type RepositoryId,
   fullNameOf,
+  nextStepsOf,
+  patienceMinutesOf,
+  problemOf,
   recipeServiceGapsOf,
 } from "@sbx/contract";
 import { Argument, Command, Flag } from "effect/cli";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -118,6 +121,49 @@ const statusLineOf = (sandboxDetails: SandboxDetails) =>
     ),
   ].join("\n");
 
+/**
+ * Watches a sandbox until its app is up. Fails with why and what to do next when it ends without
+ * it, or stays in one status for longer than any start takes, so a script never waits for good.
+ */
+const waitUntilReady = Effect.fnUntraced(function* (startedSandboxDetails: SandboxDetails) {
+  const sbx = yield* SbxClient;
+  let sandboxDetails = startedSandboxDetails;
+  let statusSince = yield* Clock.currentTimeMillis;
+  while (!Schema.is(SettledStatus)(sandboxDetails.status)) {
+    const patienceMinutes = patienceMinutesOf(sandboxDetails.status);
+    const waited = (yield* Clock.currentTimeMillis) - statusSince;
+    if (patienceMinutes !== null && waited > Duration.toMillis(Duration.minutes(patienceMinutes))) {
+      return yield* new SandboxNotReady({
+        outcome: `${sandboxDetails.sshHost} is still ${sandboxDetails.status} after ${patienceMinutes} minutes.`,
+        problem: problemOf(sandboxDetails),
+        nextSteps: nextStepsOf(sandboxDetails),
+      });
+    }
+    yield* Effect.sleep(WAIT_INTERVAL);
+    const lastStatus = sandboxDetails.status;
+    sandboxDetails = yield* sbx.call(
+      sbx.client.sandbox.get({ params: { sandboxId: sandboxDetails.id } }),
+    );
+    if (sandboxDetails.status !== lastStatus) {
+      statusSince = yield* Clock.currentTimeMillis;
+      yield* Console.log(`${sandboxDetails.sshHost}: ${sandboxDetails.status}`);
+    }
+  }
+  if (!Schema.is(ReadyStatus)(sandboxDetails.status)) {
+    return yield* new SandboxNotReady({
+      outcome: `${sandboxDetails.sshHost} ended ${sandboxDetails.status}.`,
+      problem: problemOf(sandboxDetails),
+      nextSteps: nextStepsOf(sandboxDetails),
+    });
+  }
+  yield* Console.log(statusLineOf(sandboxDetails));
+});
+
+const waitFlag = Flag.Boolean("wait").pipe(
+  Flag.withDescription("Wait until its app is up, and fail with why if it doesn't come up"),
+  Flag.withDefault(false),
+);
+
 const createCommand = Command.make(
   "create",
   {
@@ -135,10 +181,7 @@ const createCommand = Command.make(
       Flag.withDescription("What to call it. Without one, its branch and when it started"),
       Flag.optional,
     ),
-    wait: Flag.Boolean("wait").pipe(
-      Flag.withDescription("Wait until its app is up, and fail if it doesn't come up"),
-      Flag.withDefault(false),
-    ),
+    wait: waitFlag,
   },
   Effect.fn("sandbox create")(function* ({ repository, branch, name, wait }) {
     const sbx = yield* SbxClient;
@@ -162,7 +205,7 @@ const createCommand = Command.make(
         gapLines: unnamed.map(({ message }) => `- ${message}`),
       });
     }
-    let sandboxDetails = yield* sbx.call(
+    const sandboxDetails = yield* sbx.call(
       sbx.client.sandbox.create({
         payload: {
           repositoryId: repositoryDetails.id,
@@ -182,24 +225,7 @@ const createCommand = Command.make(
       Effect.ignore,
     );
     if (!wait) return;
-    let lastStatus: SandboxStatus = sandboxDetails.status;
-    while (!Schema.is(SettledStatus)(sandboxDetails.status)) {
-      yield* Effect.sleep(WAIT_INTERVAL);
-      sandboxDetails = yield* sbx.call(
-        sbx.client.sandbox.get({ params: { sandboxId: sandboxDetails.id } }),
-      );
-      if (sandboxDetails.status !== lastStatus) {
-        lastStatus = sandboxDetails.status;
-        yield* Console.log(`${sandboxDetails.sshHost}: ${sandboxDetails.status}`);
-      }
-    }
-    if (!Schema.is(ReadyStatus)(sandboxDetails.status)) {
-      return yield* new SandboxNotReady({
-        sshHost: sandboxDetails.sshHost,
-        status: sandboxDetails.status,
-      });
-    }
-    yield* Console.log(statusLineOf(sandboxDetails));
+    yield* waitUntilReady(sandboxDetails);
   }),
 ).pipe(
   Command.withDescription(
@@ -210,14 +236,15 @@ const createCommand = Command.make(
 
 const restartCommand = Command.make(
   "restart",
-  { sandbox: sandboxArgument },
-  Effect.fn("sandbox restart")(function* ({ sandbox }) {
+  { sandbox: sandboxArgument, wait: waitFlag },
+  Effect.fn("sandbox restart")(function* ({ sandbox, wait }) {
     const sbx = yield* SbxClient;
     const sandboxDetails = yield* sandboxNamed(sandbox, yield* sbx.call(sbx.client.sandbox.list()));
     const restarted = yield* sbx.call(
       sbx.client.sandbox.restart({ params: { sandboxId: sandboxDetails.id } }),
     );
     yield* Console.log(`${restarted.sshHost}: ${restarted.status}`);
+    if (wait) yield* waitUntilReady(restarted);
   }),
 ).pipe(
   Command.withDescription(

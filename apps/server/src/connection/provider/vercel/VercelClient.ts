@@ -25,6 +25,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+// oxlint-disable-next-line sbx/no-shared-lookups -- a known gap: the client outlives a request, so one cancelled while it adds a port blocks later additions until the client is made again
 import * as Semaphore from "effect/Semaphore";
 
 import { CREATE_TIMEOUT, type CallFailure, type CallGuards } from "../../../external/calls.ts";
