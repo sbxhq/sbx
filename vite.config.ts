@@ -186,6 +186,16 @@ const HANDLER_IMPORTS = [
 ];
 
 export default defineConfig({
+  plugins: [
+    {
+      // As the Worker's build imports them (`deploy/cloudflare/build.ts`), for e2e's server code.
+      name: "shell-scripts-as-text",
+      transform: {
+        filter: { id: /\.sh$/u },
+        handler: (script) => `export default ${JSON.stringify(script)};`,
+      },
+    },
+  ],
   test: {
     environment: "node",
     include: ["tools/**/*.test.ts", "e2e/**/*.test.ts"],
