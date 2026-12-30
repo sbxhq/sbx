@@ -43,6 +43,7 @@ const sandboxStoreLayer = (billingWorld: BillingWorld) =>
       hasRunner: unused,
       markActive: unused,
       recordStartStep: unused,
+      recordCopiedPercent: unused,
       anyUnusedPastTtl: unused,
       unusedPastTtl: unused,
       applyEvent: unused,

@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { SETUP_TIMEOUT_MINUTES } from "../repository/recipe.ts";
 import type { SandboxDetails } from "./SandboxApi.ts";
+import { failedStepOf } from "./start.ts";
 import {
   isTransientSandboxState,
   ProviderMissing,
@@ -12,7 +13,7 @@ import {
 
 type SandboxProblem = Pick<
   SandboxDetails,
-  "sshHost" | "status" | "applicationDetail" | "stateDetail"
+  "sshHost" | "status" | "startProgress" | "applicationDetail" | "stateDetail"
 >;
 
 /** What went wrong, in the words sbx or the app gave; none while nothing did. */
@@ -77,13 +78,19 @@ export const nextStepsOf = ({ sshHost, status }: SandboxProblem): ReadonlyArray<
 /** What a person pastes into their coding agent to have it get a sandbox of theirs running. */
 export const sandboxFixPromptOf = (sandboxProblem: SandboxProblem, fullName: string) =>
   [
-    `Get the sbx sandbox ${sandboxProblem.sshHost} of ${fullName} running. Its status is ${sandboxProblem.status}.`,
+    `Get the sbx sandbox ${sandboxProblem.sshHost} of ${fullName} running. ${statusSentenceOf(sandboxProblem)}`,
     "",
     ...errorLinesOf(problemOf(sandboxProblem)),
     ...nextStepsOf(sandboxProblem).map((nextStep, index) => `${index + 1}. ${nextStep}`),
     "",
     `\`sbx recipe prompt ${fullName}\` prints how recipes work and the one sbx has now. Never print a secret. Finish by saying whether the app is up, and if not, why.`,
   ].join("\n");
+
+const statusSentenceOf = (sandboxProblem: SandboxProblem) => {
+  const failedStep = failedStepOf(sandboxProblem);
+  if (failedStep === null) return `Its status is ${sandboxProblem.status}.`;
+  return `Its status is ${sandboxProblem.status}: ${failedStep}.`;
+};
 
 const errorLinesOf = (problem: string | null) => {
   if (problem === null) return [];

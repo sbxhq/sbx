@@ -1,0 +1,2 @@
+ALTER TABLE "sandboxes" ADD COLUMN "start_copied_percent" integer;--> statement-breakpoint
+ALTER TABLE "sandboxes" ADD CONSTRAINT "sandboxes_start_copied_percent" CHECK ("start_copied_percent" between 0 and 100);

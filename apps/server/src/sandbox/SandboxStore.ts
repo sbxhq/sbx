@@ -514,7 +514,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
               // A new operation has reached no step yet, whatever the last start got to.
               let newOperation = {};
               if (isInOperation(nextRecord) && nextRecord.operationId !== sandbox.operationId) {
-                newOperation = { startStep: null, startStepAt: null };
+                newOperation = { startStep: null, startStepAt: null, startCopiedPercent: null };
               }
               const [updatedSandbox] = yield* transaction
                 .update(tables.sandboxes)
@@ -1091,7 +1091,24 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
       ) {
         yield* database
           .update(tables.sandboxes)
-          .set({ startStep, startStepAt: DateTime.toDateUtc(yield* DateTime.now) })
+          .set({
+            startStep,
+            startStepAt: DateTime.toDateUtc(yield* DateTime.now),
+            startCopiedPercent: null,
+          })
+          .where(and(eq(tables.sandboxes.id, sandboxId), isCurrentStart(sandboxStart)))
+          .pipe(Effect.orDie);
+      });
+
+      /** How much of the VM's files are copied in, as `recordStartStep` records the step. */
+      const recordCopiedPercent = Effect.fn("SandboxStore.recordCopiedPercent")(function* (
+        sandboxId: SandboxId,
+        sandboxStart: SandboxStart,
+        startCopiedPercent: number,
+      ) {
+        yield* database
+          .update(tables.sandboxes)
+          .set({ startCopiedPercent })
           .where(and(eq(tables.sandboxes.id, sandboxId), isCurrentStart(sandboxStart)))
           .pipe(Effect.orDie);
       });
@@ -1237,6 +1254,7 @@ export class SandboxStore extends Context.Service<SandboxStore>()(
         hasRunner,
         markActive,
         recordStartStep,
+        recordCopiedPercent,
         anyUnusedPastTtl,
         unusedPastTtl,
         applyEvent,

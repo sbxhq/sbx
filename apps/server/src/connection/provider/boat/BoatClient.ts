@@ -34,6 +34,7 @@ import {
   isPortClosedBy,
   type PortEndpoint,
   SANDBOX_LABEL,
+  type StartingDetail,
   type WebhookDelivery,
 } from "../ProviderClient.ts";
 import { sameSignature } from "../signatures.ts";
@@ -206,6 +207,23 @@ const providerSandboxStateOf = (sandbox: Boat.Sandbox) => {
     return Option.some(ProviderSandboxStates.Starting);
   }
   return providerSandboxState;
+};
+
+/**
+ * Where a starting sandbox is: Boat's state until it is `ready`, then the restore's phase, which
+ * says `degraded` or `stuck` while Boat retries a step that failed. Boat leaves the restore out
+ * when the machine doesn't answer it in time.
+ */
+const startingDetailOf = (sandbox: Boat.Sandbox): Option.Option<StartingDetail> => {
+  if (!Option.contains(providerSandboxStateOf(sandbox), ProviderSandboxStates.Starting)) {
+    return Option.none();
+  }
+  if (sandbox.hydration === undefined || sandbox.hydration === null) {
+    return Option.some({ phase: sandbox.state, copiedPercent: null });
+  }
+  const { phase, percent } = sandbox.hydration;
+  if (percent === null) return Option.some({ phase, copiedPercent: null });
+  return Option.some({ phase, copiedPercent: Math.min(100, Math.max(0, Math.floor(percent))) });
 };
 
 /**
@@ -503,6 +521,13 @@ export const BoatClient = (configuration: {
         Effect.map(({ sandbox }) => providerSandboxStateOf(sandbox)),
         Effect.catchTag("NotFound", () => Effect.succeedNone),
         asProviderCall("state"),
+      ),
+
+    startingDetail: (externalId) =>
+      Boat.getSandbox({ sandboxId: externalId }).pipe(
+        Effect.map(({ sandbox }) => startingDetailOf(sandbox)),
+        Effect.catchTag("NotFound", () => Effect.succeedNone),
+        asProviderCall("startingDetail"),
       ),
 
     // Boat accepts a stop while archiving or archived; SandboxAlreadyStopped covers older answers.

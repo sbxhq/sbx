@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0e3ec062-9f5e-4f2f-ac46-5ee3c61f7655",
+  "prevIds": [
+    "1b4a7b07-1511-4cf1-b36a-f7045f51af33"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sandboxes",
+        "start_copied_percent"
+      ],
+      "writes": [
+        "s|col|public.sandboxes.start_copied_percent",
+        "n|col|public.sandboxes.start_copied_percent",
+        "e|col|public.sandboxes.start_copied_percent"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sandboxes"
+      ],
+      "writes": [
+        "s|ck|public.sandboxes.sandboxes_start_copied_percent",
+        "n|ck|public.sandboxes.sandboxes_start_copied_percent",
+        "e|ck|public.sandboxes.sandboxes_start_copied_percent",
+        "n|con|public.sandboxes.sandboxes_start_copied_percent"
+      ],
+      "reads": [
+        "n|tbl|public.sandboxes",
+        "n|sch|public",
+        "n|col|public.sandboxes.start_copied_percent"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "start_copied_percent",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sandboxes",
+        "name": "sandboxes_start_copied_percent",
+        "value": "\"start_copied_percent\" between 0 and 100",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
