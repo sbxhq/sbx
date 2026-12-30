@@ -1,13 +1,11 @@
 import type { RepositoryDetails } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useConnections } from "../connections/use-connections.ts";
 import { RecipeVisual } from "../onboarding/recipe-visual.tsx";
 import { SetupStatus } from "../onboarding/setup-status.tsx";
 import { SetupSteps } from "../onboarding/setup-steps.tsx";
-import { useSlug } from "../organizations/use-slug.ts";
 import { VisualPane } from "../shared/visual-pane.tsx";
 import { AgentPrompt } from "./agent-prompt.tsx";
 import { RunsOn } from "./runs-on.tsx";
@@ -28,7 +26,6 @@ export function RepositorySetup(props: {
   onFinish: () => void;
 }) {
   const { repository } = props;
-  const slug = useSlug();
   const connections = useConnections();
   const [step, setStep] = useState<SetupStep>(() => {
     if (props.followed) return "sandbox";
@@ -74,22 +71,6 @@ export function RepositorySetup(props: {
                 Back
               </Button>
               {props.running && <Button onClick={props.onFinish}>Finish</Button>}
-              {!props.running && (
-                // The agent may ask for a secret only the person has.
-                <Button
-                  variant="ghost"
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to="/$slug/repositories/$repositoryId"
-                      params={{ slug, repositoryId: repository.id }}
-                      search={{ tab: "variables" }}
-                    />
-                  }
-                >
-                  Environment variables
-                </Button>
-              )}
             </div>
           </>
         )}

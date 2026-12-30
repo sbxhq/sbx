@@ -1,5 +1,5 @@
 import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
-import { type RepositoryDetails, fullNameOf } from "@sbx/contract";
+import type { RepositoryDetails } from "@sbx/contract";
 import { Tray, TrayRow, TrayRowCode } from "@sbx/ui/components/tray";
 import { Link } from "@tanstack/react-router";
 
@@ -12,7 +12,7 @@ import { useSlug } from "../organizations/use-slug.ts";
 /** The prompt for the person's coding agent; every agent takes the same one. */
 export function AgentPrompt(props: { repository: RepositoryDetails; onCopied?: () => void }) {
   const slug = useSlug();
-  const prompt = setupPromptOf(fullNameOf(props.repository), window.location.origin);
+  const prompt = setupPromptOf(props.repository, window.location.origin);
   return (
     <Section>
       <SectionHeader title="Prompt for your agent">
