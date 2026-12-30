@@ -1547,14 +1547,19 @@ form sits inline on the page.
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
-                    Sandbox     a sandbox of this repository is ready; a failed one says why, to
-                                copy for the agent
+                    Sandbox     a sandbox of this repository is ready; one that starts says what
+                                it is doing and for how long; a failed one says why, to copy for
+                                the agent
+                    Test        only here: its app in a new tab, or its SSH command without a port
    Coding agents  optional, only on a plan with agents: an agent account: its key
                   (AgentVendorDetails.keyStep, keyNote), and the session type to add at the vendor
                   (sessionTypes, one per repository)
+   Finish         "You're all set" (or "Your sandbox is starting") for a moment, then the
+                  picture on the right grows into /sandboxes, a view transition (enter-app)
 
  every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
-   a progress ring, and a popover with the same four rows (SetupStatus)
+   a progress ring, and a popover with the same four rows (SetupStatus); a toast once a
+   sandbox that was starting runs or fails, so nobody has to wait on Get started
  /repositories/:id, Set up tab: where it runs, the prompt, and the same rows
 ```
 
