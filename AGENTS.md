@@ -258,10 +258,10 @@ an account that signs in with GitHub),
 `/invitations/$invitationId` (the link in the invitation email: join with the invited address
 fixed, or sign in and answer), `/device` (approving `sbx login`: the code in its link, or typed
 in), and behind the pathless `_signed-in` layout, which sends
-signed-out visitors to `/sign-in`: `/` (opens the person's personal organization), and
+signed-out visitors to `/sign-in`: `/` (opens the organization the person used last), and
 every organization's pages under its slug, `$slug` (`organizations/open-organization.ts` makes it
 the tab's organization, which every API call names, and the session's): `/$slug` (opens
-`sandboxes`, or `get-started` while the team has no sandbox), `/$slug/get-started`,
+`sandboxes`, or `get-started` for someone in no team until their first sandbox), `/$slug/get-started`,
 `/$slug/sandboxes` and `/$slug/sandboxes/$sandboxId`, `/$slug/repositories` and
 `/$slug/repositories/$repositoryId`, and `/$slug/settings/$section` (`settings/settings-sections.ts`
 lists the sections; `/$slug/settings` opens the first), reached from the organization switcher's

@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useAllows } from "../account/use-allows.ts";
 import { errorMessage } from "../account/auth-client.ts";
 import { useConnections } from "../connections/use-connections.ts";
 import { useSandboxes } from "../sandboxes/use-sandboxes.ts";
@@ -34,6 +35,7 @@ import { useSlug } from "../organizations/use-slug.ts";
  */
 export function RepositoriesPage(props: { adding: boolean }) {
   const slug = useSlug();
+  const setsUp = useAllows("manageConnections");
   const repositories = useRepositories();
   const sandboxes = useSandboxes();
   const connections = useConnections();
@@ -60,13 +62,15 @@ export function RepositoriesPage(props: { adding: boolean }) {
         {none && (
           <Section>
             <SectionHeader title="Add your first repository">
-              <Link
-                to="/$slug/get-started"
-                params={{ slug }}
-                className="ix-link text-sm text-muted-foreground"
-              >
-                Get started
-              </Link>
+              {setsUp.allowed && (
+                <Link
+                  to="/$slug/get-started"
+                  params={{ slug }}
+                  className="ix-link text-sm text-muted-foreground"
+                >
+                  Get started
+                </Link>
+              )}
             </SectionHeader>
             <RepositoryPicker
               connectionId={connections.data?.[0]?.id ?? null}

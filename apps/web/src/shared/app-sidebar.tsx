@@ -52,6 +52,7 @@ export function AppSidebar() {
   const matchRoute = useMatchRoute();
   const sandboxes = useSandboxes();
   const repositories = useRepositories();
+  const setsUp = useAllows("manageConnections");
   const organization = useCurrentAccount().data?.organizations.find((each) => each.slug === slug);
   return (
     <>
@@ -86,7 +87,7 @@ export function AppSidebar() {
                 </SidebarMenuButton>
                 <Count value={repositories.data?.length} />
               </SidebarMenuItem>
-              {organization?.onboardedAt === null && (
+              {setsUp.allowed && organization?.onboardedAt === null && (
                 <SidebarMenuItem>
                   <SidebarMenuButton render={<Link to="/$slug/get-started" params={{ slug }} />}>
                     <RocketIcon aria-hidden="true" />

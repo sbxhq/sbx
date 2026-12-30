@@ -12,14 +12,13 @@ import {
 } from "@sbx/ui/components/dialog";
 import { Field, FieldGroup, FieldLabel } from "@sbx/ui/components/field";
 import { useForm } from "@tanstack/react-form";
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { errorMessage } from "../account/auth-client.ts";
 import { FieldInput } from "../shared/field-input.tsx";
 import { runApi } from "../shared/run-api.ts";
 import { submitForm } from "../shared/submit-form.ts";
+import { useOpenOwnOrganization } from "./use-open-own-organization.ts";
 
 /**
  * Deletes the team once its name is typed, since nothing in it comes back. The person moves to
@@ -33,8 +32,7 @@ export function DeleteTeamDialog(props: {
   /** When a canceled plan would still run to: deleting the team ends it now. */
   paidUntil: Date | null;
 }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const openOwnOrganization = useOpenOwnOrganization();
   const form = useForm({
     defaultValues: { confirmation: "" },
     validators: {
@@ -50,9 +48,8 @@ export function DeleteTeamDialog(props: {
           if (!(error instanceof Error)) throw error;
           return { fields: { confirmation: errorMessage(error) } };
         }
-        // Off the team's pages first: cleared while they show, they would ask for it again.
-        await navigate({ to: "/" });
-        queryClient.clear();
+        // Opening another organization drops what was cached of the team.
+        await openOwnOrganization();
         toast.success(`${props.name} was deleted`);
         return undefined;
       },

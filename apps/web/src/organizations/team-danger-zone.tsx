@@ -8,8 +8,6 @@ import {
 } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
 import { Tray, TrayRow, TrayRowText } from "@sbx/ui/components/tray";
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +22,7 @@ import { Section } from "../shared/section.tsx";
 import { SectionHeader } from "../shared/section-header.tsx";
 import { DeleteTeamDialog } from "./delete-team-dialog.tsx";
 import { TransferOwnershipDialog } from "./transfer-ownership-dialog.tsx";
+import { useOpenOwnOrganization } from "./use-open-own-organization.ts";
 
 /** The day a canceled plan still runs to, which deleting the team cuts short. */
 const paidUntilOf = (
@@ -45,8 +44,7 @@ export function TeamDangerZone(props: {
   role: OrganizationRole;
   userId: string;
 }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const openOwnOrganization = useOpenOwnOrganization();
   const members = useMembers(props.organizationId);
   const billing = useBilling();
   const [leaving, setLeaving] = useState(false);
@@ -85,9 +83,8 @@ export function TeamDangerZone(props: {
     await runApi((client) =>
       client.organization.leaveTeam({ params: { organizationId: props.organizationId } }),
     );
-    // Off the team's pages first: cleared while they show, they would ask for it again.
-    await navigate({ to: "/" });
-    queryClient.clear();
+    // Opening another organization drops what was cached of the team.
+    await openOwnOrganization();
     toast.success(`You left ${props.name}`);
   };
   return (

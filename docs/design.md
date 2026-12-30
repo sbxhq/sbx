@@ -1506,18 +1506,21 @@ below). It says the recipe works only once a sandbox's app is up with its health
 
 ### Getting started (built 2026-12-21)
 
-A team that isn't onboarded lands on `/get-started` instead of `/sandboxes`, until the person leaves it
-with Skip for now or Go to the app, which this browser remembers per organization. A team is onboarded
-once a sandbox's app came up (healthy, or without a health check): `organizations.onboarded_at`,
-written with that observation (`SandboxStore.observeApplication`) and never cleared, so a failed first
-sandbox doesn't end onboarding and deleting every sandbox doesn't start it again. The sidebar links to
-Get started until then. It is a split pane: one
-step at a time on the left, and on the right a picture of what that step adds, drawn from the
-team's own data as it fills in (the provider, the repository, the sandbox's status). While
-following along, the right shows the recipe itself once the agent saved it, read-only and up to date
-with its later saves (`RecipeViewer`). Each step opens once the one before is done, and the page opens on the first one that isn't. The page adds
-no endpoints and no tables of its own: every step reads and writes through the API the rest of the web app
-uses, and each form sits inline on the page.
+Someone new, whose personal organization isn't onboarded and who is in no team, lands on `/get-started`
+instead of `/sandboxes`, until they leave it with Skip for now or Go to the app, which this browser
+remembers per organization. Anyone in a team opens every organization on its sandboxes, their personal
+one too when they switch to it: whoever made a team knows sbx, and who was invited came for the team.
+Either kind is onboarded once a sandbox's app came up (healthy, or without a health check):
+`organizations.onboarded_at`, written with that observation (`SandboxStore.observeApplication`) and
+never cleared, so a failed first sandbox doesn't end onboarding and deleting every sandbox doesn't start
+it again. The sidebar links to Get started until then, and so does the empty Sandboxes page, both only
+for who may connect a provider. It is a split pane: one step at a time on the left, and on the right a
+picture of what that step adds, drawn from the team's own data as it fills in (the provider, the
+repository, the sandbox's status). While following along, the right shows the recipe itself once the
+agent saved it, read-only and up to date with its later saves (`RecipeViewer`). Each step opens once the
+one before is done, and the page opens on the first one that isn't. The page adds no endpoints and no
+tables of its own: every step reads and writes through the API the rest of the web app uses, and each
+form sits inline on the page.
 
 ```
  /get-started (onboarding/get-started-page.tsx), each step done when its data says so
@@ -5558,7 +5561,7 @@ The URL says which organization a page shows, so two tabs show two teams, and a 
 
 ```
  a URL ─▶ the router (apps/web/src/routes)
-   /                     ─▶ /<the person's personal organization's slug>
+   /                     ─▶ /<the slug of the organization the person used last>
    /<slug>/…             ─▶ _signed-in/$slug beforeLoad: openOrganization(slug)
        slug is a page's name (/sandboxes/…, /settings/…: a link from before; all reserved)
                          ─▶ /<this tab's or the session's slug>/sandboxes/…, search and hash kept
@@ -5580,8 +5583,7 @@ The URL says which organization a page shows, so two tabs show two teams, and a 
 - **The tab, not the session, decides.** Better Auth keeps one active organization per session, and
   every tab shares the session. The web app sends the organization its URL names in a header of its
   own, by id, so a slug changed elsewhere never sends a call to another team; the session's active
-  organization only says where the CLI and the links from before go; `/` always opens the
-  person's own workspace.
+  organization only says where the CLI, `/` and the links from before go.
 - **Slugs are generated and unique** (`organizations.slug`): a personal organization's from the
   person's name, else what comes before the @ of their email; a team's from its name (`slugBaseOf`:
   lowercase, accents dropped, `a-z0-9-`, at most 40 characters). A taken or reserved one gets a

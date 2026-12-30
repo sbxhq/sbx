@@ -29,11 +29,14 @@ function InvitationPage() {
   const { invitationId } = Route.useParams();
   const { mode, error, key } = Route.useSearch();
   const session = authClient.useSession();
-  const [joining, setJoining] = useState(false);
-  const signedOut = !session.isPending && (session.data === null || joining);
+  // Null until the form is submitted.
+  const [joining, setJoining] = useState<boolean | null>(null);
+  // Joining reads the session again: the form stays, so it keeps what was typed and shows a failure.
+  const loading = session.isPending && joining === null;
+  const signedOut = joining === true || (!loading && session.data === null);
   return (
     <SignedOutLayout>
-      {session.isPending && <SignedOutLoading />}
+      {loading && <SignedOutLoading />}
       {signedOut && !Schema.is(InvitationId)(invitationId) && <NoLongerValid />}
       {signedOut && Schema.is(InvitationId)(invitationId) && (
         <JoinInvitation

@@ -5,6 +5,7 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { errorMessage } from "../account/auth-client.ts";
+import { useAllows } from "../account/use-allows.ts";
 import { useCurrentAccount } from "../account/use-current-account.ts";
 import { useRepositories } from "../repositories/use-repositories.ts";
 import { PageHeader } from "../shared/page-header.tsx";
@@ -128,10 +129,11 @@ export function SandboxesPage() {
   );
 }
 
-/** No sandbox yet: Get started walks through the first one, whatever is missing. */
+/** No sandbox yet: Get started walks through the first one, for who may connect a provider. */
 function FirstSandbox(props: { setUp: boolean }) {
   const slug = useSlug();
-  if (props.setUp) return <RowMessage title="No sandboxes yet" />;
+  const setsUp = useAllows("manageConnections");
+  if (props.setUp || !setsUp.allowed) return <RowMessage title="No sandboxes yet" />;
   return (
     <RowMessage title="No sandboxes yet">
       <Button

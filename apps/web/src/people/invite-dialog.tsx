@@ -1,5 +1,4 @@
-import { captureAnalyticsEvent } from "@sbx/ui/lib/analytics";
-import { EmailAddress, type OrganizationId, OrganizationRole } from "@sbx/contract";
+import { type OrganizationId, OrganizationRole } from "@sbx/contract";
 import { BusyLabel } from "@sbx/ui/components/busy-button";
 import { Button } from "@sbx/ui/components/button";
 import {
@@ -24,17 +23,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 
-import { authCall, authClient, errorMessage } from "../account/auth-client.ts";
+import { errorMessage } from "../account/auth-client.ts";
 import { FieldInput } from "../shared/field-input.tsx";
 import { submitForm } from "../shared/submit-form.ts";
 import { invitationsQuery } from "./invitations-query.ts";
 import { assignableRoles, ROLE_DESCRIPTIONS, ROLE_LABELS } from "./roles.ts";
+import { emailsIn, InvitedEmails, sendInvitations } from "./send-invitations.ts";
 
-const InviteValues = Schema.Struct({ email: EmailAddress, role: OrganizationRole });
+const InviteValues = Schema.Struct({ emails: InvitedEmails, role: OrganizationRole });
 const isRole = Schema.is(OrganizationRole);
 const INVITED_ROLE: OrganizationRole = "member";
 
-/** An invitation by email; they join with the role picked here. */
+/** Invitations by email; they join with the role picked here. */
 export function InviteDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -46,26 +46,23 @@ export function InviteDialog(props: {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
   const form = useForm({
-    defaultValues: { email: "", role: INVITED_ROLE },
+    defaultValues: { emails: "", role: INVITED_ROLE },
     validators: { onSubmit: Schema.toStandardSchemaV1(InviteValues) },
     onSubmit: async ({ value }) => {
       setFailure(null);
-      try {
-        await authCall(
-          authClient.organization.inviteMember({
-            email: value.email.trim(),
-            role: value.role,
-            organizationId: props.organizationId,
-          }),
-        );
-      } catch (error) {
-        if (error instanceof Error) setFailure(errorMessage(error));
-        throw error;
-      }
-      captureAnalyticsEvent("teammate invited", { role: value.role });
+      const invited = await sendInvitations({
+        emails: emailsIn(value.emails),
+        role: value.role,
+        organizationId: props.organizationId,
+      });
       await queryClient.invalidateQueries({
         queryKey: invitationsQuery(props.organizationId).queryKey,
       });
+      if (invited.failure !== null) {
+        form.setFieldValue("emails", invited.unsent.join(", "));
+        setFailure(errorMessage(invited.failure));
+        throw invited.failure;
+      }
       form.reset();
       props.onOpenChange(false);
     },
@@ -82,14 +79,15 @@ export function InviteDialog(props: {
             <DialogTitle>Invite to {props.organizationName}</DialogTitle>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
-            <form.Field name="email">
+            <FieldLabel htmlFor="emails">Emails</FieldLabel>
+            <form.Field name="emails">
               {(field) => (
                 <FieldInput
                   field={field}
-                  type="email"
+                  inputMode="email"
+                  placeholder="ada@acme.dev, sam@acme.dev"
                   autoFocus
-                  hint={props.seatNote ?? "Their link works for 7 days."}
+                  hint={props.seatNote ?? "Their link works for 48 hours."}
                 />
               )}
             </form.Field>
