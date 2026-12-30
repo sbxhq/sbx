@@ -226,7 +226,7 @@ Production deploys a tag: `app-v<version>` on a commit of `main` that staging al
 `deploy-staging` didn't succeed. It runs the same steps as staging with `--stage production`,
 reading `sbx-deploy-prod`'s `prod` environment as `productionDeployIdentityId`. A deploy makes no
 GitHub release, so it never becomes the repository's Latest release (`release-cli` publishes one
-only for a `cli-v*` tag); `v*` tags in `sbxhq/sbx` are the old sbx's. To roll back, push a
+only for a `cli-v*` tag). To roll back, push a
 new tag on an older commit of `main`, or revert on `main` and tag the revert once staging took it.
 
 Each deploy identity trusts only its own environment of `sbxhq/sbx`, by GitHub's immutable
