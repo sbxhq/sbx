@@ -1568,14 +1568,15 @@ form sits inline on the page.
    Finish         "You're all set" (or "Your sandbox is starting") for a moment, then the
                   picture on the right grows into /sandboxes, a view transition (enter-app)
 
- every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
+ every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed, which
+   it is by itself once a sandbox of the repository has run
    a progress ring, and a popover with the same four rows (SetupStatus); a toast here and on
    the Coding agents step once a sandbox that was starting runs or fails, so nobody has to wait
  /repositories/:id, Set up: the Agent and Sandbox steps above, from the same components, for a
    repository added later; where it runs only when there is a choice. It has the page to itself,
    without tabs, until Finish or Skip for now. Copying the prompt or Continue follows the setup
    (startSetup), so it stays open once the recipe is saved, through the services and the sandbox
-   Its tab is gone once a sandbox of the repository has run, whether or not Finish was pressed
+   It is no tab: after Skip for now, the empty Sandboxes tab and the Setup guide lead back to it
 ```
 
 - The person, not the agent, enters every key: the provider's and each service's go through the

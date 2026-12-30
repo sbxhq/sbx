@@ -8,7 +8,6 @@ import { lazy, Suspense, useState } from "react";
 
 import { RepositorySessionTypes } from "../agents/repository-session-types.tsx";
 import { useConnections } from "../connections/use-connections.ts";
-import { hasRun } from "../sandboxes/has-run.ts";
 import { isUp } from "../sandboxes/is-up.ts";
 import { NewSandboxDialog } from "../sandboxes/new-sandbox-dialog.tsx";
 import { SandboxRows } from "../sandboxes/sandbox-rows.tsx";
@@ -50,7 +49,7 @@ const TABS: ReadonlyArray<{ value: RepositoryTab; label: string }> = [
 
 /**
  * A repository: its sandboxes first, then how they're made. Until its recipe is saved it opens on
- * Set up, which has the page to itself: its steps are the only thing to follow there.
+ * Set up, which has the page to itself and is no tab: its steps are the only thing to follow there.
  */
 export function RepositoryPage(props: {
   repositoryId: RepositoryId;
@@ -70,12 +69,8 @@ export function RepositoryPage(props: {
   const followed =
     setupRepository?.repositoryId === props.repositoryId && !setupRepository.dismissed;
   const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === props.repositoryId);
-  // A sandbox that ran is what the setup was for, so it is over without Finish too.
-  const setupRemains = own !== undefined && !own.some(hasRun);
-  const settingUp = repository.data?.recipeSavedAt === null || (followed && setupRemains);
+  const settingUp = repository.data?.recipeSavedAt === null || followed;
   const tab = openTabOf(props.tab, repository.data, followed);
-  let tabs = TABS;
-  if (settingUp) tabs = [{ value: "setup", label: "Set up" }, ...TABS];
   const openTab = (repositoryTab: RepositoryTab, replace = false) =>
     void navigate({
       to: "/$slug/repositories/$repositoryId",
@@ -119,7 +114,7 @@ export function RepositoryPage(props: {
       <PageTabs
         label="Repository"
         pending={repository.isPending}
-        tabs={tabs.map((each) => ({
+        tabs={TABS.map((each) => ({
           label: each.label,
           current: each.value === tab,
           link: {
@@ -189,7 +184,7 @@ export function RepositoryPage(props: {
                 <SandboxRows label="Sandboxes" sandboxes={own ?? []}>
                   {own === undefined && <SandboxSkeletonRows />}
                   {own?.length === 0 && settingUp && (
-                    <RowMessage title="No sandboxes yet" detail="Set the repository up first.">
+                    <RowMessage title="No sandboxes yet">
                       <Button variant="outline" onClick={() => openTab("setup")}>
                         Set it up
                       </Button>

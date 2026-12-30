@@ -15,7 +15,8 @@ const GuideButton = lazy(() =>
 /**
  * Stripe's setup guide: a button in the corner of every signed-in page, its ring filling as the
  * agent finishes each part, that opens the setup's status. It shows once the person pressed
- * Continue on Get started, and leaves when they dismiss it. Get started and the
+ * Continue on Get started, and leaves once a
+ * sandbox ran, or when they dismiss it. Get started and the
  * repository's Set up show the same status in the page, so the button stays out of the way there.
  */
 export function SetupGuide() {

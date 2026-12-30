@@ -3,9 +3,10 @@ import { Button } from "@sbx/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@sbx/ui/components/popover";
 import { Text } from "@sbx/ui/components/text";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useSlug } from "../organizations/use-slug.ts";
+import { hasRun } from "../sandboxes/has-run.ts";
 import { ProgressRing } from "./progress-ring.tsx";
 import { dismissSetup } from "./setup-repository.ts";
 import { SetupStatus } from "./setup-status.tsx";
@@ -23,6 +24,12 @@ export function GuideButton(props: { repositoryId: RepositoryId }) {
     onClick: (sandboxId) =>
       void navigate({ to: "/$slug/sandboxes/$sandboxId", params: { slug, sandboxId } }),
   });
+  // A sandbox that ran is what the setup was for: the guide goes by itself, and the toast says why.
+  const over = progress.sandbox !== undefined && hasRun(progress.sandbox) && !open;
+  useEffect(() => {
+    if (over) dismissSetup(props.repositoryId);
+  }, [over, props.repositoryId]);
+  if (over) return null;
   // Shown once it knows how far the setup is, so the ring never counts up from a guess.
   if (progress.loading || !progress.signInKnown) return null;
   const total = progress.parts.length;
