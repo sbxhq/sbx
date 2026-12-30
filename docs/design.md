@@ -3872,6 +3872,13 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   sandbox argument runs `sbx completion-names repositories` or `sandboxes` (hidden from `--help`) for
   the names as they are then. It answers nothing when signed out, offline or after three seconds.
   PowerShell's script completes commands and flags only.
+- Nobody edits a file for it. `install.sh` and `sbx update` run `sbx completion-setup` (hidden too),
+  and a release run in a terminal does the same on its first use, which reaches those who updated
+  from a release without it. It writes the script to `~/.config/sbx/completion.<shell>` for the shell
+  in `SHELL`, so a new terminal doesn't wait for `sbx`, and once adds the lines that read it to the
+  end of `~/.bashrc` (`~/.bash_profile` on macOS, where there is one) or `~/.zshrc`, or to fish's
+  completions folder. A file that already mentions sbx's completion is left as it is, and lines the
+  person took out stay out, as a release then only brings the script up to date.
 
 ### Installing it
 

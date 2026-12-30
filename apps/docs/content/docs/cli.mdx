@@ -33,21 +33,7 @@ Commands take a repository as `owner/name`, and a sandbox by its id or the start
 
 ## Tab completion
 
-Completes commands, flags, repositories and sandboxes. Add it to your shell's startup file:
-
-```sh
-# ~/.bashrc
-source <(sbx --completions bash)
-
-# ~/.zshrc
-autoload -Uz compinit && compinit
-source <(sbx --completions zsh)
-
-# ~/.config/fish/config.fish
-sbx --completions fish | source
-```
-
-In PowerShell, `sbx --completions powershell` completes commands and flags.
+Press Tab to complete commands, flags, repositories and sandboxes. The installer and `sbx update` turn it on for bash, zsh and fish. Open a new terminal to use it.
 
 ## Sandboxes
 

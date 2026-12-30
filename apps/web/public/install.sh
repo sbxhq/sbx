@@ -81,6 +81,10 @@ install_sbx() {
   mkdir -p "$install_dir"
   mv "$temporary_dir/sbx" "$install_dir/sbx"
   printf 'Installed sbx in %s\n' "$install_dir/sbx"
+  # A release from before it had this answers with its help, which isn't shown.
+  if completion=$("$install_dir/sbx" completion-setup 2>/dev/null </dev/null) && [ -n "$completion" ]; then
+    printf '%s\n' "$completion"
+  fi
 
   case ":$PATH:" in
     *":$install_dir:"*) ;;
