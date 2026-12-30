@@ -3,7 +3,7 @@ name: deploy-production
 # Production deploys a tag, `app-v<version>` on a commit of `main` that staging already runs:
 # `git tag app-v0.1.0 && git push origin app-v0.1.0`. Pushing the tag is the approval. It makes no
 # GitHub release, so it never triggers `release-cli` or becomes the repository's Latest release;
-# `cli-v*` is the CLI's and `v*` the old sbx's in sbxhq/sbx.
+# `cli-v*` is the CLI's.
 on:
   push:
     tags: ["app-v*"]
