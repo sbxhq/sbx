@@ -75,9 +75,10 @@ export const AmpRunner: AgentRunner = {
     // What Amp's docs say an orb's image needs ("Bring Your Own Image") beyond the base image: tmux
     // for the Terminal tab, ripgrep, which Amp downloads into each orb otherwise, and for the Desktop
     // tab the packages its own image installs and /opt/amp-wayland, copied from its image's layer.
+    // `libgtk-3-0` is Debian 12's name for it; Ubuntu 24.04's `libgtk-3-0t64` provides it.
     [
       "apt-get update",
-      "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tmux ripgrep dbus-x11 ffmpeg fonts-dejavu-core foot gsettings-desktop-schemas libegl1 libgles2 libglib2.0-bin libgtk-3-0t64 libinput10 liblcms2-2 libnss3-tools librsvg2-2 libseat1 libxcb-composite0 libxcb-ewmh2 libxcb-icccm4 libxcb-render0 libxcb-res0 libxcb-xfixes0 libxkbcommon0 libxml2 pulseaudio python3 swaybg wlr-randr xsettingsd xwayland",
+      "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tmux ripgrep dbus-x11 ffmpeg fonts-dejavu-core foot gsettings-desktop-schemas libegl1 libgles2 libglib2.0-bin libgtk-3-0 libinput10 liblcms2-2 libnss3-tools librsvg2-2 libseat1 libxcb-composite0 libxcb-ewmh2 libxcb-icccm4 libxcb-render0 libxcb-res0 libxcb-xfixes0 libxkbcommon0 libxml2 pulseaudio python3 swaybg wlr-randr xsettingsd xwayland",
       "rm -rf /var/lib/apt/lists/*",
     ].join(" && "),
     [
