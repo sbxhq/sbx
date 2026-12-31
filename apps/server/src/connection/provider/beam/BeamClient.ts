@@ -550,17 +550,18 @@ export const BeamClient = (configuration: {
   /** Beam holds a pause's answer until it is saved, so one already under way isn't asked again. */
   const pause = Effect.fnUntraced(function* (externalId: string) {
     const beamVm = yield* getVm("pause", externalId);
-    if (Option.isSome(beamVm)) {
-      const state = BEAM_STATES[beamVm.value.status];
-      if (Option.contains(state, ProviderSandboxStates.Paused)) return;
-      if (Option.contains(state, ProviderSandboxStates.Pausing)) return;
-    }
+    const state = Option.flatMap(beamVm, ({ status }) => BEAM_STATES[status]);
+    if (Option.contains(state, ProviderSandboxStates.Paused)) return;
+    if (Option.contains(state, ProviderSandboxStates.Pausing)) return;
     yield* postToVm("pause", externalId, "/pause");
   });
 
+  /** A resume sent again may find the VM running already, or on its way there. */
   const resume = Effect.fnUntraced(function* (externalId: string) {
     const beamVm = yield* getVm("resume", externalId);
-    if (Option.isSome(beamVm) && beamVm.value.status === "running") return externalId;
+    const state = Option.flatMap(beamVm, ({ status }) => BEAM_STATES[status]);
+    if (Option.contains(state, ProviderSandboxStates.Running)) return externalId;
+    if (Option.contains(state, ProviderSandboxStates.Starting)) return externalId;
     yield* sendToVms("resume", vmPath(externalId, "/start"), (url) =>
       HttpClientRequest.post(url).pipe(
         HttpClientRequest.setUrlParam("wait", "exec"),

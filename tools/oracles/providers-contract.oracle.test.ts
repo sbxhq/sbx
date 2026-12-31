@@ -1056,10 +1056,10 @@ const constructedFor = (providerName: ProviderName) => [
       seeds: [],
       steps: [
         { act: "create", sandbox: 0, tries: [], abandoned: false },
-        { act: "pause", target: 0, tries: [lost(1)] },
+        { act: "pause", target: 0, tries: [lost(1), lost(2)] },
         { act: "pause", target: 0, tries: [] },
         { act: "state", target: 1 },
-        { act: "resume", target: 0, tries: [lost(1)] },
+        { act: "resume", target: 0, tries: [lost(1), lost(2)] },
         { act: "resume", target: 0, tries: [] },
         { act: "state", target: 1 },
       ],
