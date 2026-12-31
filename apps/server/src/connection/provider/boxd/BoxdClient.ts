@@ -606,6 +606,21 @@ export const BoxdClient = (configuration: {
     return machineId;
   });
 
+  /**
+   * boxd takes an organization key for every call sbx makes, and then its proxies refuse it, so
+   * nobody would get in to a sandbox. An API key can't read its own kind; boxd documents that
+   * organization operations refuse an organization key and take a member's.
+   */
+  const checkKey = Effect.gen(function* () {
+    // boxd's list has no limit; `whoami` is its cheapest call that checks the key.
+    yield* Boxd.whoami({});
+    yield* Boxd.getOrgMembers({}).pipe(
+      Effect.catchTag("Forbidden", () =>
+        Effect.fail(providerFailure("checkKey", "unauthorized", false, "it's not a member key.")),
+      ),
+    );
+  }).pipe(asProviderCall("checkKey"));
+
   const create = Effect.fnUntraced(
     function* ({
       sandboxId,
@@ -889,8 +904,7 @@ export const BoxdClient = (configuration: {
       ),
     ),
 
-    // boxd's list has no limit; `whoami` is its cheapest call that checks the key.
-    checkKey: Boxd.whoami({}).pipe(Effect.asVoid, asProviderCall("checkKey")),
+    checkKey,
 
     destroyLeaks: ({ sandboxId, keep }) =>
       labelledMachines(`${SANDBOX_LABEL}=${sandboxId}`).pipe(
