@@ -19,6 +19,13 @@ export const startDetailOf = (startProgress: StartProgress | null) => {
   return `Copying files, ${startProgress.copiedPercent}%`;
 };
 
+/** Where a start is: its step, and what it does in it, "machine (copying files, 62%)". */
+export const startWordsOf = (startProgress: StartProgress) => {
+  const startDetail = startDetailOf(startProgress);
+  if (startDetail === null) return startProgress.step;
+  return `${startProgress.step} (${startDetail.toLowerCase()})`;
+};
+
 const FAILED_STEPS: { readonly [Step in StartStep]: string } = {
   machine: "The machine didn't start",
   repository: "The repository's checkout failed",
