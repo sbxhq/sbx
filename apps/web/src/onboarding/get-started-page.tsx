@@ -1,6 +1,5 @@
-import { KeyStatuses, type RepositoryId, SandboxStatuses } from "@sbx/contract";
+import { KeyStatuses, type RepositoryId } from "@sbx/contract";
 import { Button } from "@sbx/ui/components/button";
-import { StepMarker, StepTab } from "@sbx/ui/components/step-marker";
 import { Tray, TrayRowText } from "@sbx/ui/components/tray";
 import { Text } from "@sbx/ui/components/text";
 import { useQuery } from "@tanstack/react-query";
@@ -27,10 +26,12 @@ import {
   RepositoryStep,
   SetupStatus,
 } from "./later-steps.ts";
+import { isUp } from "../sandboxes/is-up.ts";
 import { sandboxStatusOf } from "../sandboxes/sandbox-status-of.ts";
 import { FinishedSetup } from "./finished-setup.tsx";
 import { ProviderStep } from "./provider-step.tsx";
 import { dismissSetup, startSetup, useSetupRepository } from "./setup-repository.ts";
+import { SetupSteps } from "./setup-steps.tsx";
 import { skipGetStarted } from "./skipped-get-started.ts";
 import { StepVisual } from "./step-visual.tsx";
 import { useStartedToast } from "./use-started-toast.ts";
@@ -98,9 +99,7 @@ export function GetStartedPage() {
     setupRepository?.repositoryId === picked.id &&
     !setupRepository.dismissed;
   const running = sandboxes.data?.find(
-    (sandbox) =>
-      sandbox.repositoryId === picked?.id &&
-      (sandbox.status === SandboxStatuses.Ready || sandbox.status === SandboxStatuses.Unverified),
+    (sandbox) => sandbox.repositoryId === picked?.id && isUp(sandbox),
   );
   const sandbox = running ?? sandboxes.data?.find((each) => each.repositoryId === picked?.id);
   // It can take minutes, which nobody has to wait out here: the Setup guide says when it is up.
@@ -214,30 +213,16 @@ export function GetStartedPage() {
             Skip for now
           </Link>
         </header>
-        <ol className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Steps">
-          {steps.map((each, eachIndex) => (
-            <li key={each.id}>
-              <StepTab
-                disabled={!reachable(eachIndex)}
-                aria-current={currentOf(each.id === step)}
-                onClick={() => openStep(each.id)}
-                aria-label={each.label}
-                className="group/step flex items-center gap-2"
-              >
-                <StepMarker
-                  state={markerStateOf(
-                    done[each.id] && eachIndex <= reachedIndex,
-                    each.id === step,
-                  )}
-                  number={eachIndex + 1}
-                />
-                <span className="hidden group-aria-[current=step]/step:inline xl:inline">
-                  {each.label}
-                </span>
-              </StepTab>
-            </li>
-          ))}
-        </ol>
+        <SetupSteps
+          steps={steps.map((each, eachIndex) => ({
+            id: each.id,
+            label: each.label,
+            done: done[each.id] && eachIndex <= reachedIndex,
+            reachable: reachable(eachIndex),
+          }))}
+          current={step}
+          onOpen={openStep}
+        />
         <div className="grid w-full max-w-xl gap-8">
           {/* oxlint-disable-next-line jsx-a11y/heading-has-content -- a render element: Text puts the title inside */}
           <Text variant="page-title" render={<h1 />}>
@@ -311,14 +296,3 @@ export function GetStartedPage() {
     </SplitLayout>
   );
 }
-
-const markerStateOf = (done: boolean, current: boolean) => {
-  if (done) return "done";
-  if (current) return "current";
-  return "next";
-};
-
-const currentOf = (current: boolean) => {
-  if (current) return "step";
-  return undefined;
-};

@@ -1557,7 +1557,8 @@ form sits inline on the page.
    Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs, and
                   after that while its rows show (every minute behind the guide's ring)
                     Sign in     an API key exists (the agent's `sbx login`, approved on the page it
-                                opens, or with its code typed in this row)
+                                opens, or with its code typed in this row); the key may be another
+                                machine's, so the row takes a code until the recipe is saved
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
@@ -1573,10 +1574,15 @@ form sits inline on the page.
    Finish         "You're all set" (or "Your sandbox is starting") for a moment, then the
                   picture on the right grows into /sandboxes, a view transition (enter-app)
 
- every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
+ every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed, which
+   it is by itself once a sandbox of the repository has run
    a progress ring, and a popover with the same four rows (SetupStatus); a toast here and on
    the Coding agents step once a sandbox that was starting runs or fails, so nobody has to wait
- /repositories/:id, Set up tab: where it runs, the prompt, and the same rows
+ /repositories/:id, Set up: the Agent and Sandbox steps above, from the same components, for a
+   repository added later; where it runs only when there is a choice. It has the page to itself,
+   without tabs, until Finish or Skip for now. Copying the prompt or Continue follows the setup
+   (startSetup), so it stays open once the recipe is saved, through the services and the sandbox
+   It is no tab: after Skip for now, the empty Sandboxes tab and the Setup guide lead back to it
 ```
 
 - The person, not the agent, enters every key: the provider's and each service's go through the
@@ -3728,7 +3734,8 @@ SSH is the base and the rest is built on it (owner, 2026-12-07):
         │                         paused ─▶ resume as the person ─▶ 503, Retry-After 3
         │                         creating, resuming, restarting, updating, pausing ─▶ 503
         │                         running ─▶ 204
-        │    503: prints its message to stderr, asks again every 3 seconds, for up to 5 minutes
+        │    503: prints its message to stderr ("The sandbox is starting: machine (copying files,
+        │    62%)"), asks again every 3 seconds, for up to 110 seconds
         └─ the same GET as a WebSocket, x-api-key
              SshRelay: the same checks
              └─ WebSocket to the port endpoint of 29023 ──────────────────▶ port URL ─▶ websocat :29023
@@ -3737,6 +3744,7 @@ SSH is the base and the rest is built on it (owner, 2026-12-07):
                   the relay running on in that request): binary frames both ways, never read └─ sshd
                   every minute: more frames from the laptop than keepalives ─▶ last_active_at
                   every 30 seconds: still let in, still running on that VM?  no ─▶ closes it, with why
+                       the check itself failed ─▶ stays open; four in a row ─▶ closes it, with why
 ```
 
 - The relay is a route beside the API (`http/routes.ts`), as Better Auth's handler is, since an
@@ -3748,14 +3756,20 @@ SSH is the base and the rest is built on it (owner, 2026-12-07):
 - It opens the WebSocket at the provider first and only then accepts the client's, as the preview
   proxy does, so a VM whose websocat isn't up yet answers 503 and the CLI tries again.
 - `sbx ssh --stdio` passes stdin and stdout through the WebSocket and says what it waits for on
-  stderr (`Waking maple-main…`), which `ssh` shows. It waits as long as `ssh` lets it: the entries
-  sbx writes set `ConnectTimeout 120`.
+  stderr, with the step a start is at, which `ssh` shows. The entries sbx writes set
+  `ConnectTimeout 120`, after which `ssh` only says that the banner exchange timed out, so it gives
+  up ten seconds sooner and says where the start is. `sbx ssh`, `sbx logs` and `sbx forward` wait
+  for the relay before they run `ssh`, for up to five minutes. A failed sandbox is refused with why.
 - The CLI's keepalives keep the laptop's WebSocket busy (workerd sends no pings of its own), and
   websocat (`--ping-interval 30`) pings the provider's, so no proxy on the way drops an idle one; the entries set `ServerAliveInterval 30` for the same
   reason from end to end.
 - sbx closes a connection with why, which `sbx ssh --stdio` prints and `ssh` shows: "You no longer
   have access to this sandbox." or "The sandbox stopped running; connect again to wake it." A pause
   ends the provider's WebSocket first; its close isn't passed on, since it can't say why.
+- `ssh` itself only says "Broken pipe" when its ProxyCommand ends, so the CLI says why whenever the
+  other side ends a connection, also when no reason came with it (a new version of the Worker cuts
+  its open connections). A failed read of the database never ends one: the check and the count of its
+  use are tried again.
 - Every byte goes through sbx's server: that is what waking and counting use cost, and an `rsync`
   of a large tree goes through it too.
 - On Workers the relay pairs the client's WebSocket with a `fetch` of the provider's, as the preview
@@ -4058,6 +4072,9 @@ Host maple-fix-billing.sbx
   without a process, the processes and their states; with one, its lines. sbx's own probe process
   stays hidden, and a name the recipe doesn't have is refused with the ones it has. `--follow` asks
   for a terminal at the far end when there is one here, so Ctrl-C ends the reader in the VM too.
+  Before the processes start it prints setup's output, which `setup.sh` keeps in
+  `~/.sbx/setup.log`, and with `--follow` goes on to the process; it first says on stderr which step
+  the start is at, or which one failed.
 - `sbx open <sandbox> --in code|cursor|zed|claude|ssh` (a shell, without `--in`) writes the SSH
   hosts, since the app reads them from `~/.ssh/config`, wakes the sandbox and waits until the relay
   would let SSH in (the CLI's preflight, without a WebSocket), then opens the app on the checkout,
@@ -5778,8 +5795,8 @@ needs a link sent by email instead.
   row.
 - **A sandbox:** what runs (status, processes, their logs) in the wide column, the facts beside it.
 - **Adding a repository:** a list with search; Add goes straight to the repository's page.
-- **Setting up with an agent:** one screen with the prompt, then a setup guide that follows on every
-  page until it is done.
+- **Setting up with an agent:** one step at a time, the prompt and then what the agent does, in Get
+  started and in a new repository alike; a setup guide follows on every other page until it is done.
 - **Settings:** one sidebar with every section, the organization's above the person's.
 
 ## Data model

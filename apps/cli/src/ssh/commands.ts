@@ -1,10 +1,12 @@
 import {
+  failedStepOf,
   letsIn,
   PROBE_PROCESS,
   type SandboxDetails,
   SandboxId,
   SSH_APP_NAMES,
   SshApp,
+  startWordsOf,
 } from "@sbx/contract";
 import { Argument, Command, Flag } from "effect/cli";
 import * as Console from "effect/Console";
@@ -68,6 +70,19 @@ const showPreviews = (sandboxDetails: SandboxDetails) => {
   });
 };
 
+/** Where its start is, or why its app isn't up, on stderr: the logs alone don't say. */
+const showStart = (sandboxDetails: SandboxDetails) => {
+  const { sshHost, status, startProgress } = sandboxDetails;
+  const failedStep = failedStepOf(sandboxDetails);
+  let line = `${sshHost}: ${status}`;
+  if (failedStep !== null) line = `${line}. ${failedStep}`;
+  else if (startProgress !== null) line = `${line}, ${startWordsOf(startProgress)}`;
+  else return Effect.void;
+  return Effect.sync(() => {
+    process.stderr.write(`${line}\n`);
+  });
+};
+
 /** Runs `ssh` into the sandbox on this terminal; its exit code becomes this command's. */
 const runSsh = Effect.fnUntraced(function* (
   sandboxDetails: SandboxDetails,
@@ -122,11 +137,9 @@ export const sshCommand = Command.make(
     if (stdio && Option.isSome(sandboxId)) return yield* relay.carryStdio(sandboxId.value);
     const sandboxDetails = yield* sandboxFor(sandbox, false);
     if (stdio) return yield* relay.carryStdio(sandboxDetails.id);
-    // A shell waits here rather than in its ProxyCommand, so the previews show before it starts.
-    if (command.length === 0) {
-      yield* relay.waitUntilReachable(sandboxDetails.id);
-      yield* showPreviews(sandboxDetails);
-    }
+    // Here rather than in its ProxyCommand, where ssh gives up on a start sooner than it takes.
+    yield* relay.waitUntilReachable(sandboxDetails.id);
+    if (command.length === 0) yield* showPreviews(sandboxDetails);
     yield* runSsh(sandboxDetails, [], command);
   }),
 ).pipe(
@@ -217,6 +230,7 @@ export const forwardCommand = Command.make(
   Effect.fn("forward")(function* ({ sandbox, ports }) {
     const sandboxDetails = yield* sandboxFor(sandbox, false);
     const forwards = ports.map(portsOf);
+    yield* (yield* Relay).waitUntilReachable(sandboxDetails.id);
     yield* Console.log(
       [
         ...forwards.map(
@@ -265,8 +279,13 @@ export const logsCommand = Command.make(
     ),
   },
   Effect.fn("logs")(function* ({ follow, tail, sandbox, processName }) {
-    const sandboxDetails = yield* sandboxFor(sandbox, false);
-    const scriptArguments = [PROBE_PROCESS];
+    const { id: sandboxId } = yield* sandboxFor(sandbox, false);
+    yield* (yield* Relay).waitUntilReachable(sandboxId);
+    // Read again: the start went on while this waited.
+    const sbx = yield* SbxClient;
+    const sandboxDetails = yield* sbx.call(sbx.client.sandbox.get({ params: { sandboxId } }));
+    yield* showStart(sandboxDetails);
+    const scriptArguments = [PROBE_PROCESS, String(follow)];
     if (Option.isSome(processName)) scriptArguments.push(processName.value);
     if (Option.isSome(processName) && follow) scriptArguments.push("--follow");
     if (Option.isSome(processName) && Option.isSome(tail)) {
@@ -280,7 +299,9 @@ export const logsCommand = Command.make(
     ]);
   }),
 ).pipe(
-  Command.withDescription("Print a sandbox's process logs, or list its processes"),
+  Command.withDescription(
+    "Print a sandbox's process logs, setup's output while it runs, or the list of its processes",
+  ),
   Command.provide(commandLayer),
 );
 

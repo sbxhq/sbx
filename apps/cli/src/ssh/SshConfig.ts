@@ -74,19 +74,14 @@ export class SshConfig extends Context.Service<SshConfig>()("@sbx/cli/ssh/SshCon
       if (yield* fileSystem.exists(keyFile)) return;
       yield* fileSystem.makeDirectory(path.dirname(keyFile), { recursive: true, mode: 0o700 });
       const exitCode = yield* spawner.exitCode(
-        ChildProcess.make("ssh-keygen", [
-          "-q",
-          "-t",
-          "ed25519",
-          "-N",
-          "",
-          "-C",
-          "sbx",
-          "-f",
-          keyFile,
-        ]),
+        ChildProcess.make(
+          "ssh-keygen",
+          ["-q", "-t", "ed25519", "-N", "", "-C", "sbx", "-f", keyFile],
+          // With a terminal it would ask whether to overwrite a key another sbx made meanwhile.
+          { stdin: "ignore" },
+        ),
       );
-      if (exitCode !== 0) {
+      if (exitCode !== 0 && !(yield* fileSystem.exists(keyFile))) {
         return yield* new SshUnavailable({ reason: `ssh-keygen couldn't make ${keyFile}` });
       }
     }).pipe(

@@ -46,18 +46,18 @@ Press Tab to complete commands, flags, repositories and sandboxes. The installer
 | `sbx sandbox restart <sandbox>`                | Runs `setup` again and starts the app. `--wait` waits for the app.                                                                                       |
 | `sbx sandbox delete <sandbox> --yes`           | Deletes it, its VM and its services.                                                                                                                     |
 | `sbx sandbox idle-timeout <sandbox> <minutes>` | Sets how long it may sit unused, 5 to 1440.                                                                                                              |
-| `sbx sandbox history <sandbox>`                | Shows what happened to it.                                                                                                                               |
+| `sbx sandbox history <sandbox>`                | Shows what happened to it, and the step its start is at.                                                                                                 |
 | `sbx sandbox services <sandbox>`               | Lists its service resources. `reset` and `delete` too.                                                                                                   |
 
 ## Getting in
 
-| Command                         | Does                                                               |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `sbx ssh <sandbox> [command]`   | Opens a shell, or runs a command.                                  |
-| `sbx open <sandbox> --in <app>` | Opens the checkout in `code`, `cursor`, `zed`, `claude` or `ssh`.  |
-| `sbx forward <sandbox> <port>`  | Serves a port on your machine. `8080:3000` maps it.                |
-| `sbx logs <sandbox> [process]`  | Prints a process's logs. `-f` follows, `-n` limits.                |
-| `sbx ssh-config`                | Adds your sandboxes to `~/.ssh/config`. `--remove` takes them out. |
+| Command                         | Does                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `sbx ssh <sandbox> [command]`   | Opens a shell, or runs a command.                                             |
+| `sbx open <sandbox> --in <app>` | Opens the checkout in `code`, `cursor`, `zed`, `claude` or `ssh`.             |
+| `sbx forward <sandbox> <port>`  | Serves a port on your machine. `8080:3000` maps it.                           |
+| `sbx logs <sandbox> [process]`  | Prints a process's logs, or setup's while it runs. `-f` follows, `-n` limits. |
+| `sbx ssh-config`                | Adds your sandboxes to `~/.ssh/config`. `--remove` takes them out.            |
 
 ## Repositories and recipes
 
