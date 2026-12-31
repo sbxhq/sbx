@@ -18,6 +18,8 @@ description: Connect boxd to sbx, the key it needs, and what a pause keeps.
 
 At [app.boxd.sh/keys](https://app.boxd.sh/keys), create a member [API key](https://docs.boxd.sh/cli/authentication#api-keys), not an organization key, and copy it.
 
+A member key acts as you, so sbx can both create machines and reach them. An organization key creates machines too, but boxd refuses it for reaching a port on one: sandboxes start, and then nobody gets in over SSH.
+
 </Step>
 <Step>
 
@@ -39,6 +41,7 @@ sbx builds its base image on boxd. Sandboxes start once it's **Ready**.
 
 <Callout title="Good to know">
 
+- Sandboxes are running, but `sbx ssh` keeps saying SSH in the sandbox isn't answering yet? The key is probably an organization key. Replace it with a member key in [Settings → Providers](https://app.getsbx.com/settings/providers).
 - Previews don't work on boxd yet.
 - boxd replaces the `Authorization` header, so an app that uses bearer auth doesn't get it in a preview.
 
