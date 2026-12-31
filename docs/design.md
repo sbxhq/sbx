@@ -1342,7 +1342,9 @@ commands through the provider" has how a script reaches the VM):
 - **The base image is steps, not a Dockerfile.** `Run` names its user: the base sets up the
   system as `root`; a recipe's `RUN` lines run as the sandbox user, who has `sudo`. Every base step
   can run twice, so a provider that replays the steps on its own Ubuntu 24.04 (where `user`
-  already exists) ends up the same as one that builds from `ubuntu:24.04`. mise isn't pinned:
+  already exists) ends up the same as one that builds from `ubuntu:24.04`. Sailboxes replays them on
+  Debian 12, so a step names a package as both have it (`libgtk-3-0`, which Ubuntu's `libgtk-3-0t64`
+  provides). mise isn't pinned:
   `mise.run` installs the newest release that is a few days old.
 
 ### Building images on a provider (built 2026-11-27)

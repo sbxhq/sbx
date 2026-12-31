@@ -195,3 +195,14 @@ describe("shell built in TypeScript", () => {
     }
   });
 });
+
+describe("the base image's steps", () => {
+  // Debian 12, which Sailboxes replays the steps on, has none of the `t64` names of Ubuntu 24.04,
+  // whose packages also answer to the name without it.
+  it("install no package by a name only Ubuntu has", () => {
+    const ubuntuNames = runCommandsOf(BASE_IMAGE.steps).flatMap(
+      (command) => command.match(/\b[a-z0-9][a-z0-9+.-]*t64\b/gu) ?? [],
+    );
+    expect(ubuntuNames).toEqual([]);
+  });
+});
