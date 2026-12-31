@@ -94,7 +94,10 @@ export const runSandboxOperation = Effect.fn("SandboxOperation")(
       recordedPlan: RecordedPlan,
     ) {
       yield* steps.recordStartStep("machine");
-      const createdExternalId = yield* steps.createProviderSandbox(sandboxSetup);
+      const [newestCommit, createdExternalId] = yield* Effect.all(
+        [steps.readNewestCommit(sandboxSetup), steps.createProviderSandbox(sandboxSetup)],
+        { concurrency: "unbounded" },
+      );
       const recordedProviderSandbox = yield* recordStartedProviderSandbox(createdExternalId);
       if (Option.isNone(recordedProviderSandbox)) return false;
       const reachedRunning = yield* steps
@@ -113,7 +116,7 @@ export const runSandboxOperation = Effect.fn("SandboxOperation")(
         createdExternalId,
         sandboxSetup,
         steps
-          .prepareWorkspace(createdExternalId, sandboxSetup, true)
+          .prepareNewWorkspace(createdExternalId, sandboxSetup, newestCommit)
           .pipe(Effect.as(ApplicationStart.cases.Prepared.make({ recordedPlan }))),
       );
     });
@@ -150,7 +153,7 @@ export const runSandboxOperation = Effect.fn("SandboxOperation")(
         runningExternalId,
         sandboxSetup,
         steps
-          .prepareWorkspace(runningExternalId, sandboxSetup, false)
+          .prepareWorkspace(runningExternalId, sandboxSetup)
           .pipe(Effect.as(ApplicationStart.cases.Prepared.make({ recordedPlan }))),
       );
     });

@@ -1703,8 +1703,10 @@ are. `POST /api/sandboxes` takes `{ repositoryId }`, refused for a repository no
    │                   the recipe's sbx.yaml as it is now (size, prepare, setup, processes
    │                   and their ports, env)
    CreateProviderSandbox(image, the recipe's size) ─▶ RecordProvisioned ─▶ wait until running
-   ├─ from the template:   FetchBranch (the sandbox's branch fetched and checked out; prepare's
-   │                       ignored files, such as node_modules/, stay from the template)
+   │ beside it, ReadNewestCommit: the default branch's head on GitHub, for a sandbox on it
+   ├─ from the template:   FetchBranch (the sandbox's branch fetched and checked out, unless the
+   │                       checkout is at the newest commit already; prepare's ignored files, such
+   │                       as node_modules/, stay from the template), beside StartSsh
    └─ from the base image: RunRepositorySteps (recipe RUN/ENV/WORKDIR, clone, the branch's
                            checkout unless it is the default one, mise install, prepare)
    ── the workspace is ready: the sandbox is `running` from here, whatever the app does ──
@@ -3490,7 +3492,8 @@ agent's new work, and its first `git push` creates it.
    from the base image: RunRepositorySteps   clone the default branch, then the same command
 
  checkoutBranchCommandOf, in the checkout
-   the default branch      git fetch --depth 1 origin <b> && git reset --hard FETCH_HEAD  (as before)
+   the default branch      git fetch --depth 1 origin <b> && git reset --hard FETCH_HEAD  (as before;
+                           only git reset --hard when HEAD is what ReadNewestCommit read)
    git ls-remote --exit-code --heads origin refs/heads/<b>
      0 (GitHub has it)     git remote set-branches --add origin <b>; fetch it into origin/<b>;
                            git checkout -f -B <b> origin/<b>        (tracks origin/<b>)
@@ -3805,7 +3808,7 @@ SSH is the base and the rest is built on it (owner, 2026-12-07):
   Neither runs as a system service; on Boat, whose own sshd answers on port 22 for Boat, that one is
   left alone.
 - `StartSsh` is the first step of setting the application up (create, restart, resume), before
-  `WriteGitHubAccess`. `start-ssh.sh` makes the VM's own host key under `/etc/sbx/ssh` when it is
+  `WriteGitHubAccess`; a new sandbox from a template fetches its branch at the same time. `start-ssh.sh` makes the VM's own host key under `/etc/sbx/ssh` when it is
   missing, and starts sshd (`sshd -f /etc/sbx/ssh/sshd_config`, as root: through `sudo`, or as it is
   where a provider runs commands as root) and websocat (`ws-l:0.0.0.0:29023` to
   `tcp:127.0.0.1:29022`) unless they run, as `start-processes.sh` does for process-compose; a resume
@@ -4850,6 +4853,7 @@ Every start (create, restart, resume) is split in two at the point a template al
      ─▶ StopProcesses (restart) ─▶ the checkout
    (FetchBranch, or RunRepositorySteps / RunRecipeSteps as today, MarkPrepared; a resume:
    ReadProcessesRunning) ─▶ CheckOutPullRequestHead
+   (a new VM from a template: FetchBranch runs beside StartSsh ─▶ WriteGitHubAccess)
    ├─ all done:   RecordWorkspaceReady: running, application_state starting
    │              + Outbox.enqueue(SandboxApplication { sandboxId, operationId, revision,
    │                applicationStart: Prepared { recordedPlan } | Resumed { booted, movedHead } }),
@@ -4880,7 +4884,8 @@ Every start (create, restart, resume) is split in two at the point a template al
   first, as today. An agent then works with the recipe's tools and dependencies in place.
 - **sshd starts before the runner.** The idle probe counts nothing that already ran when sbx's sshd
   started ("Staying up while an agent works"), so a runner started before it would count as the
-  VM's own and the sandbox would be paused under the agent. `StartSsh` stays the first step, and an
+  VM's own and the sandbox would be paused under the agent. `StartSsh` stays the first step, with
+  only a template's `FetchBranch` beside it, which leaves nothing running, and an
   agent over SSH gets in as soon as the sandbox is `running`.
 - **No action waits on the app (owner, 2026-12-16).** `setup` may run 30 minutes and the health check its
   `health_timeout`. Left inside `SandboxRun`, a pause or a delete would wait behind it in the

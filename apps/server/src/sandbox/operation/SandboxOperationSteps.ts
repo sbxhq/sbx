@@ -48,6 +48,7 @@ import { ServerConfig } from "../../ServerConfig.ts";
 import {
   checkoutBranchCommandOf,
   checkoutCommitCommandOf,
+  fetchUnlessAtCommand,
   fingerprintOf,
 } from "../../repository/templateBuild.ts";
 import {
@@ -173,6 +174,8 @@ const SETUP_TIMEOUT = Duration.minutes(SETUP_TIMEOUT_MINUTES);
 const PROCESS_COMMAND_TIMEOUT = Duration.minutes(2);
 /** Only names the creator in commits, so a lookup that hangs must not hold up the start. */
 const GITHUB_PERSON_TIMEOUT = Duration.seconds(30);
+/** Only saves a fetch, so a slow answer must not cost more than the fetch would. */
+const GITHUB_HEAD_TIMEOUT = Duration.seconds(3);
 
 /** How often a long wait of the app's job looks whether an operation moved the sandbox on. */
 const MOVED_ON_POLLING = Duration.seconds(2);
@@ -1101,22 +1104,44 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           return Option.some(preparedResult.outputTail.trim());
         });
 
-        /** A new VM from the template only fetches the branch; one from the base image runs every step. */
-        const checkOutRepository = (
-          externalId: string,
-          sandboxSetup: SandboxSetup,
-          newProviderSandbox: boolean,
-        ) => {
-          if (newProviderSandbox && sandboxSetup.fromTemplate) {
-            return fetchBranch(externalId, sandboxSetup);
-          }
-          return runImageSteps(
+        const runRepositorySteps = (externalId: string, sandboxSetup: SandboxSetup) =>
+          runImageSteps(
             "RunRepositorySteps",
             externalId,
             sandboxSetup,
             sandboxSetup.repositorySteps,
           );
-        };
+
+        /**
+         * The default branch's newest commit, asked of GitHub: one sbx recorded may have missed a push.
+         * None when the checkout is fetched anyway: another branch, a pull request, no template, or
+         * GitHub didn't answer.
+         */
+        const readNewestCommit = Effect.fnUntraced(function* (sandboxSetup: SandboxSetup) {
+          const { repository, checkout, fromTemplate } = sandboxSetup;
+          const pullRequest = sandboxSetup.pullRequest ?? null;
+          if (
+            repository === undefined ||
+            !fromTemplate ||
+            pullRequest !== null ||
+            checkout.branch !== checkout.defaultBranch
+          ) {
+            return null;
+          }
+          return yield* githubApp.branchHead(repository, checkout.branch).pipe(
+            Effect.timeoutOrElse({
+              duration: GITHUB_HEAD_TIMEOUT,
+              orElse: () => Effect.succeed(null),
+            }),
+            Effect.catchTag("GitHubError", (error) =>
+              Effect.logWarning("Reading the newest commit failed; the sandbox fetches", {
+                sandboxId,
+                message: error.message,
+              }).pipe(Effect.as(null)),
+            ),
+            asStep("ReadNewestCommit", Schema.NullOr(Schema.String)),
+          );
+        });
 
         /** git in the checkout, reading the repository as the App where it can. */
         const gitInCheckout = Effect.fnUntraced(function* (
@@ -1143,19 +1168,19 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         });
 
         /** A template's checkout is as old as the template, so it is brought up to the branch. */
-        const fetchBranch = (externalId: string, sandboxSetup: SandboxSetup) =>
-          gitInCheckout(
-            externalId,
-            sandboxSetup,
-            checkoutBranchCommandOf(
-              sandboxSetup.checkout.branch,
-              sandboxSetup.checkout.defaultBranch ?? sandboxSetup.checkout.branch,
-              null,
-            ),
-          ).pipe(
+        const fetchBranch = (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          newestCommit: string | null,
+        ) => {
+          const { branch, defaultBranch } = sandboxSetup.checkout;
+          let command = checkoutBranchCommandOf(branch, defaultBranch ?? branch, null);
+          if (newestCommit !== null) command = fetchUnlessAtCommand(newestCommit, command);
+          return gitInCheckout(externalId, sandboxSetup, command).pipe(
             asProviderStep("FetchBranch", CommandResult),
-            Effect.flatMap(requireSuccess(`Fetching ${sandboxSetup.checkout.branch}`)),
+            Effect.flatMap(requireSuccess(`Fetching ${branch}`)),
           );
+        };
 
         /**
          * A pull request's sandbox runs its head as sbx last heard it, fetched by its id. True when
@@ -1191,21 +1216,26 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           return true;
         });
 
+        const markPrepared = (externalId: string, sandboxSetup: SandboxSetup) =>
+          runInSandbox("MarkPrepared", {
+            externalId,
+            sandboxSetup,
+            command: markPreparedScript,
+            env: { SBX_RECIPE_FINGERPRINT: sandboxSetup.recipeFingerprint },
+            timeout: PROCESS_COMMAND_TIMEOUT,
+          }).pipe(Effect.flatMap(requireSuccess("Marking the sandbox prepared")));
+
         /**
-         * Gets the VM to the recipe as it is now. A new VM checks the repository out. A kept VM
-         * whose preparation never finished runs every step again, since it may have started from
-         * the base image even if a template is there now; one prepared for an older recipe runs
-         * the recipe's steps again in its checkout, which may hold work; one prepared for this
-         * recipe is left as it is.
+         * Gets a kept VM to the recipe as it is now. One whose preparation never finished runs every
+         * step again, since it may have started from the base image even if a template is there now;
+         * one prepared for an older recipe runs the recipe's steps again in its checkout, which may
+         * hold work; one prepared for this recipe is left as it is.
          */
         const prepareCheckout = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
-          newProviderSandbox: boolean,
         ) {
-          let preparedRecipe = Option.none<string>();
-          if (!newProviderSandbox)
-            preparedRecipe = yield* readPreparedRecipe(externalId, sandboxSetup);
+          const preparedRecipe = yield* readPreparedRecipe(externalId, sandboxSetup);
           if (
             Option.isSome(preparedRecipe) &&
             preparedRecipe.value === sandboxSetup.recipeFingerprint
@@ -1213,7 +1243,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             return;
           }
           if (Option.isNone(preparedRecipe)) {
-            yield* checkOutRepository(externalId, sandboxSetup, newProviderSandbox);
+            yield* runRepositorySteps(externalId, sandboxSetup);
           } else {
             yield* runImageSteps(
               "RunRecipeSteps",
@@ -1222,13 +1252,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
               sandboxSetup.recipeStepsInCheckout,
             );
           }
-          yield* runInSandbox("MarkPrepared", {
-            externalId,
-            sandboxSetup,
-            command: markPreparedScript,
-            env: { SBX_RECIPE_FINGERPRINT: sandboxSetup.recipeFingerprint },
-            timeout: PROCESS_COMMAND_TIMEOUT,
-          }).pipe(Effect.flatMap(requireSuccess("Marking the sandbox prepared")));
+          yield* markPrepared(externalId, sandboxSetup);
         });
 
         /** In the home, as a kept VM whose preparation never finished may have no checkout. */
@@ -1303,7 +1327,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             command: readProcessesRunningScript,
             timeout: PROCESS_COMMAND_TIMEOUT,
           });
-          yield* prepareCheckout(externalId, sandboxSetup, false);
+          yield* prepareCheckout(externalId, sandboxSetup);
           // A pull request pushed to while its sandbox was paused moves now, and sets up again.
           const movedHead = yield* checkOutPullRequestHead(externalId, sandboxSetup);
           return { booted: processesRunning.exitCode !== 0, movedHead };
@@ -1463,21 +1487,52 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           Effect.flatMap(requireSuccess("Letting git and gh reach GitHub")),
         );
 
+        const letPeopleIn = (externalId: string, sandboxSetup: SandboxSetup) =>
+          startSsh(externalId).pipe(Effect.andThen(writeGitHubAccess(externalId, sandboxSetup)));
+
         /**
-         * What an agent works in: a way in, git's access to GitHub and the checkout as a template
-         * holds it. sshd comes first, since the idle probe counts only what started after it.
+         * What an agent works in, in a new VM: a way in, git's access to GitHub and the checkout as a
+         * template holds it. A template's checkout catches up while sshd starts, as it leaves nothing
+         * running for the idle probe to miss; the recipe's steps may, so they come after sshd.
+         */
+        const prepareNewWorkspace = Effect.fnUntraced(function* (
+          externalId: string,
+          sandboxSetup: SandboxSetup,
+          newestCommit: string | null,
+        ) {
+          if (sandboxSetup.fromTemplate) {
+            yield* recordStartStep("repository");
+            const [, branchFetch] = yield* Effect.all(
+              [
+                letPeopleIn(externalId, sandboxSetup),
+                // As a result, so a fetch that fails doesn't interrupt sshd: people still get in.
+                fetchBranch(externalId, sandboxSetup, newestCommit).pipe(Effect.result),
+              ],
+              { concurrency: "unbounded" },
+            );
+            yield* Effect.fromResult(branchFetch);
+          } else {
+            yield* letPeopleIn(externalId, sandboxSetup);
+            yield* recordStartStep("repository");
+            yield* runRepositorySteps(externalId, sandboxSetup);
+          }
+          yield* markPrepared(externalId, sandboxSetup);
+          yield* checkOutPullRequestHead(externalId, sandboxSetup);
+        });
+
+        /**
+         * The same in a kept VM. sshd comes first, since the idle probe counts only what started
+         * after it.
          */
         const prepareWorkspace = Effect.fnUntraced(function* (
           externalId: string,
           sandboxSetup: SandboxSetup,
-          newProviderSandbox: boolean,
         ) {
-          yield* startSsh(externalId);
-          yield* writeGitHubAccess(externalId, sandboxSetup);
+          yield* letPeopleIn(externalId, sandboxSetup);
           // Now, not in the app's job: a restart that is done never leaves the old app running.
-          if (!newProviderSandbox) yield* stopProcesses(externalId);
+          yield* stopProcesses(externalId);
           yield* recordStartStep("repository");
-          yield* prepareCheckout(externalId, sandboxSetup, newProviderSandbox);
+          yield* prepareCheckout(externalId, sandboxSetup);
           yield* checkOutPullRequestHead(externalId, sandboxSetup);
         });
 
@@ -1703,6 +1758,8 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           recordWorkspaceReady,
           recordPlainReady,
           startSsh,
+          readNewestCommit,
+          prepareNewWorkspace,
           prepareWorkspace,
           resumeWorkspace,
           readProcessesCurrent,
