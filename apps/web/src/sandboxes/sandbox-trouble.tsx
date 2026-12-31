@@ -49,12 +49,17 @@ export function SandboxTrouble(props: { sandbox: SandboxDetails; staysOnPage?: b
   const runAction = useSandboxAction(sandbox);
   const [startingOver, setStartingOver] = useState(false);
   const { tone, problem } = sandboxStatusOf(sandbox, now);
-  // Its newest entry is when it got to where it is.
-  const statusSince = history.data?.at(-1)?.createdAt;
+  // Its newest entry is when it got to where it is, unless its start reached a step since. The step
+  // may be an earlier start's until this one gets going.
+  const movedAt = [history.data?.at(-1)?.createdAt, sandbox.startProgress?.since]
+    .filter((movedOn) => movedOn !== undefined)
+    .toSorted((one, other) => one.getTime() - other.getTime())
+    .at(-1);
   const overdue =
     patienceMinutes !== null &&
-    statusSince !== undefined &&
-    now - statusSince.getTime() > patienceMinutes * MINUTE;
+    history.data !== undefined &&
+    movedAt !== undefined &&
+    now - movedAt.getTime() > patienceMinutes * MINUTE;
   // Deleting it ends the trouble, but the dialog has yet to start the next one.
   if (tone !== "danger" && !overdue && !startingOver) return null;
   const canRestart = access.actsOnIt && sandbox.actions.includes("restart");
@@ -69,7 +74,7 @@ export function SandboxTrouble(props: { sandbox: SandboxDetails; staysOnPage?: b
   let detail: string | undefined;
   if (overdue) {
     title = "This is taking too long";
-    detail = `No progress for ${duration(statusSince, now)}. sbx may be stuck.`;
+    detail = `No progress for ${duration(movedAt, now)}. sbx may be stuck.`;
   }
   return (
     <Tray render={<div />}>

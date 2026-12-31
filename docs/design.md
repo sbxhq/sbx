@@ -541,9 +541,9 @@ Boat's TTL stop, a VM deleted in a dashboard). No polling for this.
     reconcile records it.
   - **Waiting.** `OperationInProgress.receivesEvents` (journaled, optional, so an older
     operation replays as polling) says whether the connection's webhook is registered. Then
-    `WaitUntilRunning`/`WaitUntilPaused` become a read (`ReadBeforeAwaiting…`), then up
-    to three rounds of a `waitForEvent` of a minute (`Await…`) and a read (`ReadAfterAwaiting…`),
-    the last of which decides. The event's type (`providerSignalType` in `workflow/signals.ts`) names
+    `WaitUntilRunning`/`WaitUntilPaused` become a read (`ReadBeforeAwaiting…`), then
+    rounds of a `waitForEvent` of a minute (`Await…`) and a read (`ReadAfterAwaiting…`), three
+    of them, or more while the start moves (`waitLimitOf`). The event's type (`providerSignalType` in `workflow/signals.ts`) names
     the operation, the target state and the VM, and a wait refuses to run in an instance that
     isn't its operation's, so an event about a VM a restart replaced, or meant for another
     operation, can't end the wait. Boat's pause only sends the stop now; the wait sees `archived`.
@@ -1342,7 +1342,9 @@ commands through the provider" has how a script reaches the VM):
 - **The base image is steps, not a Dockerfile.** `Run` names its user: the base sets up the
   system as `root`; a recipe's `RUN` lines run as the sandbox user, who has `sudo`. Every base step
   can run twice, so a provider that replays the steps on its own Ubuntu 24.04 (where `user`
-  already exists) ends up the same as one that builds from `ubuntu:24.04`. mise isn't pinned:
+  already exists) ends up the same as one that builds from `ubuntu:24.04`. Sailboxes replays them on
+  Debian 12, so a step names a package as both have it (`libgtk-3-0`, which Ubuntu's `libgtk-3-0t64`
+  provides). mise isn't pinned:
   `mise.run` installs the newest release that is a few days old.
 
 ### Building images on a provider (built 2026-11-27)
@@ -1396,14 +1398,19 @@ identical builds with one image, which another connection's build may hold befor
   with a toolchain (Boat says it can take minutes). A process started before the swap is cut off
   from its home (process-compose's socket stopped answering), and replacing folders meanwhile fails
   at random, so the Boat client reports such a sandbox `starting` until it is `hydrated`, and
-  `sandbox.hydrated` wakes a wait for it. A restore longer than the three minutes a wait allows
-  fails the operation like any VM that never starts.
-- How far such a restore is comes from `ProviderClient.startingDetail` (optional; Boat's `hydration`):
-  the provider's phase and the percentage of files copied. While a start waits for its VM,
-  `followStart` reads it, every 5 seconds when it polls and before each round of an event wait, and
+  `sandbox.hydrated` wakes a wait for it. A restore of many files takes minutes
+  (4.5 were measured), so a wait goes on while it moves: it ends after five minutes without
+  progress (Boat went through hard links for 2 minutes after a copy, saying nothing new), or twenty in all (`MACHINE_START_MINUTES`), and fails the operation like any VM that never
+  starts. Progress is a phase, percentage or file count not seen before. A provider that reports
+  none, and a pause, get the same five minutes.
+- How far a start is comes from `ProviderClient.startingDetail`, which any provider client can offer:
+  the provider's phase and, where it copies files in, the percentage copied. Boat says both
+  (`hydration`); Daytona, boxd and Instabox say the phase, their own states on the way to running.
+  While a start waits for its VM, `followStart` reads it, every 5 seconds when it polls and before each round of an event wait, and
   keeps the percentage in `sandboxes.start_copied_percent`, which the API answers in `startProgress`
-  and the web app and `sbx sandbox create --wait` show ("Copying files, 62%"). It only informs: a
-  failed read is skipped, and a copy can end short of 100. When the wait runs out, the error says the
+  and the web app and `sbx sandbox create --wait` show ("Copying files, 62%"). It keeps the wait
+  going but never ends it: a failed read is skipped, and a copy can end short of 100. Each change is
+  logged with the file counts ("A VM's start moved on"). When the wait runs out, the error says the
   last phase and percentage, since the VM is destroyed right after.
 - A build has an hour (`BUILD_TIMEOUT_MINUTES`) before it is a retryable timeout.
 - A size (`SANDBOX_SIZES` in the contract) is the same everywhere, set where each provider takes
@@ -3910,7 +3917,7 @@ sbx feedback "<note>" | - [-f key=value]                           a note to sbx
   `sbx sandbox create` without one lists the organization's to pick from, in a terminal; without a
   terminal it fails, so a script never waits on a prompt.
 - `--wait` on `sbx sandbox create` and `restart` ends when the app is up, when the sandbox settles
-  without it, or when it stays in one status for longer than any start takes (`patienceMinutesOf`),
+  without it, or when it stays at one step for longer than any start takes (`patienceMinutesOf`),
   so an agent never waits on a stuck start for good. It fails with the error and what to do
   (`nextStepsOf`): fix the recipe when the app failed, try again once when sbx or the provider did,
   stop when the same error comes back. The sandbox's page shows the same (`SandboxTrouble`), with

@@ -24,15 +24,18 @@ export const problemOf = (sandbox: Pick<SandboxProblem, "applicationDetail" | "s
   return sandbox.stateDetail.message;
 };
 
-/** A VM is up and its checkout ready within minutes, a large repository's included. */
-const OPERATION_PATIENCE_MINUTES = 20;
+/** How long sbx waits for a VM that keeps moving, such as one its provider copies files into. */
+export const MACHINE_START_MINUTES = 20;
+
+/** The machine is an operation's longest step, and sbx then takes a moment to give it up. */
+const OPERATION_PATIENCE_MINUTES = MACHINE_START_MINUTES + 5;
 
 /** The app's setup may take its whole timeout, and its services and health check come on top. */
 const APPLICATION_PATIENCE_MINUTES = SETUP_TIMEOUT_MINUTES + 15;
 
 /**
- * How many minutes a sandbox may stay in a status on its way somewhere before a person or an agent
- * should stop waiting for it; none for a status it rests in.
+ * How many minutes a sandbox may stay in a status on its way somewhere, at one step of its start,
+ * before a person or an agent should stop waiting for it; none for a status it rests in.
  */
 export const patienceMinutesOf = (sandboxStatus: SandboxStatus) => {
   if (sandboxStatus === SandboxStatuses.Starting) return APPLICATION_PATIENCE_MINUTES;

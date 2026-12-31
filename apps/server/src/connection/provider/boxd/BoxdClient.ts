@@ -37,6 +37,7 @@ import {
   ProviderSandboxStates,
   isPortClosedBy,
   SANDBOX_LABEL,
+  startingPhaseOf,
 } from "../ProviderClient.ts";
 import {
   INCOMPLETE_SCRIPT_EXIT_CODE,
@@ -837,6 +838,13 @@ export const BoxdClient = (configuration: {
         Effect.map(stateOf),
         Effect.catchTag("NotFound", () => Effect.succeedNone),
         asProviderCall("state"),
+      ),
+
+    startingDetail: (externalId) =>
+      Boxd.getVm({ vmId: externalId }).pipe(
+        Effect.map((machine) => startingPhaseOf(stateOf(machine), machine.status)),
+        Effect.catchTag("NotFound", () => Effect.succeedNone),
+        asProviderCall("startingDetail"),
       ),
 
     pause,
