@@ -886,7 +886,7 @@ elsewhere it polls. The event's type names the operation, the target state and t
 (`providerSignalType`), and the observer sends it to the instance running the sandbox's queue
 (`Outbox.runningInstanceOf`, `signalProvider`). Waiting for a state fails at once
 when the VM is gone or `failed`, and after five minutes without progress
-(`ProviderClient.startingDetail`; a provider that says nothing gets three minutes in all), or twenty
+(`ProviderClient.startingDetail`; a provider that says nothing gets those five minutes in all), or twenty
 in all, when it is still `starting` or `pausing`; a create then destroys the VM it made, so none is left running, and
 stops pointing at it (`releasesProviderSandbox`). When that destroy still fails after ten minutes,
 it becomes a **dead letter** (`dead-letter/`, `dead_letters`): parked for a person to retry or

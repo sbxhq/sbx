@@ -171,20 +171,20 @@ describe.each([
   { how: "polling", receivesEvents: false },
   { how: "waiting for events", receivesEvents: true },
 ])("a start whose VM takes its time, $how", ({ receivesEvents }) => {
-  it("waits for a copy that keeps moving past three minutes", async () => {
+  it("waits for a copy that keeps moving past five minutes", async () => {
     const { ending, minutes } = await waitFor(
       {
-        runsAfter: 270,
+        runsAfter: 390,
         startingDetail: (seconds) => {
           if (seconds < 44) return null;
-          return copying(Math.min(99, Math.floor((seconds - 44) * 0.44)));
+          return copying(Math.min(99, Math.floor((seconds - 44) * 0.28)));
         },
       },
       receivesEvents,
     );
     expect(ending).toBe("running");
-    expect(minutes).toBeGreaterThanOrEqual(4.5);
-    expect(minutes).toBeLessThan(5.1);
+    expect(minutes).toBeGreaterThanOrEqual(6.5);
+    expect(minutes).toBeLessThan(7.1);
   });
 
   it("gives up five minutes after a copy stops, and says where", async () => {
@@ -224,11 +224,11 @@ describe.each([
     expect(minutes).toBeLessThan(20.1);
   });
 
-  it("gives a provider that says nothing of its start three minutes", async () => {
+  it("gives a provider that says nothing of its start five minutes too", async () => {
     const { ending, minutes } = await waitFor({ runsAfter: Infinity }, receivesEvents);
-    expect(ending).toContain("no progress for 3 minutes; it is still starting.");
-    expect(minutes).toBeGreaterThanOrEqual(3);
-    expect(minutes).toBeLessThan(3.1);
+    expect(ending).toContain("no progress for 5 minutes; it is still starting.");
+    expect(minutes).toBeGreaterThanOrEqual(5);
+    expect(minutes).toBeLessThan(5.1);
   });
 
   it("counts files copied before the provider knows the percentage", async () => {

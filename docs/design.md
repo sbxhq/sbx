@@ -1400,7 +1400,7 @@ identical builds with one image, which another connection's build may hold befor
   (4.5 were measured), so a wait goes on while it moves: it ends after five minutes without
   progress (Boat went through hard links for 2 minutes after a copy, saying nothing new), or twenty in all (`MACHINE_START_MINUTES`), and fails the operation like any VM that never
   starts. Progress is a phase, percentage or file count not seen before. A provider that reports
-  none gets three minutes, and so does a pause.
+  none, and a pause, get the same five minutes.
 - How far a start is comes from `ProviderClient.startingDetail`, which any provider client can offer:
   the provider's phase and, where it copies files in, the percentage copied. Boat says both
   (`hydration`); Daytona, boxd and Instabox say the phase, their own states on the way to running.

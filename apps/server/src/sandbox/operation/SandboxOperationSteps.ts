@@ -135,13 +135,9 @@ const RETRY_FOR_TEN_MINUTES = Schedule.exponential("5 seconds").pipe(
 /** While a provider sandbox is still `starting` or `pausing`, until `waitLimitOf` ends the wait. */
 const TRANSITION_POLLING = Schedule.spaced("1 second");
 
-/** How long a wait lasts when the provider says nothing of how far it is. */
-const SILENT_WAIT = Duration.minutes(3);
-
 /**
- * How long a start that says how far it is may go without progress. A provider can be at work and
- * say nothing new: one was measured going through hard links for 2 minutes once its copy was done,
- * and more files take longer.
+ * How long a wait may go without progress. A provider can be at work and say nothing new: one was
+ * measured going through hard links for 2 minutes once its copy was done, and more files take longer.
  */
 const STALLED_AFTER = Duration.minutes(5);
 
@@ -344,18 +340,12 @@ const waitAfterReading = (
 };
 
 /** Why a wait that began at `startedAt` ends now, for its error; none while it may go on. */
-const waitLimitOf = (
-  startedAt: number,
-  { startingDetail, progressedAt }: TransitionWait,
-  now: number,
-) => {
+const waitLimitOf = (startedAt: number, { progressedAt }: TransitionWait, now: number) => {
   if (now - startedAt >= Duration.toMillis(START_LIMIT)) {
     return `within ${Duration.toMinutes(START_LIMIT)} minutes`;
   }
-  let stalledAfter = STALLED_AFTER;
-  if (startingDetail === null) stalledAfter = SILENT_WAIT;
-  if (now - progressedAt >= Duration.toMillis(stalledAfter)) {
-    return `and made no progress for ${Duration.toMinutes(stalledAfter)} minutes`;
+  if (now - progressedAt >= Duration.toMillis(STALLED_AFTER)) {
+    return `and made no progress for ${Duration.toMinutes(STALLED_AFTER)} minutes`;
   }
   return null;
 };
