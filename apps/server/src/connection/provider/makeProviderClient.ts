@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as Redacted from "effect/Redacted";
 
+import { BEAM_WEBHOOK_SETUP, BeamClient } from "./beam/BeamClient.ts";
 import { BOAT_WEBHOOK_SETUP, BoatClient } from "./boat/BoatClient.ts";
 import { BOXD_WEBHOOK_SETUP, BoxdClient } from "./boxd/BoxdClient.ts";
 import { DAYTONA_WEBHOOK_SETUP, DaytonaClient } from "./daytona/DaytonaClient.ts";
@@ -51,6 +52,8 @@ const providerClientOf = (
       return BoxdClient(providerConnection);
     case Providers.Sailboxes:
       return SailboxesClient(providerConnection);
+    case Providers.Beam:
+      return BeamClient(providerConnection);
   }
 };
 
@@ -99,5 +102,7 @@ export const webhookSetupOf = (providerId: ProviderId): WebhookSetup => {
       return BOXD_WEBHOOK_SETUP;
     case Providers.Sailboxes:
       return SAILBOXES_WEBHOOK_SETUP;
+    case Providers.Beam:
+      return BEAM_WEBHOOK_SETUP;
   }
 };

@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { typeid } from "typeid-js";
+import { TypeID, typeid } from "typeid-js";
 
 /** A TypeID: `<prefix>_` + a UUIDv7 in 26 lowercase base32 characters (time-sortable). */
 export const newId = <const Prefix extends string>(prefix: Prefix) =>
@@ -83,3 +83,6 @@ export const OrganizationDeletionId = prefixed("organization_deletion").pipe(
   Schema.brand("OrganizationDeletionId"),
 );
 export type OrganizationDeletionId = typeof OrganizationDeletionId.Type;
+
+/** The UUID inside a TypeID, for an outside API that takes only UUIDs as its request ids. */
+export const uuidOf = (id: string) => TypeID.fromString(id).toUUID();
