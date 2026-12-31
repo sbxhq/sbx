@@ -1561,7 +1561,8 @@ form sits inline on the page.
    Sandbox        Follow along: useSetupProgress, every 5 s until the sandbox runs, and
                   after that while its rows show (every minute behind the guide's ring)
                     Sign in     an API key exists (the agent's `sbx login`, approved on the page it
-                                opens, or with its code typed in this row)
+                                opens, or with its code typed in this row); the key may be another
+                                machine's, so the row takes a code until the recipe is saved
                     Recipe      repository.recipeSavedAt
                     Services    each service the saved recipe names has an accepted account;
                                 a missing one opens its account form inline
@@ -1577,10 +1578,15 @@ form sits inline on the page.
    Finish         "You're all set" (or "Your sandbox is starting") for a moment, then the
                   picture on the right grows into /sandboxes, a view transition (enter-app)
 
- every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed
+ every signed-in page: SetupGuide (shared/app-shell.tsx), while "sbx-setup" isn't dismissed, which
+   it is by itself once a sandbox of the repository has run
    a progress ring, and a popover with the same four rows (SetupStatus); a toast here and on
    the Coding agents step once a sandbox that was starting runs or fails, so nobody has to wait
- /repositories/:id, Set up tab: where it runs, the prompt, and the same rows
+ /repositories/:id, Set up: the Agent and Sandbox steps above, from the same components, for a
+   repository added later; where it runs only when there is a choice. It has the page to itself,
+   without tabs, until Finish or Skip for now. Copying the prompt or Continue follows the setup
+   (startSetup), so it stays open once the recipe is saved, through the services and the sandbox
+   It is no tab: after Skip for now, the empty Sandboxes tab and the Setup guide lead back to it
 ```
 
 - The person, not the agent, enters every key: the provider's and each service's go through the
@@ -5782,8 +5788,8 @@ needs a link sent by email instead.
   row.
 - **A sandbox:** what runs (status, processes, their logs) in the wide column, the facts beside it.
 - **Adding a repository:** a list with search; Add goes straight to the repository's page.
-- **Setting up with an agent:** one screen with the prompt, then a setup guide that follows on every
-  page until it is done.
+- **Setting up with an agent:** one step at a time, the prompt and then what the agent does, in Get
+  started and in a new repository alike; a setup guide follows on every other page until it is done.
 - **Settings:** one sidebar with every section, the organization's above the person's.
 
 ## Data model

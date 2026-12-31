@@ -50,6 +50,12 @@ export const useSetupRepository = () => {
   return Option.getOrNull(decode(storedRepository));
 };
 
+/** Whether this browser follows the repository's setup, outside a component. */
+export const isSetupFollowed = (repositoryId: RepositoryId) => {
+  const setupRepository = Option.getOrNull(decode(read()));
+  return setupRepository?.repositoryId === repositoryId && !setupRepository.dismissed;
+};
+
 export const startSetup = (repositoryId: RepositoryId) => write({ repositoryId, dismissed: false });
 
 export const dismissSetup = (repositoryId: RepositoryId) =>
