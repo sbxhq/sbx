@@ -132,30 +132,33 @@ const startLineOf = ({ sshHost, status, startProgress }: SandboxDetails) => {
 
 /**
  * Watches a sandbox until its app is up. Fails with why and what to do next when it ends without
- * it, or stays in one status for longer than any start takes, so a script never waits for good.
+ * it, or stays at one step for longer than any start takes, so a script never waits for good.
  */
 const waitUntilReady = Effect.fnUntraced(function* (startedSandboxDetails: SandboxDetails) {
   const sbx = yield* SbxClient;
   let sandboxDetails = startedSandboxDetails;
-  let statusSince = yield* Clock.currentTimeMillis;
+  let movedAt = yield* Clock.currentTimeMillis;
   while (!Schema.is(SettledStatus)(sandboxDetails.status)) {
     const patienceMinutes = patienceMinutesOf(sandboxDetails.status);
-    const waited = (yield* Clock.currentTimeMillis) - statusSince;
+    const waited = (yield* Clock.currentTimeMillis) - movedAt;
     if (patienceMinutes !== null && waited > Duration.toMillis(Duration.minutes(patienceMinutes))) {
       return yield* new SandboxNotReady({
-        outcome: `${sandboxDetails.sshHost} is still ${sandboxDetails.status} after ${patienceMinutes} minutes.`,
+        outcome: `${sandboxDetails.sshHost} is still ${sandboxDetails.status}, with no progress for ${patienceMinutes} minutes.`,
         problem: problemOf(sandboxDetails),
         nextSteps: nextStepsOf(sandboxDetails),
       });
     }
     yield* Effect.sleep(WAIT_INTERVAL);
-    const lastStatus = sandboxDetails.status;
+    const { status: lastStatus, startProgress: lastProgress } = sandboxDetails;
     const lastStartLine = startLineOf(sandboxDetails);
     sandboxDetails = yield* sbx.call(
       sbx.client.sandbox.get({ params: { sandboxId: sandboxDetails.id } }),
     );
-    if (sandboxDetails.status !== lastStatus) {
-      statusSince = yield* Clock.currentTimeMillis;
+    if (
+      sandboxDetails.status !== lastStatus ||
+      sandboxDetails.startProgress?.step !== lastProgress?.step
+    ) {
+      movedAt = yield* Clock.currentTimeMillis;
     }
     const startLine = startLineOf(sandboxDetails);
     // Where it settled is said once, below: with its previews, or as the error.

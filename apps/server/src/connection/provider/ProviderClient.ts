@@ -10,7 +10,7 @@ import * as Data from "effect/Data";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 import type * as Headers from "effect/http/Headers";
-import type * as Option from "effect/Option";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
@@ -36,14 +36,27 @@ export type ProviderSandboxState = typeof ProviderSandboxState.Type;
 
 /**
  * How far a provider sandbox that is still `starting` is: the provider's own word for where it is,
- * and how much of its files are copied in, for a provider that restores them after it boots. Both
- * only inform: a copy can end short of 100 percent, so nothing waits for it.
+ * and how much of its files are copied in, for a provider that restores them after it boots. A
+ * wait goes on while any of it changes, but none of it says that a start is done: a copy can end
+ * short of 100 percent.
  */
 export const StartingDetail = Schema.Struct({
   phase: Schema.String,
   copiedPercent: Schema.NullOr(Schema.Int),
+  /** Known before the percentage is: the total comes once the provider has counted the files. */
+  copiedFiles: Schema.optionalKey(Schema.Finite),
+  totalFiles: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
 });
 export type StartingDetail = typeof StartingDetail.Type;
+
+/** For a provider whose own states are all it says of a start: each new one shows that it moves. */
+export const startingPhaseOf = (
+  providerSandboxState: Option.Option<ProviderSandboxState>,
+  phase: string,
+): Option.Option<StartingDetail> => {
+  if (!Option.contains(providerSandboxState, ProviderSandboxStates.Starting)) return Option.none();
+  return Option.some({ phase, copiedPercent: null });
+};
 
 /** The label every provider sandbox carries, with its sandbox's id as the value. */
 export const SANDBOX_LABEL = "sbx";

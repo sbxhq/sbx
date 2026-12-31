@@ -37,6 +37,7 @@ import {
   type ProviderClient,
   isPortClosedBy,
   SANDBOX_LABEL,
+  startingPhaseOf,
   type WebhookDelivery,
 } from "../ProviderClient.ts";
 import { cleanupCommand, commandFile, commandScript, shellQuote } from "../shell.ts";
@@ -509,6 +510,13 @@ export const DaytonaClient = (configuration: {
         Effect.map(stateOf),
         Effect.catchTag("SandboxNotFound", () => Effect.succeedNone),
         asProviderCall("state"),
+      ),
+
+    startingDetail: (externalId) =>
+      getSandbox(externalId).pipe(
+        Effect.map((sandbox) => startingPhaseOf(stateOf(sandbox), sandbox.state ?? "unknown")),
+        Effect.catchTag("SandboxNotFound", () => Effect.succeedNone),
+        asProviderCall("startingDetail"),
       ),
 
     // Daytona answers a stop of a stopped sandbox with a bad request ("not in a stoppable state");
