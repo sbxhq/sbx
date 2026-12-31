@@ -44,7 +44,7 @@
  * replaces each covered run with one marker. The driver runs the real client against a fake of the
  * provider's API that runs what the provider would run in a VM on this machine (`secrets-vm.ts`),
  * so every `tail -c`, wrapper script and stream framing of the provider happens for real; the
- * command also writes what it saw to a file the fake reads back. Histories cover seven providers,
+ * command also writes what it saw to a file the fake reads back. Histories cover eight providers,
  * env values that are secret, plain, or plain with a secret inside, secrets inside secrets, every
  * working directory, outputs that start and end inside secrets, long commands that take a
  * provider's detached path, and output streamed in pieces of every size.

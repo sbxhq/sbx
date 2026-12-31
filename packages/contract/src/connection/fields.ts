@@ -2,8 +2,8 @@ import * as Schema from "effect/Schema";
 
 import { SANDBOX_USER } from "../sandbox/vm.ts";
 
-/** Where a sandbox's VM runs: E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites, Vercel, boxd or
- * Sailboxes. */
+/** Where a sandbox's VM runs: E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites, Vercel, boxd,
+ * Sailboxes or Beam. */
 export const Providers = {
   E2b: "e2b",
   Boat: "boat",
@@ -15,6 +15,7 @@ export const Providers = {
   Vercel: "vercel",
   Boxd: "boxd",
   Sailboxes: "sailboxes",
+  Beam: "beam",
 } as const;
 
 export const ProviderId = Schema.Literals(Object.values(Providers));
@@ -40,6 +41,7 @@ export const LOGIN_USERS: { readonly [Id in ProviderId]: LoginUser } = {
   [Providers.Vercel]: SANDBOX_USER,
   [Providers.Boxd]: SANDBOX_USER,
   [Providers.Sailboxes]: SANDBOX_USER,
+  [Providers.Beam]: SANDBOX_USER,
 };
 
 const PRIVATE_IPV4 =

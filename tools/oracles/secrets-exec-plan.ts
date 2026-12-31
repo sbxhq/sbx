@@ -19,6 +19,7 @@ export const PROVIDERS = [
   "instabox",
   "superserve",
   "sailboxes",
+  "beam",
   "sprites",
 ] as const;
 export type CoveredProvider = (typeof PROVIDERS)[number];

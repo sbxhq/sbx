@@ -544,7 +544,7 @@ and reaches Infisical over HTTPS.
 ## Connection
 
 The words for providers, connections and sandboxes are defined once, in
-[docs/ontology.md](docs/ontology.md): **provider** (E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites), **connection** (an
+[docs/ontology.md](docs/ontology.md): **provider** (E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites, Beam), **connection** (an
 organization's link to one provider), **provider client** (the code that calls a provider) and
 **external id** (the VM's id at the provider). Use them, and nothing on their _Avoid_ lists
 (`tools/ontology-checks` reads the lists and fails on an identifier or comment that uses one).
@@ -560,7 +560,7 @@ apps/server/src/connection/
     boat/BoatClient.ts                              everything Boat-specific
     daytona/DaytonaClient.ts                        everything Daytona-specific
     modal/ModalClient.ts                            everything Modal-specific
-    instabox/, superserve/, sprites/               one folder per provider, as above (Sprites on distilled's
+    instabox/, superserve/, sprites/, beam/        one folder per provider, as above (Sprites on distilled's
                                                     fly-io SDK, the others over their HTTP APIs, no SDK)
 ```
 

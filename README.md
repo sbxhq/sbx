@@ -34,8 +34,8 @@ or run inside a sandbox as a self-hosted runner of their vendor.
   Supabase, Turso, Cloudflare D1, Cloudflare R2, Upstash, Tinybird, OpenSearch, Meilisearch,
   turbopuffer, Infisical, Doppler and OpenRouter.
 - **Bring your own compute.** Connect your account at a provider and sandboxes run there: E2B,
-  Daytona, Modal, Vercel, Boat, boxd, InstaBox, Superserve, Sprites or Sailboxes. Each connection
-  gets sbx's base image built on it, and each repository a template.
+  Daytona, Modal, Vercel, Boat, boxd, InstaBox, Superserve, Sprites, Sailboxes or Beam. Each
+  connection gets sbx's base image built on it, and each repository a template.
 - **Coding agents.** Amp, Claude, Cursor and Devin hand work to sbx through their self-hosted
   runners: each session gets a sandbox of its repository. Any other agent, or a person, works
   over SSH: `sbx ssh`, `sbx open` and `sbx ssh-config` reach a sandbox through sbx, waking it if

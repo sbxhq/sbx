@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./agent/runner/agentRunnerOf": "./src/agent/runner/agentRunnerOf.ts",
+    "./connection/provider/beam/BeamClient": "./src/connection/provider/beam/BeamClient.ts",
     "./connection/provider/image": "./src/connection/provider/image.ts",
     "./connection/provider/ProviderClient": "./src/connection/provider/ProviderClient.ts",
     "./connection/provider/shell": "./src/connection/provider/shell.ts",

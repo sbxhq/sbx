@@ -16,7 +16,7 @@ const VENDORS: ReadonlyArray<Vendor> = [
     label: "providers",
     // Sprites runs on Fly.io and its SDK is distilled's fly-io; "on the fly" stays a phrase.
     names:
-      /\b(e2b|boat|daytona|modal|instabox|superserve|sprites|vercel|boxd|sailboxes|fly[-.]?io)/iu,
+      /\b(e2b|boat|daytona|modal|instabox|superserve|sprites|vercel|boxd|sailboxes|beam|fly[-.]?io)/iu,
     homes: [
       "apps/server/src/connection/provider/e2b/",
       "apps/server/src/connection/provider/boat/",
@@ -28,6 +28,7 @@ const VENDORS: ReadonlyArray<Vendor> = [
       "apps/server/src/connection/provider/vercel/",
       "apps/server/src/connection/provider/boxd/",
       "apps/server/src/connection/provider/sailboxes/",
+      "apps/server/src/connection/provider/beam/",
     ],
     registries: [
       "apps/server/src/connection/provider/makeProviderClient.ts",

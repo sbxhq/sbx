@@ -403,6 +403,47 @@ const sailboxes = ({ chunkBytes }: FakeOptions): FakeProvider => {
   };
 };
 
+/** A command Beam waits for ends in its answer; one it doesn't wait for is read by its pid. */
+const beam = (): FakeProvider => {
+  const started: Array<VmRun> = [];
+  return (fakeRequest) => {
+    const { pathname, searchParams } = fakeRequest.url;
+    if (pathname.endsWith("/workspace/current"))
+      return { response: json({ external_id: "workspace-1" }) };
+    if (pathname.endsWith("/vm/workspace-1/sandbox-1"))
+      return {
+        response: json({ id: "sandbox-1", status: "running", container_id: "boot-1", spec: {} }),
+      };
+    if (pathname.endsWith("/boot-1/files/upload")) {
+      const fields = bodyJson(fakeRequest);
+      const content = Buffer.from(stringField(fields, "data"), "base64");
+      writeVmFile(stringField(fields, "containerPath"), content);
+      return { response: json({ ok: true }), bodyBesideScript: withoutField(fields, "data") };
+    }
+    if (pathname.endsWith("/boot-1/exec")) {
+      const fields = bodyJson(fakeRequest);
+      const vmRun = runCommandLine(stringField(fields, "command"));
+      started.push(vmRun);
+      const pid = started.length;
+      if (fields.wait !== true) return { response: json({ ok: true, pid }) };
+      return {
+        response: json({
+          ok: true,
+          pid,
+          done: true,
+          exitCode: vmRun.exitCode,
+          stdout: vmRun.output.toString("utf8"),
+        }),
+      };
+    }
+    const vmRun = started[Number(searchParams.get("pid")) - 1];
+    if (vmRun === undefined) return { response: notFound(fakeRequest) };
+    if (pathname.endsWith("/boot-1/status"))
+      return { response: json({ ok: true, exitCode: vmRun.exitCode }) };
+    return { response: json({ ok: true, stdout: vmRun.output.toString("utf8") }) };
+  };
+};
+
 /** Sprites' exec answer: frames of a stream id and bytes, the exit code's frame last. */
 const spritesAnswer = (vmRun: VmRun, chunkBytes: number) =>
   new Response(
@@ -441,4 +482,4 @@ export type FakeOptions = {
 };
 
 export const FAKE_PROVIDERS: Readonly<Record<string, (fakeOptions: FakeOptions) => FakeProvider>> =
-  { boat, daytona, instabox, e2b, superserve, sailboxes, sprites };
+  { boat, daytona, instabox, e2b, superserve, sailboxes, beam, sprites };

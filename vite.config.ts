@@ -533,6 +533,10 @@ export default defineConfig({
                   reason: "distilled publishes no Sailboxes package",
                 },
                 {
+                  path: "apps/server/src/connection/provider/beam/",
+                  reason: "distilled publishes no Beam package",
+                },
+                {
                   path: "apps/server/src/billing/Polar.ts",
                   reason:
                     "the sandbox server's base URL for distilled's Polar SDK, which names only production's",
@@ -611,6 +615,7 @@ export default defineConfig({
       restrictedImportsIn(["apps/server/src/connection/provider/vercel/**"]),
       restrictedImportsIn(["apps/server/src/connection/provider/boxd/**"]),
       restrictedImportsIn(["apps/server/src/connection/provider/sailboxes/**"]),
+      restrictedImportsIn(["apps/server/src/connection/provider/beam/**"]),
       restrictedImportsIn(["apps/server/src/service/client/neon/**"]),
       restrictedImportsIn(["apps/server/src/service/client/planetscale/**"]),
       restrictedImportsIn(["apps/server/src/service/client/supabase/**"]),
