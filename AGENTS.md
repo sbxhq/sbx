@@ -885,7 +885,7 @@ registered, a wait is the Workflow's `waitForEvent`, a minute at a time with a r
 elsewhere it polls. The event's type names the operation, the target state and the VM
 (`providerSignalType`), and the observer sends it to the instance running the sandbox's queue
 (`Outbox.runningInstanceOf`, `signalProvider`). Waiting for a state fails at once
-when the VM is gone or `failed`, and after three minutes without progress
+when the VM is gone or `failed`, and after five minutes without progress
 (`ProviderClient.startingDetail`; a provider that says nothing gets three minutes in all), or twenty
 in all, when it is still `starting` or `pausing`; a create then destroys the VM it made, so none is left running, and
 stops pointing at it (`releasesProviderSandbox`). When that destroy still fails after ten minutes,

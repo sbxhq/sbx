@@ -135,11 +135,15 @@ const RETRY_FOR_TEN_MINUTES = Schedule.exponential("5 seconds").pipe(
 /** While a provider sandbox is still `starting` or `pausing`, until `waitLimitOf` ends the wait. */
 const TRANSITION_POLLING = Schedule.spaced("1 second");
 
+/** How long a wait lasts when the provider says nothing of how far it is. */
+const SILENT_WAIT = Duration.minutes(3);
+
 /**
- * How long a wait goes on without progress: a provider that says nothing of a start gets this long
- * in all, one that copies a large sandbox's files as long as they keep coming.
+ * How long a start that says how far it is may go without progress. A provider can be at work and
+ * say nothing new: one was measured going through hard links for 2 minutes once its copy was done,
+ * and more files take longer.
  */
-const STALLED_AFTER = Duration.minutes(3);
+const STALLED_AFTER = Duration.minutes(5);
 
 /** The longest a start may take, however steadily it moves. */
 const START_LIMIT = Duration.minutes(MACHINE_START_MINUTES);
@@ -340,12 +344,18 @@ const waitAfterReading = (
 };
 
 /** Why a wait that began at `startedAt` ends now, for its error; none while it may go on. */
-const waitLimitOf = (startedAt: number, progressedAt: number, now: number) => {
+const waitLimitOf = (
+  startedAt: number,
+  { startingDetail, progressedAt }: TransitionWait,
+  now: number,
+) => {
   if (now - startedAt >= Duration.toMillis(START_LIMIT)) {
     return `within ${Duration.toMinutes(START_LIMIT)} minutes`;
   }
-  if (now - progressedAt >= Duration.toMillis(STALLED_AFTER)) {
-    return `and made no progress for ${Duration.toMinutes(STALLED_AFTER)} minutes`;
+  let stalledAfter = STALLED_AFTER;
+  if (startingDetail === null) stalledAfter = SILENT_WAIT;
+  if (now - progressedAt >= Duration.toMillis(stalledAfter)) {
+    return `and made no progress for ${Duration.toMinutes(stalledAfter)} minutes`;
   }
   return null;
 };
@@ -773,15 +783,15 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             Effect.catchTag(
               "StillTransitioning",
               Effect.fnUntraced(function* (stillTransitioning) {
-                const { startingDetail, progressedAt } = yield* Ref.get(transitionWait);
+                const latest = yield* Ref.get(transitionWait);
                 const now = yield* Clock.currentTimeMillis;
-                const waitLimit = waitLimitOf(startedAt, progressedAt, now);
+                const waitLimit = waitLimitOf(startedAt, latest, now);
                 if (waitLimit === null) return yield* stillTransitioning;
                 return yield* stillTransitioningAtLimit(
                   waitTarget,
                   waitLimit,
                   stillTransitioning.providerSandboxState,
-                  startingDetail,
+                  latest.startingDetail,
                 );
               }),
             ),
@@ -846,7 +856,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
             ).pipe(asStep(`FollowStart${wait}`, Schema.NullOr(StartingDetail)));
             const waited = waits * Duration.toMillis(EVENT_WAIT_TIME);
             transitionWait = waitAfterReading(transitionWait, startingDetail, waited);
-            const waitLimit = waitLimitOf(0, transitionWait.progressedAt, waited);
+            const waitLimit = waitLimitOf(0, transitionWait, waited);
             if (waitLimit !== null) {
               return yield* stillTransitioningAtLimit(
                 waitTarget,

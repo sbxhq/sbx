@@ -1397,8 +1397,8 @@ identical builds with one image, which another connection's build may hold befor
   from its home (process-compose's socket stopped answering), and replacing folders meanwhile fails
   at random, so the Boat client reports such a sandbox `starting` until it is `hydrated`, and
   `sandbox.hydrated` wakes a wait for it. A restore of many files takes minutes
-  (4.5 were measured), so a wait goes on while it moves: it ends after three minutes without
-  progress, or twenty in all (`MACHINE_START_MINUTES`), and fails the operation like any VM that never
+  (4.5 were measured), so a wait goes on while it moves: it ends after five minutes without
+  progress (Boat went through hard links for 2 minutes after a copy, saying nothing new), or twenty in all (`MACHINE_START_MINUTES`), and fails the operation like any VM that never
   starts. Progress is a phase, percentage or file count not seen before. A provider that reports
   none gets three minutes, and so does a pause.
 - How far a start is comes from `ProviderClient.startingDetail`, which any provider client can offer:

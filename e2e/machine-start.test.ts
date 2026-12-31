@@ -187,7 +187,7 @@ describe.each([
     expect(minutes).toBeLessThan(5.1);
   });
 
-  it("gives up three minutes after a copy stops, and says where", async () => {
+  it("gives up five minutes after a copy stops, and says where", async () => {
     const { ending, minutes } = await waitFor(
       {
         runsAfter: Infinity,
@@ -196,11 +196,22 @@ describe.each([
       receivesEvents,
     );
     expect(ending).toBe(
-      "The provider sandbox didn't become running and made no progress for 3 minutes; it is still starting, with 62% of its files copied (hydrating).",
+      "The provider sandbox didn't become running and made no progress for 5 minutes; it is still starting, with 62% of its files copied (hydrating).",
     );
     // It stopped after 4 minutes and 8 seconds; an event wait sees that at its next read.
-    expect(minutes).toBeGreaterThan(7.1);
-    expect(minutes).toBeLessThan(8.1);
+    expect(minutes).toBeGreaterThan(9.1);
+    expect(minutes).toBeLessThan(10.1);
+  });
+
+  it("waits while a provider finishes a copy without saying anything new", async () => {
+    const { ending } = await waitFor(
+      {
+        runsAfter: 420,
+        startingDetail: (seconds) => copying(Math.min(94, Math.floor(seconds / 2))),
+      },
+      receivesEvents,
+    );
+    expect(ending).toBe("running");
   });
 
   it("gives up after twenty minutes, however steadily it moves", async () => {
@@ -240,9 +251,9 @@ describe.each([
       },
       receivesEvents,
     );
-    expect(ending).toContain("no progress for 3 minutes");
-    expect(minutes).toBeGreaterThan(5);
-    expect(minutes).toBeLessThan(7.1);
+    expect(ending).toContain("no progress for 5 minutes");
+    expect(minutes).toBeGreaterThan(7);
+    expect(minutes).toBeLessThan(9.1);
   });
 });
 
