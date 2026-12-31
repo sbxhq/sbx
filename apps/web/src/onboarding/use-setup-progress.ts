@@ -1,15 +1,10 @@
-import {
-  KeyStatuses,
-  type RepositoryId,
-  recipeServiceLocations,
-  type SandboxDetails,
-  SandboxStatuses,
-} from "@sbx/contract";
+import { KeyStatuses, type RepositoryId, recipeServiceLocations } from "@sbx/contract";
 import { useQuery } from "@tanstack/react-query";
 
 import { apiKeysQuery } from "../account/use-api-keys.ts";
 import { recipeQuery } from "../repositories/use-recipe.ts";
 import { repositoryQuery } from "../repositories/use-repository.ts";
+import { isUp } from "../sandboxes/is-up.ts";
 import { sandboxesQuery } from "../sandboxes/use-sandboxes.ts";
 import { POLL_AT_REST } from "../shared/polling.ts";
 import { serviceAccountsQuery } from "../services/use-service-accounts.ts";
@@ -19,10 +14,6 @@ import { useServices } from "../services/use-services.ts";
 const FOLLOW_AGENT = 5000;
 
 export type SetupPartId = "sign-in" | "recipe" | "services" | "sandbox";
-
-const runs = (sandboxDetails: SandboxDetails) =>
-  sandboxDetails.status === SandboxStatuses.Ready ||
-  sandboxDetails.status === SandboxStatuses.Unverified;
 
 /**
  * How far the setup of one repository is, as the four things the person's agent does in order:
@@ -38,14 +29,14 @@ export const useSetupProgress = (repositoryId: RepositoryId, shown: boolean) => 
     ...sandboxesQuery,
     refetchInterval: (query) => {
       const ownRuns = query.state.data?.some(
-        (sandbox) => sandbox.repositoryId === repositoryId && runs(sandbox),
+        (sandbox) => sandbox.repositoryId === repositoryId && isUp(sandbox),
       );
       if (ownRuns === true) return POLL_AT_REST;
       return FOLLOW_AGENT;
     },
   });
   const own = sandboxes.data?.filter((sandbox) => sandbox.repositoryId === repositoryId) ?? [];
-  const running = own.find(runs);
+  const running = own.find(isUp);
   let refetchInterval = POLL_AT_REST;
   if (shown || running === undefined) refetchInterval = FOLLOW_AGENT;
   const repository = useQuery({ ...repositoryQuery(repositoryId), refetchInterval });

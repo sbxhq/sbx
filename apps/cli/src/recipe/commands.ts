@@ -7,6 +7,7 @@ import {
   type RecipeIssue,
   recipePromptOf,
   recipeServiceGapsOf,
+  recipeSchemaText,
   type TemplateDetails,
   fullNameOf,
 } from "@sbx/contract";
@@ -89,6 +90,14 @@ const promptCommand = Command.make(
   ]),
   Command.provide(SbxClient.layer),
 );
+
+const schemaCommand = Command.make(
+  "schema",
+  {},
+  Effect.fn("recipe schema")(function* () {
+    yield* Console.log(recipeSchemaText());
+  }),
+).pipe(Command.withDescription("Print the JSON Schema of .sbx/sbx.yaml"));
 
 const checkCommand = Command.make(
   "check",
@@ -243,6 +252,7 @@ export const recipeCommand = Command.make("recipe").pipe(
   Command.withDescription("A repository's recipe: how sbx builds and runs it"),
   Command.withSubcommands([
     promptCommand,
+    schemaCommand,
     checkCommand,
     saveCommand,
     templateCommand,

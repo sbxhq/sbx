@@ -7,6 +7,8 @@ import { apiKeysQuery } from "../../../../account/use-api-keys.ts";
 import { agentAccountsQuery } from "../../../../agents/use-agent-accounts.ts";
 import { agentVendorsQuery } from "../../../../agents/use-agent-vendors.ts";
 import { connectionsQuery } from "../../../../connections/use-connections.ts";
+import { RecipeViewer } from "../../../../onboarding/later-steps.ts";
+import { isSetupFollowed } from "../../../../onboarding/setup-repository.ts";
 import { prefetchMembers } from "../../../../people/use-members.ts";
 import { RepositoryPage } from "../../../../repositories/repository-page.tsx";
 import {
@@ -45,6 +47,7 @@ export const Route = createFileRoute("/_signed-in/$slug/repositories/$repository
         void queryClient.query(servicesQuery).catch(noop);
         void queryClient.query(serviceAccountsQuery).catch(noop);
         void queryClient.query(apiKeysQuery).catch(noop);
+        void RecipeViewer.preload?.();
       }
     };
     void queryClient.query(connectionsQuery).catch(noop);
@@ -62,12 +65,14 @@ export const Route = createFileRoute("/_signed-in/$slug/repositories/$repository
         ?.find((repository) => repository.id === repositoryId);
     if (known !== undefined || (tab !== undefined && tab !== "setup")) {
       void queryClient.query(repositoryQuery(repositoryId)).catch(noop);
-      prefetchTab(openTabOf(tab, known));
+      prefetchTab(openTabOf(tab, known, isSetupFollowed(repositoryId)));
       return;
     }
     void queryClient
       .query({ ...repositoryQuery(repositoryId), staleTime: "static" })
-      .then((repositoryDetails) => prefetchTab(openTabOf(tab, repositoryDetails)))
+      .then((repositoryDetails) =>
+        prefetchTab(openTabOf(tab, repositoryDetails, isSetupFollowed(repositoryId))),
+      )
       .catch(() => undefined);
   },
   component: RepositoryRoute,
