@@ -542,6 +542,12 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           .record(sandboxId, outcome)
           .pipe(asStep(OUTCOME_ACTIVITY_NAMES[outcome._tag], OutcomeRecording));
 
+      /** What an earlier start began to make and a pause left running, for a resume to await. */
+      const readServiceResourcesBeingMade = (sandboxId: SandboxId) =>
+        serviceResourceStore
+          .operationsMaking(sandboxId)
+          .pipe(asStep("ReadServiceResourcesBeingMade", Schema.Array(ResourceOperation)));
+
       /** Until every resource the plan started is made or refused, or the sandbox moved on. */
       const awaitServiceResources = (
         sandboxId: SandboxId,
@@ -1786,6 +1792,7 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
         recordApplicationState,
         recordApplicationStartStep,
         recordOutcome,
+        readServiceResourcesBeingMade,
         awaitServiceResources,
         awaitServiceResourcesDeleted,
         stepsFor,
