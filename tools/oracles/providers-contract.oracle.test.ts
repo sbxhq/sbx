@@ -2,7 +2,7 @@
  * This oracle owns the provider client contract on the provider's own table of VMs: what each call
  * of a `ProviderClient` built by `makeProviderClient` answers and leaves at the provider, through
  * lost answers, refused requests and calls replayed with the same operation id. It owns the
- * Superserve, InstaBox, Sail, Sprites, Vercel, E2B, Boat and Daytona clients.
+ * Superserve, InstaBox, Sail, Beam, Sprites, Vercel, E2B, Boat and Daytona clients.
  *
  * ```ts
  * create({ sandboxId, operationId }) // → the id of one new VM labelled with sandboxId, the same one when replayed and the provider has a create key
@@ -15,6 +15,7 @@
  *
  * What does a create leave when its answer is lost and the workflow replays it? Where the provider
  * has a create key (Boat's, Superserve's and InstaBox's Idempotency-Key, Sail's `external_id`,
+ * Beam's `request_id`,
  * Sprites', Vercel's and Daytona's unique names) the replay answers the VM the first request started. E2B has
  * none, so the replay starts a second VM that no answer names. Only its label finds it again: the
  * workflow's `DestroyLeaks` removes every VM labelled with the sandbox except the one it recorded,
@@ -81,6 +82,7 @@ import {
   runOnTestClock,
   type Transport,
 } from "./providers-harness.ts";
+import { providersBeam } from "./providers-beam.ts";
 import { providersBoat } from "./providers-boat.ts";
 import { providersDaytona } from "./providers-daytona.ts";
 import { providersE2b } from "./providers-e2b.ts";
@@ -94,6 +96,7 @@ const PROVIDER_NAMES = [
   "superserve",
   "instabox",
   "sailboxes",
+  "beam",
   "sprites",
   "vercel",
   "e2b",
@@ -105,6 +108,7 @@ const PROVIDERS: { readonly [Name in ProviderName]: ProviderSpec } = {
   superserve: providersSuperserve,
   instabox: providersInstabox,
   sailboxes: providersSailboxes,
+  beam: providersBeam,
   sprites: providersSprites,
   vercel: providersVercel,
   e2b: providersE2b,
@@ -1161,6 +1165,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1202,6 +1207,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1243,6 +1249,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1283,6 +1290,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1323,6 +1331,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1363,6 +1372,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",
@@ -1589,6 +1599,7 @@ oracleProperty({
     "apps/server/src/connection/provider/superserve/SuperserveClient.ts",
     "apps/server/src/connection/provider/instabox/InstaboxClient.ts",
     "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts",
+    "apps/server/src/connection/provider/beam/BeamClient.ts",
     "apps/server/src/connection/provider/sprites/SpritesClient.ts",
     "apps/server/src/connection/provider/vercel/VercelClient.ts",
     "apps/server/src/connection/provider/e2b/E2bClient.ts",

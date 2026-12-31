@@ -10,6 +10,7 @@ import {
   ImageStep,
   replayImageSteps,
 } from "@sbx/server/connection/provider/image";
+import { VM_IMAGE_COMMAND } from "@sbx/server/connection/provider/beam/BeamClient";
 import {
   commandArguments,
   commandFile,
@@ -37,7 +38,7 @@ import { shellcheckFindings } from "./shellcheck.ts";
 /*
  * Shell that sbx builds in TypeScript strings, out of the `.sh` files `shellcheck.test.ts` reads: the
  * base image's steps (agents' installs included), a template's clone and checkout, the steps
- * replayed on a provider without image builds, the health check, agents' runner launches, the
+ * replayed on a provider without image builds, what a provider's VM image needs, the health check, agents' runner launches, the
  * hook that tells an agent about the app and the `exec` script. Each is built with values a shell could trip on, where a person's values go in.
  */
 
@@ -174,6 +175,7 @@ const BUILT_SCRIPTS: ReadonlyArray<BuiltScript> = [
     dialect: "bash" as const,
     script,
   })),
+  { name: "vm-image", dialect: "sh", script: VM_IMAGE_COMMAND },
   { name: "env-profile", dialect: "bash", script: envProfileCommand("TOOLS", `$PATH:${AWKWARD}`) },
   { name: "login-shell", dialect: "sh", script: loginShellCommand(`echo ${AWKWARD}`) },
   { name: "health-check", dialect: "bash", script: healthCheckOf(processes)?.script ?? "" },

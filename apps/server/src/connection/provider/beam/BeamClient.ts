@@ -255,16 +255,9 @@ export const VM_IMAGE_COMMAND = [
 
 const vmImageRequestOf = (image: string) => ({
   python_version: "python3",
-  python_packages: [],
   ignore_python: true,
-  commands: [],
   build_steps: [{ type: "shell", command: VM_IMAGE_COMMAND }],
   existing_image_uri: image,
-  existing_image_creds: {},
-  env_vars: [],
-  secrets: [],
-  dockerfile: "",
-  build_ctx_object: "",
 });
 
 const vmPath = (externalId: string, action = "") => `/${encodeURIComponent(externalId)}${action}`;

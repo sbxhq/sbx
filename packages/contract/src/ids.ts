@@ -85,4 +85,7 @@ export const OrganizationDeletionId = prefixed("organization_deletion").pipe(
 export type OrganizationDeletionId = typeof OrganizationDeletionId.Type;
 
 /** The UUID inside a TypeID, for an outside API that takes only UUIDs as its request ids. */
-export const uuidOf = (id: string) => TypeID.fromString(id).toUUID();
+export const uuidOf = (id: string) =>
+  Array.from(TypeID.fromString(id).toUUIDBytes(), (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .replace(/^(.{8})(.{4})(.{4})(.{4})/u, "$1-$2-$3-$4-");

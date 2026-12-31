@@ -69,7 +69,7 @@ changes what one means, it changes this file too.
 
 ## Connections
 
-- **Provider** — A service that runs sandboxes' VMs: E2B, Boat, Daytona, Modal, Instabox, Superserve or Sprites. One row in `providers`,
+- **Provider** — A service that runs sandboxes' VMs: E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites or Beam. One row in `providers`,
   shared by every organization; `ProviderId` in code. Some are **self-hostable**: an
   organization can point its connection at its own install. _Avoid:_ runtime provider, provider
   type, vendor (in code), backend.

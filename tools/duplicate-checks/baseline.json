@@ -1,5 +1,9 @@
 {
   "apps/controllers/src/controller/amp/AmpController.ts ~ apps/controllers/src/controller/devin/DevinController.ts": 75,
+  "apps/server/src/connection/provider/beam/BeamClient.ts ~ apps/server/src/connection/provider/sailboxes/SailboxesClient.ts": 282,
+  "apps/server/src/connection/provider/beam/BeamClient.ts ~ apps/server/src/connection/provider/superserve/SuperserveClient.ts": 201,
+  "apps/server/src/connection/provider/beam/BeamClient.ts ~ apps/server/src/service/client/openrouter/OpenRouterClient.ts": 157,
+  "apps/server/src/connection/provider/beam/BeamClient.ts ~ apps/server/src/service/client/upstash/UpstashClient.ts": 86,
   "apps/server/src/connection/provider/daytona/DaytonaClient.ts ~ apps/server/src/connection/provider/superserve/SuperserveClient.ts": 91,
   "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts ~ apps/server/src/connection/provider/superserve/SuperserveClient.ts": 205,
   "apps/server/src/connection/provider/sailboxes/SailboxesClient.ts ~ apps/server/src/service/client/openrouter/OpenRouterClient.ts": 158,

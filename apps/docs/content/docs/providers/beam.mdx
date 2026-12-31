@@ -1,0 +1,42 @@
+---
+title: Beam
+description: Connect Beam to sbx, the key it needs, and what a pause keeps.
+---
+
+| Pause keeps     | After a resume    | Events           | You are      |
+| --------------- | ----------------- | ---------------- | ------------ |
+| Memory and disk | App still running | None, sbx checks | `user`, sudo |
+
+## Connect
+
+<Steps>
+<Step>
+
+### Create an API key
+
+Create an API key in [Beam's settings](https://platform.beam.cloud/settings/api-keys) and copy it.
+
+</Step>
+<Step>
+
+### Paste it in sbx
+
+In [Settings → Providers](https://app.getsbx.com/settings/providers), click **Connect** next to Beam, paste the key and click **Connect Beam**.
+
+<Screenshot name="connect-beam" alt="The Connect Beam dialog, asking for an API key." />
+
+</Step>
+<Step>
+
+### Wait for the base image
+
+sbx builds its base image on Beam. Sandboxes start once it's **Ready**.
+
+</Step>
+</Steps>
+
+<Callout title="Good to know">
+
+- When Beam can't restore a paused sandbox's memory, it starts from its disk, and the app starts again.
+
+</Callout>

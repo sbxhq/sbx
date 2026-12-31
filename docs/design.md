@@ -861,7 +861,7 @@ own connections, each with its own key:
   exempt in `tools/schema-checks/organization-scope.test.ts` for that reason. `enabled` lets an
   operator stop offering a provider to every organization. Its id is the `ProviderId`
   literal, so code still matches on it exhaustively.
-- An organization can connect several providers (E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites), one connection each.
+- An organization can connect several providers (E2B, Boat, Daytona, Modal, Instabox, Superserve, Sprites, Beam), one connection each.
 - The key never touches Postgres: saving it first checks it with one cheap call (listing the
   organization's VMs), then writes it to Infisical through `SecretStore`. A key the provider
   refuses is not saved (`ConnectionKeyRejected`, with the provider's reason), so a wrong key never

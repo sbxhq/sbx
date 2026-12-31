@@ -37,6 +37,7 @@ const providers = [
   { id: "vercel", file: "vercel.png", name: "Vercel" },
   { id: "boxd", file: "boxd.png", name: "boxd" },
   { id: "sailboxes", file: "sailboxes.png", name: "Sailboxes" },
+  { id: "beam", file: "beam.png", name: "Beam" },
 ];
 const agents = [
   { id: "claude", file: "claude.svg", name: "Claude Code" },
