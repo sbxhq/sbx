@@ -226,8 +226,10 @@ const DISK_SIZE = "50Gi";
  */
 const BEAM_PORTS = [2222, 7681];
 
-/** Not documented by Beam. */
-const isBeamPortClosed = isPortClosedBy([{ status: 502, bodyIncludes: [] }]);
+/** Not documented: Beam's answer on a real VM on 2026-12-31, about 10 seconds after the request. */
+const isBeamPortClosed = isPortClosedBy([
+  { status: 502, bodyIncludes: ["Backend route unavailable"] },
+]);
 
 /**
  * Beam's npm package, which holds the installer of what a VM's image needs (systemd and Beam's
