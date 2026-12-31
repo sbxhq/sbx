@@ -2041,9 +2041,11 @@ sandbox operation plans, starts them, and waits for them before anything of the 
    ─▶ CreateProviderSandbox ─▶ wait until running               ┘
    ── the application phase: the app is starting ──
    AwaitServiceResources ─▶ one refused: the application failed, "services.db: …"
+      (a resume plans nothing: ReadServiceResourcesBeingMade, and it awaits what a create that was
+      paused meanwhile still makes)
    ─▶ ReadOutputs (once; in memory, never journaled) ─▶ a resource that isn't ready: the
-      application failed with its refusal, "services.db: …" (a resume awaits nothing, so this is
-      where it learns); then every ${services.…} has a value, or the application failed
+      application failed with its refusal, "services.db: …" (one refused before a resume shows
+      here); then every ${services.…} has a value, or the application failed
    ─▶ checkout (no secrets in recipe steps) ─▶ stop ─▶ setup (with the outputs in its env)
    ─▶ start processes ─▶ RecordSucceeded ─▶ CheckHealth
 
@@ -2089,7 +2091,8 @@ sandbox operation plans, starts them, and waits for them before anything of the 
   there, so `application_state` is `healthy` only when the VM, the resources, `setup`, the processes
   and the processes' ports are, which is what an agent's harness reads. A resource that can't be made is the
   application's failure, not the sandbox's: the VM runs, and a restart tries again.
-- Pause and resume leave resources alone. A VM that fails to start leaves its resources with the sandbox.
+- Pause and resume leave resources alone: one still being made goes on through a pause, and the resume
+  waits for it. A VM that fails to start leaves its resources with the sandbox.
 - Outputs reach the VM as the app's env, and nowhere else sbx runs: `setup`'s, the processes' and
   the env file every shell in the VM reads (below, "The app's env in the VM"), never a recipe step or
   a template build. process-compose's config escapes every env value and command (`$` → `$$`, `\` →
@@ -4862,7 +4865,8 @@ Every start (create, restart, resume) is split in two at the point a template al
                   (the VM runs, so the sandbox isn't failed; a restart prepares it again)
 
  SandboxApplication, queue sandbox-application:<id>: the app, in the background
-   WriteApplicationState(starting) ─▶ AwaitServiceResources (a resume: ReadServiceOutputs)
+   WriteApplicationState(starting) ─▶ AwaitServiceResources (a resume: only
+     those still being made, ReadServiceResourcesBeingMade) ─▶ ReadServiceOutputs
      ─▶ WriteApplicationState(starting, StartApplication) ─▶ StopProcesses
      ─▶ RunSetup ─▶ StartProcesses ─▶ CheckHealth ─▶ RecordApplicationState (healthy, failed,
      unverified) ─▶ WriteApplicationState(the outcome) ─▶ ReportPullRequestDone

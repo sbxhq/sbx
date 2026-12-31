@@ -75,8 +75,8 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
 
   /**
    * Fills in the env's service outputs and the repository's variables for the app's commands;
-   * a resource that isn't ready fails it with its refusal (a resume awaits none), and so does a
-   * reference without a value.
+   * a resource that isn't ready fails it with its refusal, and so does a reference without a
+   * value.
    */
   const useServiceOutputs = Effect.fnUntraced(function* () {
     const { outputs, refusals } = yield* steps.readServiceOutputs();
@@ -112,15 +112,29 @@ export const runSandboxApplication = Effect.fn("SandboxApplication")(function* (
     if (refusals.length > 0) return yield* new PrepareFailed({ message: refusals.join("\n") });
   });
 
+  /**
+   * The plan a create or restart recorded. A resume makes no resources, but a pause doesn't stop
+   * those still being made, so it awaits them; none when there is nothing to wait for.
+   */
+  const planToAwait = Effect.fnUntraced(function* () {
+    if (ApplicationStart.guards.Prepared(applicationStart)) {
+      return Option.some(applicationStart.recordedPlan);
+    }
+    const beingMade = yield* sandboxOperationSteps.readServiceResourcesBeingMade(sandboxId);
+    if (beingMade.length === 0) return Option.none<RecordedPlan>();
+    return Option.some<RecordedPlan>({ await: beingMade, refusals: [] });
+  });
+
   /** What the health check found; none when the sandbox moved on meanwhile. */
   const startApplication = Effect.fnUntraced(function* () {
-    if (ApplicationStart.guards.Prepared(applicationStart)) {
+    const recordedPlan = yield* planToAwait();
+    if (Option.isSome(recordedPlan)) {
       yield* tell("starting", progress.phase, null);
       yield* sandboxOperationSteps.recordApplicationStartStep(sandboxId, revision, "services");
-      yield* awaitServiceResources(applicationStart.recordedPlan);
+      yield* awaitServiceResources(recordedPlan.value);
     }
-    // A resume neither makes nor awaits resources; it reads their outputs again because the
-    // processes' config is written on every start and outputs are never stored in the VM.
+    // A resume reads the outputs again too: the processes' config is written on every start, and
+    // outputs are never stored in the VM.
     yield* useServiceOutputs();
     if (!(yield* stillCurrent("ReadBeforeStartingApplication"))) return Option.none();
     progress.phase = "StartApplication";

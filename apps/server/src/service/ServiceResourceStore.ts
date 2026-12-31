@@ -174,6 +174,18 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
             Effect.map((resources) => resources.map((resource) => decodeServiceResource(resource))),
           );
 
+      /** The operations still making the sandbox's resources, for a start that records no plan. */
+      const operationsMaking = Effect.fn("ServiceResourceStore.operationsMaking")(function* (
+        sandboxId: SandboxId,
+      ) {
+        const making: Array<ResourceOperation> = [];
+        for (const { id, name, status, operationId } of yield* resourcesOf(sandboxId)) {
+          if (status !== ServiceResourceStatuses.Creating || operationId === null) continue;
+          making.push({ serviceResourceId: id, operationId, name });
+        }
+        return making;
+      });
+
       /**
        * Brings the sandbox's resources in line with the recipe, as `servicePlan` says, and starts
        * the operations that make them, in one transaction.
@@ -381,8 +393,8 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
 
       /**
        * Every output of the sandbox's ready resources, the secret ones from the secret store, and
-       * why each attached resource that isn't ready has none, as awaiting it says: a resume awaits
-       * nothing, and a reference to a refused resource would otherwise only say it has no value.
+       * why each attached resource that isn't ready has none, as awaiting it says: a resume doesn't
+       * await one already refused, and a reference to it would otherwise only say it has no value.
        * Read when the app's commands need them, never journaled.
        */
       const readOutputs = Effect.fn("ServiceResourceStore.readOutputs")(function* (
@@ -472,6 +484,7 @@ export class ServiceResourceStore extends Context.Service<ServiceResourceStore>(
       return {
         awaitOperations,
         resourcesOf,
+        operationsMaking,
         recordPlan,
         markAllDeleting,
         readOutputs,
