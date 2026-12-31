@@ -138,6 +138,13 @@ export const checkoutBranchCommandOf = (
 };
 
 /**
+ * Fetches only when the checkout isn't at the newest commit yet. What a build changed in tracked
+ * files is undone either way.
+ */
+export const fetchUnlessAtCommand = (newestCommit: string, fetchCommand: string) =>
+  `if [ "$(git rev-parse HEAD)" = ${shellQuote(newestCommit)} ]; then git reset --hard; else ${fetchCommand}; fi`;
+
+/**
  * What refreshes a template on a newer commit of its default branch: in the checkout it already
  * has, the branch fetched, the tools its `mise.toml` names installed and the recipe's `prepare` run
  * again. Neither the Dockerfile's steps nor the clone run. The fetch names the build, so a provider

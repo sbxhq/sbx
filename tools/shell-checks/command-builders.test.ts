@@ -20,6 +20,7 @@ import {
 import {
   checkoutBranchCommandOf,
   checkoutCommitCommandOf,
+  fetchUnlessAtCommand,
   refreshStepsOf,
   repositoryStepsOf,
 } from "@sbx/server/repository/templateBuild";
@@ -154,6 +155,14 @@ const BUILT_SCRIPTS: ReadonlyArray<BuiltScript> = [
     name: "checkout-branch",
     dialect: "sh",
     script: checkoutBranchCommandOf(`feature-${AWKWARD}`, `main-${AWKWARD}`, gitAuthorization),
+  },
+  {
+    name: "fetch-unless-at",
+    dialect: "sh",
+    script: fetchUnlessAtCommand(
+      `commit-${AWKWARD}`,
+      checkoutBranchCommandOf(`main-${AWKWARD}`, `main-${AWKWARD}`, gitAuthorization),
+    ),
   },
   {
     name: "checkout-commit",
