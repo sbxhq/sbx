@@ -43,6 +43,7 @@ import {
   cleanupCommand,
   commandFile,
   commandScript,
+  runWithOutputInFile,
   shellQuote,
 } from "../shell.ts";
 
@@ -563,21 +564,23 @@ export const SuperserveClient = (configuration: {
    * Superserve may keep a command's arguments, so the script is uploaded to a file the command
    * deletes as it opens it (`commandFile`). The upload's owner isn't documented, so the command
    * starts as root, gives the file to the sandbox user and runs as them (`runuser` keeps the
-   * environment the template sets). The command writes to a file, not to the stream: the stream
-   * stays open while anything holds its output, so a process the command leaves running (`cmd &`)
-   * would hold it until the deadline. Only the file's end leaves the sandbox, after the command,
-   * over server-sent events, whose keepalives hold the connection through a long command.
+   * environment the template sets). Its output comes over server-sent events, whose keepalives hold
+   * the connection through a long command.
    */
-  const runCommand = (externalId: string, script: string, timeout: Duration.Duration) => {
+  const runCommand = (
+    externalId: string,
+    script: string,
+    timeout: Duration.Duration,
+    onOutput?: (outputTail: string) => void,
+  ) => {
     const { path, command } = commandFile(script, timeout);
     const asSandboxUser = [
       `chown ${SANDBOX_USER}: ${shellQuote(path)} || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
-      `output=$(mktemp /tmp/sbx-output-XXXXXXXX) || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
-      `runuser -u ${SANDBOX_USER} -- ${command} >"$output" 2>&1 </dev/null`,
-      "status=$?",
-      `tail -c ${OUTPUT_TAIL_CHARACTERS * 4} "$output"`,
-      'rm -f "$output"',
-      'exit "$status"',
+      runWithOutputInFile({
+        run: `runuser -u ${SANDBOX_USER} -- ${command} </dev/null`,
+        tailBytes: OUTPUT_TAIL_CHARACTERS * 4,
+        live: onOutput !== undefined,
+      }),
     ].join("\n");
     /** Removes the script when the command may never have opened it. */
     const removeScript = (dataPlane: DataPlane) =>
@@ -630,19 +633,23 @@ export const SuperserveClient = (configuration: {
                 exitCode: Option.none<number>(),
                 error: Option.none<string>(),
               }),
-              (commandOutput, { data: execEvent }) => ({
-                output: outputTailOf(
+              (commandOutput, { data: execEvent }) => {
+                const output = outputTailOf(
                   commandOutput.output + (execEvent.stdout ?? "") + (execEvent.stderr ?? ""),
-                ),
-                exitCode: Option.orElse(
-                  Option.fromUndefinedOr(execEvent.exit_code),
-                  () => commandOutput.exitCode,
-                ),
-                error: Option.orElse(
-                  Option.fromUndefinedOr(execEvent.error),
-                  () => commandOutput.error,
-                ),
-              }),
+                );
+                onOutput?.(output);
+                return {
+                  output,
+                  exitCode: Option.orElse(
+                    Option.fromUndefinedOr(execEvent.exit_code),
+                    () => commandOutput.exitCode,
+                  ),
+                  error: Option.orElse(
+                    Option.fromUndefinedOr(execEvent.error),
+                    () => commandOutput.error,
+                  ),
+                };
+              },
             ),
             Effect.catchTag(
               "Retry",
@@ -932,11 +939,12 @@ export const SuperserveClient = (configuration: {
       yield* input.log(`Superserve sandbox ${buildSandbox.id}\n`);
       const stepFailure = yield* replayImageSteps(
         input.steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runCommand(
             buildSandbox.id,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         input.log,
       );

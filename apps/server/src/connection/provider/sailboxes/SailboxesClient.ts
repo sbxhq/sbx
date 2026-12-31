@@ -37,7 +37,7 @@ import {
   SANDBOX_LABEL,
 } from "../ProviderClient.ts";
 import { ProviderError, providerCalls } from "../ProviderError.ts";
-import { INCOMPLETE_SCRIPT_EXIT_CODE, commandArguments, commandScript } from "../shell.ts";
+import { commandArguments, commandScript, runWithOutputInFile } from "../shell.ts";
 
 /** Sail sends no webhooks for Sailboxes: sbx reads a Sailbox's state when it needs it. */
 export const SAILBOXES_WEBHOOK_SETUP = WebhookSetups.Unsupported;
@@ -262,15 +262,8 @@ const SAILBOX_PORTS = [22, 10_000, 10_001, 15_001, 15_002];
  */
 const isSailboxPortClosed = isPortClosedBy([{ status: 502, bodyIncludes: ["connection refused"] }]);
 
-/** Runs its arguments with their output in a file, then prints the file's end and exits as they did. */
-const OUTPUT_TO_FILE = [
-  `output=$(mktemp /tmp/sbx-output-XXXXXXXX) || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
-  '"$@" >"$output" 2>&1',
-  "status=$?",
-  `tail -c ${OUTPUT_TAIL_CHARACTERS * 4} "$output"`,
-  'rm -f "$output"',
-  'exit "$status"',
-].join("\n");
+/** How much of a command's output is kept, from its end. */
+const OUTPUT_TAIL_BYTES = OUTPUT_TAIL_CHARACTERS * 4;
 
 /** Who runs the command: the sandbox user, or root while a build sets that user up. */
 const ROOT_USER = "0:0";
@@ -291,11 +284,11 @@ const BOOTSTRAP_COMMAND = [
 ].join("\n");
 
 /**
- * What a command's stream said so far. The output stays bytes until the stream ends, since a chunk
- * can end inside a character; `OUTPUT_TO_FILE` bounds it.
+ * What a command's stream said so far. The end of the output stays bytes, since a chunk can end
+ * inside a character.
  */
 type ExecOutcome = {
-  readonly outputChunks: ReadonlyArray<Uint8Array>;
+  readonly outputTail: Buffer;
   readonly exit: Option.Option<{ readonly status: string; readonly returnCode: number }>;
   readonly error: Option.Option<{ readonly code: string; readonly message: string }>;
 };
@@ -494,7 +487,10 @@ export const SailboxesClient = (configuration: {
       case "stderr":
         return Effect.succeed({
           ...execOutcome,
-          outputChunks: [...execOutcome.outputChunks, Buffer.from(execEvent.data ?? "", "base64")],
+          outputTail: Buffer.concat([
+            execOutcome.outputTail,
+            Buffer.from(execEvent.data ?? "", "base64"),
+          ]).subarray(-OUTPUT_TAIL_BYTES),
         });
       case "exit":
         return Effect.succeed({
@@ -521,16 +517,15 @@ export const SailboxesClient = (configuration: {
   /**
    * Runs a script with `bash -lc` as `user` and waits for it. The script reaches the command on
    * stdin once Sail has started it (`commandArguments` reads exactly its bytes), so only its length
-   * is an argument. The command writes to a file, not to the stream: Sail's stream stays open while
-   * anything holds the command's output, so a process it leaves running (`cmd &`) would hold it until
-   * the deadline. Only the file's end leaves the Sailbox, after the command, as newline-delimited
-   * JSON whose heartbeats keep a long command's connection alive.
+   * is an argument. Its output comes as newline-delimited JSON, whose heartbeats keep a long
+   * command's connection alive.
    */
   const runCommand = Effect.fnUntraced(function* (
     externalId: string,
     script: string,
     timeout: Duration.Duration,
     user: string,
+    onOutput?: (outputTail: string) => void,
   ) {
     const scriptBytes = new TextEncoder().encode(script);
     const response = yield* sendToApi(
@@ -540,7 +535,11 @@ export const SailboxesClient = (configuration: {
           command: [
             "/bin/bash",
             "-c",
-            OUTPUT_TO_FILE,
+            runWithOutputInFile({
+              run: '"$@"',
+              tailBytes: OUTPUT_TAIL_BYTES,
+              live: onOutput !== undefined,
+            }),
             "sbx-exec",
             ...commandArguments(script, timeout),
           ],
@@ -553,8 +552,17 @@ export const SailboxesClient = (configuration: {
     const execOutcome = yield* response.stream.pipe(
       Stream.pipeThroughChannel(Ndjson.decodeSchema(ExecEvent)({ ignoreEmptyLines: true })),
       Stream.runFoldEffect(
-        (): ExecOutcome => ({ outputChunks: [], exit: Option.none(), error: Option.none() }),
-        (folded, execEvent) => foldExecEvent(externalId, scriptBytes, folded, execEvent),
+        (): ExecOutcome => ({
+          outputTail: Buffer.alloc(0),
+          exit: Option.none(),
+          error: Option.none(),
+        }),
+        (folded, execEvent) =>
+          foldExecEvent(externalId, scriptBytes, folded, execEvent).pipe(
+            Effect.tap(({ outputTail }) =>
+              Effect.sync(() => onOutput?.(outputTailOf(outputTail.toString("utf8")))),
+            ),
+          ),
       ),
       Effect.mapError((streamError) => {
         if (isProviderError(streamError)) return streamError;
@@ -590,7 +598,7 @@ export const SailboxesClient = (configuration: {
     }
     return {
       exitCode: returnCode,
-      outputTail: outputTailOf(Buffer.concat(execOutcome.outputChunks).toString("utf8")),
+      outputTail: outputTailOf(execOutcome.outputTail.toString("utf8")),
     };
   });
 
@@ -814,12 +822,13 @@ export const SailboxesClient = (configuration: {
       }
       const stepFailure = yield* replayImageSteps(
         input.steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runCommand(
             buildSailbox.sailbox_id,
             commandScript({ command, cwd }),
             timeout,
             SANDBOX_USER,
+            onOutput,
           ),
         input.log,
       );

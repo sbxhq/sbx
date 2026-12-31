@@ -66,6 +66,49 @@ export const commandArguments = (script: string, timeout: Duration.Duration) => 
   `IFS= LC_ALL=C read -r -N ${Buffer.byteLength(script)} script || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}; eval "$script" </dev/null`,
 ];
 
+/**
+ * Runs `run` with its output in a file only its owner reads, prints the file's last `tailBytes` and
+ * exits as `run` did. Never straight to the provider's stream: that stays open while anything holds
+ * it, so a process the command left running (`cmd &`) would hold it until the deadline. When `live`,
+ * the output is printed as it is written, at most `tailBytes` a second, so a long build can be
+ * followed.
+ */
+export const runWithOutputInFile = ({
+  run,
+  tailBytes,
+  live,
+}: {
+  readonly run: string;
+  readonly tailBytes: number;
+  readonly live: boolean;
+}) => {
+  const lines = [
+    `output=$(mktemp /tmp/sbx-output-XXXXXXXX) || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
+  ];
+  if (live) {
+    lines.push(
+      "printed=0",
+      "print_new() {",
+      '  written=$(stat -c %s "$output")',
+      `  if [ $((written - printed)) -gt ${tailBytes} ]; then printed=$((written - ${tailBytes})); fi`,
+      '  tail -c "+$((printed + 1))" "$output" | head -c $((written - printed))',
+      "  printed=$written",
+      "}",
+      // The shell gives a command in the background no stdin unless it is passed on.
+      "exec 4<&0",
+      `{ ${run}; } <&4 4<&- >"$output" 2>&1 &`,
+      "command=$!",
+      'while kill -0 "$command" 2>/dev/null; do print_new; sleep 1; done',
+      'wait "$command"',
+      "status=$?",
+      "print_new",
+    );
+  } else {
+    lines.push(`{ ${run}; } >"$output" 2>&1`, "status=$?", `tail -c ${tailBytes} "$output"`);
+  }
+  return [...lines, 'rm -f "$output"', 'exit "$status"'].join("\n");
+};
+
 const COMMAND_FILE_PREFIX = "/tmp/sbx-command-";
 
 /** A script this old is from a server that died between its upload and its command. */

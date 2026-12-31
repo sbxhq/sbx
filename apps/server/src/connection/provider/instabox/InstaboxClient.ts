@@ -111,22 +111,23 @@ const TAILED = [
 
 /**
  * Starts a command as a job that outlives the exec call, in its own session: the script, on stdin,
- * goes to a file that is opened and deleted before the command starts, and the job leaves its exit
- * code and the end of its output in its directory.
+ * goes to a file that is opened and deleted before the command starts, and the job writes its output
+ * and then its exit code to its directory.
  */
 const JOB_LAUNCHER = [
   `umask 077 && mkdir "$1" && cat >"$1/script" && exec 3<"$1/script" && rm -f "$1/script" || exit ${INCOMPLETE_SCRIPT_EXIT_CODE}`,
   'directory="$1"',
   "shift",
-  `setsid bash -c '"$@" <&3 3<&- 2>&1 | tail -c ${OUTPUT_TAIL_BYTES} >"$0/output"; echo "\${PIPESTATUS[0]}" >"$0/exit.partial" && mv "$0/exit.partial" "$0/exit"' "$directory" "$@" </dev/null >/dev/null 2>&1 &`,
+  `setsid bash -c '"$@" <&3 3<&- >"$0/output" 2>&1; echo "$?" >"$0/exit.partial" && mv "$0/exit.partial" "$0/exit"' "$directory" "$@" </dev/null >/dev/null 2>&1 &`,
   'echo "$!" >"$directory/pid"',
 ].join("\n");
 
-/** `exit <code>` and the job's output once it ended, `running` before, `missing` when its directory is gone. */
+/** `running`, or `exit <code>` once the job ended, then the end of its output; `missing` when its directory is gone. */
 const JOB_READER = [
-  'if [ -f "$1/exit" ]; then echo "exit $(cat "$1/exit")"; cat "$1/output"',
+  'if [ -f "$1/exit" ]; then echo "exit $(cat "$1/exit")"',
   'elif [ -d "$1" ]; then echo running',
-  "else echo missing; fi",
+  "else echo missing; exit; fi",
+  `tail -c ${OUTPUT_TAIL_BYTES} "$1/output" 2>/dev/null || true`,
 ].join("\n");
 
 /**
@@ -140,6 +141,8 @@ const JOB_REMOVER = [
   'elif [ -n "$session" ]; then for stat in /proc/[0-9]*/stat; do fields="$(cat "$stat" 2>/dev/null)" || continue; read -r _ _ _ process_session _ <<<"${fields##*) }"; if [ "$process_session" = "$session" ]; then process="${stat#/proc/}"; kill -TERM "${process%/stat}" 2>/dev/null; fi; done; fi',
   'rm -rf "$1"',
 ].join("\n");
+
+const JOB_RUNNING = "running\n";
 
 const JOB_ENDED = /^exit (\d+)\n/u;
 
@@ -751,6 +754,7 @@ export const InstaboxClient = (configuration: {
       directory: string,
       script: string,
       timeout: Duration.Duration,
+      onOutput?: (outputTail: string) => void,
     ) {
       const launched = yield* runArgv(operation, externalId, {
         argv: [
@@ -775,10 +779,16 @@ export const InstaboxClient = (configuration: {
         timeoutSeconds: JOB_CALL_SECONDS,
       }).pipe(
         Effect.retry({ times: 5, while: (providerError) => providerError.retryable }),
+        Effect.tap((read) =>
+          Effect.sync(() => {
+            if (!read.stdout.startsWith(JOB_RUNNING)) return;
+            onOutput?.(outputTailOf(read.stdout.slice(JOB_RUNNING.length)));
+          }),
+        ),
         Effect.repeat({
           schedule: Schedule.spaced(JOB_POLL),
           // oxlint-disable-next-line sbx/no-provider-state-polling -- a command's job in the VM, not the VM's state
-          until: (read) => !read.stdout.startsWith("running"),
+          until: (read) => !read.stdout.startsWith(JOB_RUNNING),
         }),
       );
       const ended = JOB_ENDED.exec(jobRead.stdout);
@@ -815,6 +825,7 @@ export const InstaboxClient = (configuration: {
     externalId: string,
     script: string,
     timeout: Duration.Duration,
+    onOutput?: (outputTail: string) => void,
   ) {
     const callSeconds = Math.ceil(Duration.toSeconds(timeout)) + EXEC_CALL_MARGIN_SECONDS;
     if (callSeconds > LONGEST_EXEC_SECONDS) {
@@ -824,6 +835,7 @@ export const InstaboxClient = (configuration: {
         `/tmp/sbx-job-${Crypto.randomUUID()}`,
         script,
         timeout,
+        onOutput,
       );
     }
     const commandAnswer = yield* runArgv(operation, externalId, {
@@ -935,12 +947,13 @@ export const InstaboxClient = (configuration: {
       }
       const stepFailure = yield* replayImageSteps(
         input.steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runCommand(
             "buildImage",
             machineId,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         input.log,
       );

@@ -409,6 +409,7 @@ const runCommand = Effect.fnUntraced(function* (
   externalId: string,
   script: string,
   timeout: Duration.Duration,
+  onOutput?: (outputTail: string) => void,
 ) {
   const { path, command } = commandFile(script, timeout);
   yield* Boat.writeSandboxFile({ sandboxId: externalId, path, content: script }).pipe(
@@ -446,6 +447,9 @@ const runCommand = Effect.fnUntraced(function* (
     // Bytes, not characters: a UTF-8 character takes up to four.
     tailBytes: OUTPUT_TAIL_CHARACTERS * 4,
   }).pipe(
+    Effect.tap(({ stdout, stderr }) =>
+      Effect.sync(() => onOutput?.(outputTailOf(stdout + stderr))),
+    ),
     Effect.repeat({
       schedule: COMMAND_POLL,
       // oxlint-disable-next-line sbx/no-provider-state-polling -- a command's status, not the VM's state
@@ -606,11 +610,12 @@ export const BoatClient = (configuration: {
         yield* untilRunning(sandbox.id);
         const stepFailure = yield* replayImageSteps(
           steps,
-          (command, cwd) =>
+          (command, cwd, onOutput) =>
             runCommand(
               sandbox.id,
               commandScript({ command, cwd }),
               Duration.minutes(BUILD_TIMEOUT_MINUTES),
+              onOutput,
             ),
           log,
         );

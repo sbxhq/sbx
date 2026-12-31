@@ -9,7 +9,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { Connection } from "../../connection/Connection.ts";
-import type { ImageStep } from "../../connection/provider/image.ts";
+import { type ImageStep, withPrepareNamed } from "../../connection/provider/image.ts";
 import {
   BUILD_TIMEOUT_MINUTES,
   ImageBuild,
@@ -162,8 +162,9 @@ export class ImageOperationSteps extends Context.Service<ImageOperationSteps>()(
           imageBuildInput: ImageBuildInput,
           buildRepositoryAccess: RepositoryAccess,
         ) => {
-          const log = (text: string) =>
-            appendLog(withoutCredentials(text, buildRepositoryAccess.authorization));
+          const readable = (text: string) =>
+            withPrepareNamed(withoutCredentials(text, buildRepositoryAccess.authorization));
+          const log = (text: string) => appendLog(readable(text));
           return Effect.gen(function* () {
             yield* log(refusalNoteOf(buildRepositoryAccess));
             const imageBuilt = yield* providerClient.buildImage({
@@ -176,9 +177,7 @@ export class ImageOperationSteps extends Context.Service<ImageOperationSteps>()(
             });
             // A provider's failure may quote the step, and it is journaled and recorded.
             if (ImageBuild.guards.Built(imageBuilt)) return imageBuilt;
-            return ImageBuild.cases.BuildFailed.make({
-              message: withoutCredentials(imageBuilt.message, buildRepositoryAccess.authorization),
-            });
+            return ImageBuild.cases.BuildFailed.make({ message: readable(imageBuilt.message) });
           });
         };
 

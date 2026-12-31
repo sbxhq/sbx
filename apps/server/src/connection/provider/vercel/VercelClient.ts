@@ -22,11 +22,13 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 // oxlint-disable-next-line sbx/no-shared-lookups -- a known gap: the client outlives a request, so one cancelled while it adds a port blocks later additions until the client is made again
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 
 import { CREATE_TIMEOUT, type CallFailure, type CallGuards } from "../../../external/calls.ts";
 import { ProviderError, providerCalls } from "../ProviderError.ts";
@@ -44,7 +46,7 @@ import {
   ProviderSandboxStates,
   SANDBOX_LABEL,
 } from "../ProviderClient.ts";
-import { cleanupCommand, commandArguments, commandScript } from "../shell.ts";
+import { cleanupCommand, commandArguments, commandScript, runWithOutputInFile } from "../shell.ts";
 
 /** Vercel sends lifecycle webhooks, but sbx reads a sandbox's state instead. */
 export const VERCEL_WEBHOOK_SETUP = WebhookSetups.Unsupported;
@@ -129,20 +131,18 @@ const isGone = (error: { readonly _tag: string }) => error._tag === "NotFound";
 
 /**
  * Runs the command as the sandbox user once it exists (Vercel runs commands as its image's user,
- * who has `sudo`), with its stdin, the script. The output goes to a file only its owner reads, not
- * to Vercel's pipe: Vercel waits for whatever holds that pipe, and a process the command left in
- * the background would hold it. Only the file's end leaves the VM, with the command's exit code.
- * It first removes what commands whose runner died left: their output can hold secrets.
+ * who has `sudo`), with its stdin, the script. It first removes what commands whose runner died
+ * left: their output can hold secrets.
  */
-const COMMAND_RUNNER = [
-  `find /tmp -maxdepth 1 -type f -name 'sbx-output-*' -mmin +${2 * BUILD_TIMEOUT_MINUTES} -delete 2>/dev/null`,
-  "output=$(mktemp /tmp/sbx-output-XXXXXX) || exit 1",
-  `if id -u ${SANDBOX_USER} >/dev/null 2>&1; then sudo -u ${SANDBOX_USER} -H -- "$@" >"$output" 2>&1; else "$@" >"$output" 2>&1; fi`,
-  "exitCode=$?",
-  `tail -c ${OUTPUT_TAIL_CHARACTERS * 4} "$output"`,
-  'rm -f "$output"',
-  'exit "$exitCode"',
-].join("\n");
+const commandRunnerOf = (live: boolean) =>
+  [
+    `find /tmp -maxdepth 1 -type f -name 'sbx-output-*' -mmin +${2 * BUILD_TIMEOUT_MINUTES} -delete 2>/dev/null`,
+    runWithOutputInFile({
+      run: `if id -u ${SANDBOX_USER} >/dev/null 2>&1; then sudo -u ${SANDBOX_USER} -H -- "$@"; else "$@"; fi`,
+      tailBytes: OUTPUT_TAIL_CHARACTERS * 4,
+      live,
+    }),
+  ].join("\n");
 
 /** The project sbx keeps its sandboxes and snapshots in, made in the team when it is missing. */
 const PROJECT_NAME = "sbx-sandboxes";
@@ -194,6 +194,11 @@ const providerFailure = (
     retryable,
     message,
   });
+
+const textOf = (operation: string, response: HttpClientResponse.HttpClientResponse) =>
+  response.text.pipe(
+    Effect.mapError(({ message }) => providerFailure(operation, "unavailable", true, message)),
+  );
 
 /** A refusal about the connection's team, not its key, with Vercel's message. */
 const teamRefusal = (message: string) =>
@@ -465,8 +470,8 @@ export const VercelClient = (configuration: {
     });
   });
 
-  /** A call distilled's SDK doesn't make as Vercel takes it: its answer's text, or a failure. */
-  const vercelCall = Effect.fnUntraced(function* (
+  /** A call distilled's SDK doesn't make as Vercel takes it: its answer, or a failure. */
+  const vercelRequest = Effect.fnUntraced(function* (
     operation: string,
     request: HttpClientRequest.HttpClientRequest,
   ) {
@@ -479,13 +484,10 @@ export const VercelClient = (configuration: {
       .pipe(
         Effect.mapError(({ message }) => providerFailure(operation, "unavailable", true, message)),
       );
-    const text = yield* response.text.pipe(
-      Effect.mapError(({ message }) => providerFailure(operation, "unavailable", true, message)),
-    );
     if (response.status < 200 || response.status >= 300) {
-      return yield* failureOfStatus(operation, response.status, text);
+      return yield* failureOfStatus(operation, response.status, yield* textOf(operation, response));
     }
-    return text;
+    return response;
   });
 
   /**
@@ -493,32 +495,45 @@ export const VercelClient = (configuration: {
    * empty JSON one.
    */
   const stopSession = (sessionId: string) =>
-    vercelCall(
+    vercelRequest(
       "pause",
       HttpClientRequest.post(`${apiBaseUrl}/v2/sandboxes/sessions/${sessionId}/stop`).pipe(
         HttpClientRequest.bodyText("", "application/json"),
       ),
-    );
+    ).pipe(Effect.flatMap((response) => textOf("pause", response)));
 
   /** The last part of a command's output: its log stream, which ends with the command. */
-  const outputOf = Effect.fnUntraced(function* (sessionId: string, commandId: string) {
-    const text = yield* vercelCall(
+  const outputOf = Effect.fnUntraced(function* (
+    sessionId: string,
+    commandId: string,
+    onOutput?: (outputTail: string) => void,
+  ) {
+    const response = yield* vercelRequest(
       "exec",
       HttpClientRequest.get(
         `${apiBaseUrl}/v2/sandboxes/sessions/${sessionId}/cmd/${commandId}/logs`,
       ).pipe(HttpClientRequest.setHeader("accept", "application/x-ndjson")),
     );
-    let output = "";
-    for (const line of text.split("\n")) {
-      const logLine = decodeLogLine(line);
-      if (Option.isNone(logLine)) continue;
-      const { stream, data: logged } = logLine.value;
-      if (typeof logged !== "string") {
-        return yield* providerFailure("exec", "unknown", true, logged.message);
-      }
-      if (stream === "stdout" || stream === "stderr") output += logged;
-    }
-    return outputTailOf(output);
+    return yield* response.stream.pipe(
+      Stream.mapError(({ message }) => providerFailure("exec", "unavailable", true, message)),
+      Stream.decodeText,
+      Stream.splitLines,
+      Stream.runFoldEffect(
+        () => "",
+        (output, line) => {
+          const logLine = decodeLogLine(line);
+          if (Option.isNone(logLine)) return Effect.succeed(output);
+          const { stream, data: logged } = logLine.value;
+          if (typeof logged !== "string") {
+            return Effect.fail(providerFailure("exec", "unknown", true, logged.message));
+          }
+          if (stream !== "stdout" && stream !== "stderr") return Effect.succeed(output);
+          const outputTail = outputTailOf(output + logged);
+          onOutput?.(outputTail);
+          return Effect.succeed(outputTail);
+        },
+      ),
+    );
   });
 
   /** Writes the script to the command's stdin and closes it; a write sent again is skipped. */
@@ -569,6 +584,7 @@ export const VercelClient = (configuration: {
     name: string,
     script: string,
     timeout: Duration.Duration,
+    onOutput?: (outputTail: string) => void,
   ) {
     const { teamId } = yield* scope;
     const { sandbox, session } = yield* getSandbox(name);
@@ -579,7 +595,12 @@ export const VercelClient = (configuration: {
       sessionId: session.id,
       teamId,
       command: "bash",
-      args: ["-c", COMMAND_RUNNER, "sbx-exec", ...commandArguments(script, timeout)],
+      args: [
+        "-c",
+        commandRunnerOf(onOutput !== undefined),
+        "sbx-exec",
+        ...commandArguments(script, timeout),
+      ],
       attachStdin: true,
       timeout: Duration.toMillis(
         Duration.min(Duration.sum(timeout, Duration.minutes(1)), LONGEST_COMMAND),
@@ -587,10 +608,15 @@ export const VercelClient = (configuration: {
     });
     return yield* Effect.gen(function* () {
       yield* writeScript(session.id, command.id, script);
+      if (onOutput !== undefined) {
+        // Only for following along: the output that counts is read once the command ended.
+        yield* outputOf(session.id, command.id, onOutput).pipe(Effect.ignore, Effect.forkScoped);
+      }
       const exitCode = yield* exitCodeOf(session.id, command.id);
       const outputTail = yield* outputOf(session.id, command.id);
       return { exitCode, outputTail };
     }).pipe(
+      Effect.scoped,
       Effect.onError(() =>
         cleanupCommand(
           Sandboxes.killSessionCommand({
@@ -697,11 +723,12 @@ export const VercelClient = (configuration: {
       yield* log(`Sandbox ${buildName}\n`);
       const stepFailure = yield* replayImageSteps(
         steps,
-        (command, cwd) =>
+        (command, cwd, onOutput) =>
           runScript(
             buildName,
             commandScript({ command, cwd }),
             Duration.minutes(BUILD_TIMEOUT_MINUTES),
+            onOutput,
           ),
         log,
       );
