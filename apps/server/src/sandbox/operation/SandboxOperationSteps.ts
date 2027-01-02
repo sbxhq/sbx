@@ -1181,9 +1181,11 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           newestCommit: string | null,
         ) => {
           const { branch, defaultBranch } = sandboxSetup.checkout;
-          let command = checkoutBranchCommandOf(branch, defaultBranch ?? branch, null);
+          let command = afterParallelFileCheck(
+            checkoutBranchCommandOf(branch, defaultBranch ?? branch, null),
+          );
           if (newestCommit !== null) command = fetchUnlessAtCommand(newestCommit, command);
-          return gitInCheckout(externalId, sandboxSetup, afterParallelFileCheck(command)).pipe(
+          return gitInCheckout(externalId, sandboxSetup, command).pipe(
             asProviderStep("FetchBranch", CommandResult),
             Effect.flatMap(requireSuccess(`Fetching ${branch}`)),
           );

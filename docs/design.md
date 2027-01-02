@@ -1262,6 +1262,8 @@ connector, and building and running it with template generation:
   part of the template's fingerprint: changing it makes the template out of date. A sandbox without
   an up-to-date template runs it with the other repository steps, and a kept VM whose recipe
   changed runs it again in its checkout (`RunRecipeSteps`), so it must be safe to repeat too.
+  After `prepare`, a template build undoes what it changed in tracked files and writes git's index
+  again (`settleCheckoutStep`), so a sandbox's git doesn't read every file to find what changed.
   `setup` stays for what needs the services (migrations, seeds) or the VM itself, and runs in
   every sandbox. A step is one line for providers that build from a Dockerfile, and a template
   build has no env to pass it in (a Dockerfile's `ENV` stays in the image, expands `$` and can't
@@ -3498,7 +3500,8 @@ agent's new work, and its first `git push` creates it.
 
  checkoutBranchCommandOf, in the checkout
    the default branch      git fetch --depth 1 origin <b> && git reset --hard FETCH_HEAD  (as before;
-                           only git reset --hard when HEAD is what ReadNewestCommit read)
+                           when HEAD is what ReadNewestCommit read, only
+                           git reset --hard, and only if a tracked file changed)
    git ls-remote --exit-code --heads origin refs/heads/<b>
      0 (GitHub has it)     git remote set-branches --add origin <b>; fetch it into origin/<b>;
                            git checkout -f -B <b> origin/<b>        (tracks origin/<b>)
