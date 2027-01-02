@@ -3491,7 +3491,9 @@ agent's new work, and its first `git push` creates it.
                             ─▶ POST /api/sandboxes { repositoryId, branch } ─▶ sandboxes.branch
 
  SandboxOperation (create; readSetup puts the branch and the default branch in checkout)
-   from the template:   FetchBranch          checkoutBranchCommandOf(branch, default branch)
+   from the template:   FetchBranch          git diff-files --quiet (checks every file in parallel, as a
+                                             new VM's disk may load as it is read), then
+                                             checkoutBranchCommandOf(branch, default branch)
    from the base image: RunRepositorySteps   clone the default branch, then the same command
 
  checkoutBranchCommandOf, in the checkout

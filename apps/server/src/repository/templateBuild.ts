@@ -145,6 +145,15 @@ export const fetchUnlessAtCommand = (newestCommit: string, fetchCommand: string)
   `if [ "$(git rev-parse HEAD)" = ${shellQuote(newestCommit)} ]; then git reset --hard; else ${fetchCommand}; fi`;
 
 /**
+ * Checks every tracked file before a command that moves the checkout. `git reset --hard` and
+ * `git checkout -f` check them one after another, and on a new VM each check can wait for a disk
+ * that loads as it is read; `diff-files` checks them in parallel, and takes no lock a stopped
+ * command could leave behind. It fails when a build changed a file, which the command then undoes.
+ */
+export const afterParallelFileCheck = (checkoutCommand: string) =>
+  `git diff-files --quiet; ${checkoutCommand}`;
+
+/**
  * What refreshes a template on a newer commit of its default branch: in the checkout it already
  * has, the branch fetched, the tools its `mise.toml` names installed and the recipe's `prepare` run
  * again. Neither the Dockerfile's steps nor the clone run. The fetch names the build, so a provider
