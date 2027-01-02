@@ -46,6 +46,7 @@ import { GitHubApp } from "../../github/GitHubApp.ts";
 import { RepositoryVariable } from "../../repository/RepositoryVariable.ts";
 import { ServerConfig } from "../../ServerConfig.ts";
 import {
+  afterParallelFileCheck,
   checkoutBranchCommandOf,
   checkoutCommitCommandOf,
   fetchUnlessAtCommand,
@@ -1180,7 +1181,9 @@ export class SandboxOperationSteps extends Context.Service<SandboxOperationSteps
           newestCommit: string | null,
         ) => {
           const { branch, defaultBranch } = sandboxSetup.checkout;
-          let command = checkoutBranchCommandOf(branch, defaultBranch ?? branch, null);
+          let command = afterParallelFileCheck(
+            checkoutBranchCommandOf(branch, defaultBranch ?? branch, null),
+          );
           if (newestCommit !== null) command = fetchUnlessAtCommand(newestCommit, command);
           return gitInCheckout(externalId, sandboxSetup, command).pipe(
             asProviderStep("FetchBranch", CommandResult),

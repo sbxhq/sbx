@@ -139,10 +139,30 @@ export const checkoutBranchCommandOf = (
 
 /**
  * Fetches only when the checkout isn't at the newest commit yet. What a build changed in tracked
- * files is undone either way.
+ * files is undone either way, but a checkout without changes isn't reset: a reset reads every folder
+ * of the commit again, which takes seconds on a disk that loads as it is read.
  */
 export const fetchUnlessAtCommand = (newestCommit: string, fetchCommand: string) =>
-  `if [ "$(git rev-parse HEAD)" = ${shellQuote(newestCommit)} ]; then git reset --hard; else ${fetchCommand}; fi`;
+  `if [ "$(git rev-parse HEAD)" = ${shellQuote(newestCommit)} ]; then { git diff-files --quiet && git diff-index --cached --quiet HEAD; } || git reset --hard; else ${fetchCommand}; fi`;
+
+/**
+ * Checks every tracked file before a command that moves the checkout. `git reset --hard` and
+ * `git checkout -f` check them one after another, and on a new VM each check can wait for a disk
+ * that loads as it is read; `diff-files` checks them in parallel, and takes no lock a stopped
+ * command could leave behind. It fails when a build changed a file, which the command then undoes.
+ */
+export const afterParallelFileCheck = (checkoutCommand: string) =>
+  `git diff-files --quiet; ${checkoutCommand}`;
+
+/**
+ * A template build's last step: undoes what the build changed in tracked files, so a sandbox has
+ * nothing to reset, and writes git's index later than the files it lists. A clone writes both in the
+ * same second, and git then reads every file's content to know that none changed, in each sandbox.
+ */
+const settleCheckoutStep = ImageStep.cases.Run.make({
+  command: "sleep 2 && git reset --hard",
+  user: SANDBOX_USER,
+});
 
 /**
  * What refreshes a template on a newer commit of its default branch: in the checkout it already
@@ -163,6 +183,7 @@ export const refreshStepsOf = (
   }),
   ImageStep.cases.Run.make({ command: "mise install", user: SANDBOX_USER }),
   ...prepareStepsOf(recipeFiles),
+  settleCheckoutStep,
 ];
 
 /**
@@ -206,14 +227,19 @@ export const templateBuildOf = (
   templateRepository: TemplateRepository,
   recipeFiles: RecipeFiles,
 ) => {
-  const stepsWith = (gitAuthorization: GitAuthorization | null): ReadonlyArray<ImageStep> => [
+  const recipeStepsWith = (gitAuthorization: GitAuthorization | null): Array<ImageStep> => [
     ...BASE_IMAGE.steps,
     ...repositoryStepsOf(templateRepository, recipeFiles, gitAuthorization),
   ];
+  const stepsWith = (gitAuthorization: GitAuthorization | null): ReadonlyArray<ImageStep> => [
+    ...recipeStepsWith(gitAuthorization),
+    settleCheckoutStep,
+  ];
   // Some providers fix a sandbox's size in its image, so a new size is a new template.
   const size = recipeSettingsOf(recipeFiles.sbxYaml).size ?? DEFAULT_SANDBOX_SIZE;
-  // Without a token: every build has its own.
-  const fingerprint = fingerprintOf({ from: BASE_IMAGE.from, steps: stepsWith(null), size });
+  // Without a token: every build has its own. Without the last step: a template from before it has
+  // the same files and only starts slower, so it stays in use until its next build.
+  const fingerprint = fingerprintOf({ from: BASE_IMAGE.from, steps: recipeStepsWith(null), size });
   return {
     from: ImageSource.PublicImage({ image: BASE_IMAGE.from }),
     stepsWith,

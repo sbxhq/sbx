@@ -18,6 +18,7 @@ import {
   runWithOutputInFile,
 } from "@sbx/server/connection/provider/shell";
 import {
+  afterParallelFileCheck,
   checkoutBranchCommandOf,
   checkoutCommitCommandOf,
   fetchUnlessAtCommand,
@@ -162,6 +163,13 @@ const BUILT_SCRIPTS: ReadonlyArray<BuiltScript> = [
     script: fetchUnlessAtCommand(
       `commit-${AWKWARD}`,
       checkoutBranchCommandOf(`main-${AWKWARD}`, `main-${AWKWARD}`, gitAuthorization),
+    ),
+  },
+  {
+    name: "after-parallel-file-check",
+    dialect: "sh",
+    script: afterParallelFileCheck(
+      checkoutBranchCommandOf(`feature-${AWKWARD}`, `main-${AWKWARD}`, gitAuthorization),
     ),
   },
   {
